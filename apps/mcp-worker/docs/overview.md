@@ -23,5 +23,8 @@ comment on, share, sign and transform an organization's documents.
   `/.well-known/oauth-authorization-server`, dynamic registration of public clients, code with
   PKCE S256 approved on the console's `/mcp/authorize` page for one org, one-hour access tokens,
   rotating 30-day refresh tokens (a reused one ends the grant), revocation. Hashes only in D1.
+- **Setting up a client:** see `connect.md` (Claude, Claude Code, Cursor, API keys).
+- **The console's MCP page** (`settings.ts`): the tool list, a person's connected apps with
+  Disconnect, and API keys an admin trusts to skip confirmations (`mcp_key_settings`, migration 262).
 - **Transport.** Stateless JSON answers (no server stream: `GET` and `DELETE` are 405).
   Protocol versions 2025-11-25, 2025-06-18 and 2025-03-26. No JSON-RPC batches.

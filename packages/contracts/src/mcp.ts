@@ -20,3 +20,29 @@ export type McpAuthorizeRequestResponse = McpAuthorizeRequestInfo | { redirectTo
 export interface McpAuthorizeDecisionResponse {
   redirectTo: string;
 }
+
+/** A tool on Pagewell's MCP server, as the settings page lists it. */
+export interface McpToolInfo {
+  name: string;
+  title: string;
+  description: string;
+  readOnly: boolean;
+  needsConfirmation: boolean;
+  /** Only for a person connected with OAuth (not an API key). */
+  personOnly: boolean;
+}
+
+/** An app the person connected with OAuth, in one org. */
+export interface McpConnection {
+  id: string;
+  client: { id: string; name: string };
+  connectedAt: string;
+  lastUsedAt: string;
+}
+
+/** An API key an admin trusted to act without confirmations. */
+export interface McpTrustedKey {
+  servicePrincipalId: string;
+  confirmations: false;
+  updatedAt: string;
+}

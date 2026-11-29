@@ -1,4 +1,4 @@
-import type { McpAuthorizeDecisionResponse, McpAuthorizeParams, McpAuthorizeRequestResponse } from "@saas/contracts/mcp";
+import type { McpAuthorizeDecisionResponse, McpAuthorizeParams, McpAuthorizeRequestResponse, McpConnection, McpToolInfo, McpTrustedKey } from "@saas/contracts/mcp";
 
 import type { RequestOptions, Transport } from "./transport.js";
 
@@ -20,5 +20,31 @@ export class McpClient {
   /** Decline: where to send the person back to (with access_denied). */
   deny(params: McpAuthorizeParams, opts: RequestOptions = {}): Promise<McpAuthorizeDecisionResponse> {
     return this.transport.request<McpAuthorizeDecisionResponse>({ method: "POST", path: "/v1/mcp/oauth/deny", body: { params } }, opts);
+  }
+
+  // ---- the org's MCP page ----
+
+  private org(orgId: string, rest: string): string {
+    return `/v1/organizations/${encodeURIComponent(orgId)}/mcp/${rest}`;
+  }
+  /** The server's tools. */
+  tools(orgId: string, opts: RequestOptions = {}): Promise<{ tools: McpToolInfo[] }> {
+    return this.transport.request<{ tools: McpToolInfo[] }>({ method: "GET", path: this.org(orgId, "tools") }, opts);
+  }
+  /** Apps the signed-in person connected in this org. */
+  connections(orgId: string, opts: RequestOptions = {}): Promise<{ connections: McpConnection[] }> {
+    return this.transport.request<{ connections: McpConnection[] }>({ method: "GET", path: this.org(orgId, "connections") }, opts);
+  }
+  /** Disconnect an app: every token of that connection stops working. */
+  disconnect(orgId: string, connectionId: string, opts: RequestOptions = {}): Promise<void> {
+    return this.transport.request<void>({ method: "DELETE", path: this.org(orgId, `connections/${encodeURIComponent(connectionId)}`) }, opts);
+  }
+  /** API keys trusted to act without confirmations (for those who may manage keys). */
+  trustedKeys(orgId: string, opts: RequestOptions = {}): Promise<{ trusted: McpTrustedKey[] }> {
+    return this.transport.request<{ trusted: McpTrustedKey[] }>({ method: "GET", path: this.org(orgId, "keys") }, opts);
+  }
+  /** Whether an API key's sharing, signing and redaction ask for a confirmation first. */
+  setKeyConfirmations(orgId: string, servicePrincipalId: string, confirmations: boolean, opts: RequestOptions = {}): Promise<{ servicePrincipalId: string; confirmations: boolean }> {
+    return this.transport.request<{ servicePrincipalId: string; confirmations: boolean }>({ method: "PUT", path: this.org(orgId, `keys/${encodeURIComponent(servicePrincipalId)}`), body: { confirmations } }, opts);
   }
 }

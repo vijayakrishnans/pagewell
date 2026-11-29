@@ -12,7 +12,7 @@ the code departed from `design.md`.
 | PW4 — heavy jobs | in progress: the runner image (PW-23, #27), pdf-jobs-worker, its data, the edge and the SDK (PW-24, #28, live on stage without a runner), tools in the console and Print in the editor (PW-25). Running jobs waits on the Containers grant (WAITING W4) | #28 |
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
-| PW7 — remote MCP | in progress: mcp-worker with API keys, the compact tools, confirmations, audit and metering (PW-35; on stage, `mcp-stage.mjs` 22 green); OAuth 2.1 for MCP clients with the console's consent page (PW-36) | #44, #45 |
+| PW7 — remote MCP | in progress: mcp-worker with API keys, the compact tools, confirmations, audit and metering (PW-35); OAuth 2.1 for MCP clients with the console's consent page (PW-36); on stage `mcp-stage.mjs` 43 green (API keys and the whole OAuth flow); the MCP settings page, connected apps, trusted keys, the guide (PW-37) | #44–#46 |
 | PW8 — chat with documents | | |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
@@ -470,6 +470,17 @@ Every done-when of PW5, on the deployed stage:
 - **Redirect URIs**: https, http to loopback only, or a reverse-domain app scheme (RFC 8252).
 - **CORS**: `/mcp` and the OAuth endpoints answer any origin without credentials (bearer tokens
   are never ambient), so browser-based clients such as the MCP Inspector work directly.
+
+### D29 — the MCP settings page as built (PW-37)
+- **Settings → MCP** (Developer group, after API keys): the server address; setup for Claude
+  (custom connector), Claude Code (`claude mcp add --transport http`), Cursor (`mcp.json`) and
+  API keys; **your connected apps** with Disconnect (ends every token of that connection); **API
+  keys and confirmations** for whoever may manage keys (a switch per key, `mcp_key_settings`,
+  migration 262; decided by policy-worker with the API-key rules); the tool list with
+  read-only / asks-first / people-only marks.
+- **Trust applies to API keys only.** A person's OAuth connection always confirms sharing,
+  sending and redaction; the design's "confirmations off for that API key" is exactly this.
+- **The guide** is `apps/mcp-worker/docs/connect.md`; the public docs site comes in PW11.
 
 ### PW6 status (2026-11-28)
 - **Two signers complete an envelope in both orders, end to end on stage**: partly. On stage, both

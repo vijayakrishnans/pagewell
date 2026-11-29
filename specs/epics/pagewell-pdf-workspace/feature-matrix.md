@@ -21,7 +21,7 @@ reason; `⛔ Blocked` is added beside the status when a row waits on
 | Review requests | Yes | No | PW5 | verified on stage through the API (emails and reminders in tests; asking from the console is later) | `tests/review-worker` › review requests; `tooling/e2e/review-stage.mjs` |
 | Request e-signatures | Yes (Acrobat Sign) | No | PW6 (simple e-signature) | shipped ⛔ Blocked (W4: the seal on stage); signing verified on stage, the seal verified locally and in CI | `tests/db` › sign; `tests/sign-worker`; runner image tests |
 | Heavy jobs off-device | Yes (cloud) | No | PW4 | in_progress: runner verified in CI; jobs API live on stage without a runner ⛔ Blocked (W4) | `containers/pdf-runner` (19 checks); `tests/pdf-jobs-worker`; `tooling/e2e/jobs-stage.mjs` |
-| Remote MCP for agents | Partial | Local stdio MCP | PW7 | in progress | mcp-worker with API keys and ten tools (PW-35, verified on stage); OAuth 2.1 with consent (PW-36) |
+| Remote MCP for agents | Partial | Local stdio MCP | PW7 | in progress | mcp-worker with API keys and ten tools (PW-35); OAuth 2.1 with consent (PW-36); both verified on stage (43 checks); Settings → MCP (PW-37) |
 | Chat with documents, citations | Yes (AI Assistant) | No | PW8 | planned | |
 | Edit by chat | Yes | No | PW9 | planned | |
 | Shared AI spaces | Yes (PDF Spaces) | No | PW10 (Spaces-lite) | planned | |

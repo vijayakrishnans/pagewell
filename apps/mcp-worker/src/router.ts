@@ -7,6 +7,7 @@ import { generateRequestId, newToken } from "./ids.js";
 import { platformFor, PlatformError } from "./platform.js";
 import { authorizationServer, authorize, consoleRoute, oauthRepo, protectedResource, register, resolveAccessToken, revoke, token as tokenEndpoint } from "./oauth.js";
 import { recordCall } from "./record.js";
+import { isSettingsRoute, settingsRoute } from "./settings.js";
 import { TOOL_BY_NAME, TOOLS, ToolInputError, type Tool } from "./tools.js";
 
 // Pagewell's remote MCP server (PW7), MCP over Streamable HTTP at POST /mcp, behind api-edge.
@@ -96,9 +97,11 @@ async function callTool(env: Env, executor: SqlExecutor | null, principal: Princ
   if (tool.personOnly && principal.subjectType !== "user") {
     return toolError("person_required", `${tool.name} acts for a person: connect with OAuth (signing in as yourself), not an API key.`);
   }
-  if (tool.needsConfirmation?.(args)) {
-    if (!executor) return toolError("unavailable", "Confirmations are not available here");
-    const repo = createMcpRepository(executor);
+  const repo = executor ? createMcpRepository(executor) : null;
+  // An admin may trust an API key to act without the round-trip (the settings page); people always confirm.
+  const trusted = principal.via === "api_key" && repo ? !(await repo.keyConfirms(principal.orgId, principal.subjectId)) : false;
+  if (tool.needsConfirmation?.(args) && !trusted) {
+    if (!repo) return toolError("unavailable", "Confirmations are not available here");
     const hash = await argsHash(args);
     const who = { orgId: principal.orgId, subjectType: principal.subjectType, subjectId: principal.subjectId, tool: tool.name, argsHash: hash, now };
     const given = args.confirmation;
@@ -161,6 +164,8 @@ export async function route(request: Request, env: Env, now: Date = new Date(), 
     if (url.pathname.startsWith("/v1/mcp/oauth/")) return consoleRoute(repo, env, request, url.pathname, now, requestId);
     return Response.json({ error: { code: "not_found", message: "Not found", requestId } }, { status: 404, headers: JSON_HEADERS });
   }
+
+  if (isSettingsRoute(url.pathname)) return settingsRoute(env, request, url.pathname, now, requestId);
 
   if (url.pathname !== "/mcp") return Response.json({ error: { code: "not_found", message: "Not found", requestId } }, { status: 404, headers: JSON_HEADERS });
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });

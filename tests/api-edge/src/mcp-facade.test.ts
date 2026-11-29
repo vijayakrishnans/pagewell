@@ -102,3 +102,21 @@ describe("api-edge MCP OAuth routes and CORS", () => {
     expect(wrongMethod.status).toBe(405);
   });
 });
+
+describe("api-edge MCP settings routes", () => {
+  it("routes the org's MCP page paths with the person as actor, and nothing else under /mcp", async () => {
+    const ORG = "org_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    for (const p of [`/v1/organizations/${ORG}/mcp/tools`, `/v1/organizations/${ORG}/mcp/connections`, `/v1/organizations/${ORG}/mcp/connections/mcg_${"1".repeat(32)}`, `/v1/organizations/${ORG}/mcp/keys`, `/v1/organizations/${ORG}/mcp/keys/sp_${"2".repeat(32)}`]) expect(isMcpRoute(p)).toBe(true);
+    for (const p of [`/v1/organizations/${ORG}/mcp`, `/v1/organizations/${ORG}/mcp/keys/usr_x`, `/v1/organizations/${ORG}/mcp/connections/../keys`]) expect(isMcpRoute(p)).toBe(false);
+    const calls: Array<{ url: string; init: RequestInit; body: string }> = [];
+    const mcp = { fetch: async (url: string, init: RequestInit) => (calls.push({ url, init, body: await new Response(init.body).text() }), Response.json({ data: {} })) } as unknown as Fetcher;
+    const identity = { fetch: async () => Response.json({ data: { actor: { actorType: "user", actorId: "usr_alice", email: "alice@example.com" } } }) } as unknown as Fetcher;
+    const path = `/v1/organizations/${ORG}/mcp/keys/sp_${"2".repeat(32)}`;
+    const res = await handleMcpRoute(new Request(`https://api.example.com${path}`, { method: "PUT", headers: { authorization: `Bearer sps_ses_${"b".repeat(40)}`, "content-type": "application/json" }, body: JSON.stringify({ confirmations: false }) }), { MCP_WORKER: mcp, IDENTITY_WORKER: identity, ENVIRONMENT: "test" }, "req", path);
+    expect(res.status).toBe(200);
+    expect(calls[0]!.url).toBe(`https://mcp.internal${path}`);
+    expect(JSON.parse(calls[0]!.body)).toEqual({ confirmations: false });
+    expect(new Headers(calls[0]!.init.headers as HeadersInit).get("x-actor-subject-id")).toBe("usr_alice");
+    expect((await handleMcpRoute(new Request(`https://api.example.com${path}`, { method: "POST" }), { MCP_WORKER: mcp, ENVIRONMENT: "test" }, "req", path)).status).toBe(405);
+  });
+});

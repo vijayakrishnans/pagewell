@@ -1,0 +1,34 @@
+# Task PW-37 (milestone PW7), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-37
+spec:
+  goal: "The console's Settings → MCP page (server address, client setup, connected apps with Disconnect, API keys trusted to skip confirmations, tool list), mcp-worker's settings routes and migration 262, api-edge and SDK, and the connect guide."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - default/pagewell/sdk
+    - default/pagewell/contracts
+    - apps/mcp-worker/**
+    - apps/api-edge/**
+    - apps/web-console-next/**
+    - packages/**
+    - tests/**
+    - tooling/e2e/**
+    - pnpm-lock.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-36]
+  doneWhen:
+    - tests cover the settings routes (tools, own connections and Disconnect, trusted keys by policy, people always confirm), the SDK calls and the console helpers
+    - Settings → MCP renders on stage with the server address and the person's connected apps
+  gates: []

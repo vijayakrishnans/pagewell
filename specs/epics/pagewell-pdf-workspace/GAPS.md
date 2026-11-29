@@ -84,10 +84,11 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | `tool_search` / `tool_call` over the full engine tool list | differently | The full list is the in-browser executor's; stored documents go through jobs | Every pdfcraft tool by name over MCP | `pdf_run` with the twelve job operations (D27) | PW9 (in-editor chat) |
 | Content search | partial | Needs the index | Finding a document by what it says | Search by name (D27) | PW8 |
 | `pdf_run` on stage | blocked | Jobs run in the pdf-runner container (W4) | Running operations from MCP on stage | Tested locally against the jobs worker with a stand-in runner | When W4 clears |
-| Confirmations off per key | open | Needs the settings page | An org turning confirmations off for a trusted key | Always on (D27) | PW-37 |
+| Confirmations off per key | closed | — | — | A switch per API key on Settings → MCP for whoever may manage keys; people always confirm (D29) | Done in PW-37 |
 | Server-to-client stream | differently | No tool needs progress or server requests | SSE on `GET /mcp`, resumable streams | JSON answers; jobs are polled with `job_status` | Later, if a tool needs it |
 | CORS for browser MCP clients | closed | — | — | `/mcp` and the OAuth endpoints answer any origin without credentials (D28) | Done in PW-36 |
-| Connected apps list and disconnect in the console | open | Needs the settings page | Seeing and ending a grant from the console | Grants end on refresh-token reuse, revocation by the client, or after 30 days unused | PW-37 |
+| Connected apps list and disconnect in the console | closed | — | — | Settings → MCP lists the person's connections with Disconnect (D29) | Done in PW-37 |
+| Admins seeing everyone's connected apps | open | A list across people needs its own view and rule | An admin ending another member's connection | Removing the member ends all their connections; the audit log names every app's calls | Later |
 | OAuth client metadata documents (CIMD) | open | Dynamic registration covers today's clients | Clients identified by a metadata URL instead of registering | — | When clients need it |
 
 ## Security (OWASP review, PW-26)

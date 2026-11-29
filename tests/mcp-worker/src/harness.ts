@@ -54,6 +54,8 @@ export function mcpWorld(opts: { realOAuth?: boolean } = {}): McpWorld {
     REVIEW_WORKER: { fetch: (i: string | Request, n?: RequestInit) => reviewRoute(req(i, n), review.env, files.now) } as unknown as Fetcher,
     SIGN_WORKER: { fetch: (i: string | Request, n?: RequestInit) => signRoute(req(i, n), sign.env, files.now) } as unknown as Fetcher,
     JOBS_WORKER: jobs.fetcher,
+    MEMBERSHIP_WORKER: files.env.MEMBERSHIP_WORKER!,
+    POLICY_WORKER: files.env.POLICY_WORKER!,
   };
   // With realOAuth, access tokens are mcp-worker's own (oauth.ts, from D1); else the `oauth` map.
   const deps: RouteDeps = opts.realOAuth ? {} : { resolveOAuth: async (token) => oauth.get(token) ?? null };

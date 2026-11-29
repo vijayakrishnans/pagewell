@@ -117,6 +117,13 @@ export function buildSettingsNav(orgSlug: string, soloMode: boolean = SOLO_MODE)
           description: "Programmatic access tokens",
         },
         {
+          // Pagewell (PW7): connect Claude, Cursor and other agents over MCP.
+          href: `${base}/mcp`,
+          label: "MCP",
+          icon: "Bot",
+          description: "Connect AI agents",
+        },
+        {
           href: `${base}/webhooks`,
           label: "Webhooks",
           icon: "Webhook",
