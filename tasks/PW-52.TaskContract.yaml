@@ -1,0 +1,16 @@
+# Task PW-52 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-52
+spec:
+  goal: "The live Ask and assistant specs give the editor a pwe_ editor token, as the console does, so stage proves Ask, edits, comments and signature requests work with it."
+  affects:
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-51]
+  doneWhen:
+    - ask-live and assistant-live inject a minted pwe_ token and pass on stage
+  gates: []
