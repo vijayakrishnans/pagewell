@@ -24,5 +24,5 @@ reason; `⛔ Blocked` is added beside the status when a row waits on
 | Remote MCP for agents | Partial | Local stdio MCP | PW7 | shipped ⛔ Blocked (W4 for `pdf_run`) | API keys and OAuth 2.1, ten tools, confirmations, Settings → MCP; Inspector + conformance and the live consent test green on stage |
 | Chat with documents, citations | Yes (AI Assistant) | No | PW8 | verified on stage | Golden eval 30/30 on stage (`tooling/e2e/ai-eval.mjs`); `tests/ai-worker` (isolation, quota, metering); `tests/editor-e2e` › ask-live |
 | Edit by chat | Yes | No | PW9 | shipped ⛔ Blocked (W4 for the MCP job operations) | Editor assistant verified on stage with the real model (`assistant-live`, 18/18); provenance on versions; MCP reorder/fill/redact-by-term built as runner jobs |
-| Shared AI spaces | Yes (PDF Spaces) | No | PW10 (Spaces-lite) | planned | |
+| Shared AI spaces | Yes (PDF Spaces) | No | PW10 (Spaces-lite) | verified on stage | `tests/editor-e2e` › spaces-live (visitor asks by link, owner sees the visit); `tests/ai-worker` › spaces |
 | Printing on the web | Yes | Missing | PW4 (server-rendered print PDF) | in_progress: Print in the editor built and tested against a faked API ⛔ Blocked (W4) | `tests/editor-e2e` › cloud (Print); `containers/pdf-runner` › print |

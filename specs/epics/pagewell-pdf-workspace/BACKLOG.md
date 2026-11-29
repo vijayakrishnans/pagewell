@@ -52,6 +52,11 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Edit a space's documents from its page (add/remove) — the API takes it, the page does not yet (N)
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
+## Launch (PW11)
+- [ ] Prod hardening pass: the OWASP review across PW5–PW10 surfaces (spaces, MCP OAuth, assistant) (N)
+- [ ] Public docs site and the marketing pages (landing, pricing, MCP page, factual comparison) (PW11)
+- [ ] Prod smoke for every stage script (drive, sharing, review, sign, mcp, ai-eval, spaces) with prod-safe accounts (N)
+
 ## Platform and security
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
 - [ ] zod 4 migration (advisory) (G)
@@ -59,4 +64,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Done (moved here when finished)
 - [x] Golden eval ≥ 90% citation correctness (PW-40)
 - [x] Edit by chat in the editor with confirmations and provenance (PW-43, PW-44)
-- [x] Spaces: visitor page and console page (PW-47)
+- [x] Spaces: visitor page and console page (PW-47); PW10 ✅ (PW-48)
