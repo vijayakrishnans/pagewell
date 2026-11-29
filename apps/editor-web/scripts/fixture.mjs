@@ -1,7 +1,8 @@
 // A generated PDF for /edit/fixture and the budget tests: `pages` US Letter pages, each with a
-// heading and a few lines of placeholder text. Never a real document.
+// heading and a few lines of placeholder text. Never a real document. With `form`, page 1 also
+// has two text fields ("Full name", "Company") in an AcroForm (the assistant's form tests, PW9).
 
-export function fixturePdf(pages) {
+export function fixturePdf(pages, { form = false } = {}) {
   const objects = [];
   const add = (body) => objects.push(body) && objects.length;
 
@@ -18,7 +19,16 @@ export function fixturePdf(pages) {
     const content = add(`<< /Length ${Buffer.byteLength(lines, "latin1")} >>\nstream\n${lines}\nendstream`);
     kids.push(add(`<< /Type /Page /Parent ${pageTree} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`));
   }
-  objects[catalog - 1] = `<< /Type /Catalog /Pages ${pageTree} 0 R >>`;
+  let acroForm = "";
+  if (form) {
+    const fields = [
+      ["Full name", 300],
+      ["Company", 260],
+    ].map(([name, y]) => add(`<< /Type /Annot /Subtype /Widget /FT /Tx /T (${name}) /V () /Rect [300 ${y} 520 ${y + 20}] /P ${kids[0]} 0 R /F 4 /DA (/F1 11 Tf 0 g) /MK << /BC [0 0 0] >> >>`));
+    objects[kids[0] - 1] = objects[kids[0] - 1].replace(/>>$/, `/Annots [${fields.map((f) => `${f} 0 R`).join(" ")}] >>`);
+    acroForm = ` /AcroForm << /Fields [${fields.map((f) => `${f} 0 R`).join(" ")}] /DA (/F1 11 Tf 0 g) /DR << /Font << /F1 ${font} 0 R >> >> >>`;
+  }
+  objects[catalog - 1] = `<< /Type /Catalog /Pages ${pageTree} 0 R${acroForm} >>`;
   objects[pageTree - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${pages} >>`;
   const info = add("<< /Title (Pagewell fixture) /Producer (Pagewell) >>");
 

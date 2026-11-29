@@ -1,0 +1,23 @@
+# Task PW-43 (milestone PW9), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-43
+spec:
+  goal: "The editor's assistant (Edit tab): the agent loop running engine tools on the open document and comments and signatures through the API, tool cards with undo, confirm cards, provenance sent on save; the console's versions list shows provenance."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/editor-web/**
+    - apps/web-console-next/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-42]
+  doneWhen:
+    - the scripted scenarios (reorder, rotate, fill a form, add a comment, redact with confirmation, request a signature with confirmation) pass in the editor
+    - a save after assistant changes carries provenance, and the console shows it on the version
+  gates: []

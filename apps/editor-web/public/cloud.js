@@ -87,6 +87,12 @@ const orgParam = params.get("org") ?? "";
 // Ask for the session while the editor's wasm is still loading.
 const early = DOC_ID.test(pathDoc) && ORG_ID.test(orgParam) ? waitForSession(orgParam) : Promise.resolve(null);
 
+const toBase64Url = (text) => {
+  let bin = "";
+  for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
 class ApiError extends Error {
   constructor(status, body) {
     super(body?.error?.message ?? `The drive answered ${status}`);
@@ -220,16 +226,26 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
     return storeText(base);
   }
 
+  // Edit by chat (PW9): when the assistant changed the document, the save says so (its tools).
+  let provenance = null;
+
   async function save(bytes) {
     say("Saving…");
     const pages = await pageCount();
+    const prov = provenance?.() ?? null;
     try {
       const res = await api(`/documents/${docId}/versions`, {
         method: "POST",
-        headers: { "content-type": "application/pdf", "x-pagewell-base-version": String(base), ...(pages ? { "x-pagewell-page-count": String(pages) } : {}) },
+        headers: {
+          "content-type": "application/pdf",
+          "x-pagewell-base-version": String(base),
+          ...(pages ? { "x-pagewell-page-count": String(pages) } : {}),
+          ...(prov ? { "x-pagewell-provenance": toBase64Url(JSON.stringify(prov.record)) } : {}),
+        },
         body: bytes,
       });
       const { version } = (await res.json()).data;
+      if (prov) prov.saved();
       base = version.version;
       say(`Saved version ${base}`);
       void afterSave(base);
@@ -311,6 +327,10 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
     save,
     print,
     ensureText,
+    /** The assistant's record for the next save: `fn()` → {record, saved} or null. */
+    useProvenance(fn) {
+      provenance = fn;
+    },
     /** The drive API for this organization, signed in (review uses it). */
     api,
     /** The same API as a WebSocket origin and path, for the document's room. */

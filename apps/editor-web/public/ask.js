@@ -50,6 +50,16 @@ export function startAsk({ cloud, automation }) {
   const preview = $("ask-preview");
   let textReady = null;
   toggle.hidden = false;
+  // The Ask and Edit tabs (Edit is assistant.js).
+  for (const [tab, pane, other, otherPane] of [["tab-ask", "ask-pane", "tab-edit", "edit-pane"], ["tab-edit", "edit-pane", "tab-ask", "ask-pane"]]) {
+    $(tab).addEventListener("click", () => {
+      $(tab).setAttribute("aria-selected", "true");
+      $(other).setAttribute("aria-selected", "false");
+      $(pane).hidden = false;
+      $(otherPane).hidden = true;
+      $(pane).querySelector("textarea")?.focus();
+    });
+  }
   toggle.addEventListener("click", () => {
     side.hidden = !side.hidden;
     toggle.setAttribute("aria-expanded", String(!side.hidden));
