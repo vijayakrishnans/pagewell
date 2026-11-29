@@ -6,14 +6,13 @@ import type { Env } from "./env.js";
 // The org's daily ask quota: the billing entitlement ai.asks_daily (null = unlimited), the free
 // tier when the plan does not set it or billing is away (never unlimited), 0 when disabled.
 
-export async function dailyLimit(env: Env, orgPublic: string, requestId: string): Promise<number | null> {
-  const fallback = AI_FREE_TIER.asksDaily;
+export async function dailyLimit(env: Env, orgPublic: string, requestId: string, key: string = AI_ENTITLEMENTS.ASKS_DAILY, fallback: number = AI_FREE_TIER.asksDaily): Promise<number | null> {
   if (!env.BILLING_WORKER) return fallback;
   try {
     const res = await env.BILLING_WORKER.fetch("http://billing-worker/v1/internal/billing/entitlements/check", {
       method: "POST",
       headers: { "content-type": "application/json", "x-request-id": requestId, "x-internal-caller": "ai-worker" },
-      body: JSON.stringify({ orgId: orgPublic, entitlementKey: AI_ENTITLEMENTS.ASKS_DAILY }),
+      body: JSON.stringify({ orgId: orgPublic, entitlementKey: key }),
     });
     if (!res.ok) return fallback;
     const d = ((await res.json()) as { data?: CheckBillingEntitlementResponse }).data;
@@ -29,8 +28,8 @@ export async function dailyLimit(env: Env, orgPublic: string, requestId: string)
 
 const dayStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
 
-/** Asks this org made today (UTC), from its metering records. */
-export async function asksToday(executor: SqlExecutor, orgPublic: string, now: Date): Promise<number> {
-  const { rows } = await executor.execute(`SELECT COALESCE(SUM(quantity), 0) AS n FROM metering_usage_records WHERE org_id = $1 AND metric = 'ai_asks' AND recorded_at >= $2`, [orgPublic, dayStart(now)]);
+/** Asks (or another metric) this org used today (UTC), from its metering records. */
+export async function asksToday(executor: SqlExecutor, orgPublic: string, now: Date, metric = "ai_asks"): Promise<number> {
+  const { rows } = await executor.execute(`SELECT COALESCE(SUM(quantity), 0) AS n FROM metering_usage_records WHERE org_id = $1 AND metric = $3 AND recorded_at >= $2`, [orgPublic, dayStart(now), metric]);
   return Number(rows[0]?.n ?? 0);
 }

@@ -28,6 +28,8 @@ const ALLOWED_HEADERS = [
   "idempotency-key",
   // Pagewell's drive: a save names its base version; the browser sends the page count.
   "x-pagewell-base-version",
+  // Edit by chat (PW9): the assistant's tools on a save.
+  "x-pagewell-provenance",
   "x-pagewell-page-count",
   "if-none-match",
   // A share link's password (PW3).

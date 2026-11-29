@@ -26,6 +26,8 @@ const FORWARDED_HEADERS = [
   "idempotency-key",
   "if-none-match",
   "x-pagewell-base-version",
+  // Edit by chat (PW9): the assistant's tools on a save.
+  "x-pagewell-provenance",
   "x-pagewell-page-count",
 ];
 

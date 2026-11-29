@@ -14,7 +14,7 @@ the code departed from `design.md`.
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
-| PW9 — edit by chat | | |
+| PW9 — edit by chat | in progress: the agent step and tool catalog, agent provenance on versions (PW-42) | #52 |
 | PW10 — Spaces-lite | | |
 | PW11 — prod, docs, launch | | |
 
@@ -521,6 +521,25 @@ Every done-when of PW5, on the deployed stage:
 - **The golden eval** (`tooling/e2e/ai-eval.mjs`): five generated documents, thirty questions,
   asked across all five; a question passes when every citation is on the page holding the fact.
   Baseline on stage before this PR (reasoning on): **30/30 = 100%**, median 11.5 s per answer.
+
+### D32 — the assistant's loop as built (PW-42)
+- **The loop runs in the editor; the model runs in ai-worker.** `POST /agent` is one step: the
+  editor sends the conversation (it keeps the history), ai-worker adds the system prompt and the
+  document's name and page count, calls the model with the tool catalog, and returns text plus
+  tool calls checked against the catalog (unknown tools and arguments that do not fit the schema
+  are dropped). The editor runs each call and sends the results back as the next step. No
+  conversation is stored server-side.
+- **One tool catalog** (`@saas/contracts/agent`): twelve tools with compact schemas written for
+  the model, each mapped to one engine tool (run in the browser on the open document) or an API
+  call (comments, signature requests). `delete_pages`, `apply_redactions` and `request_signature`
+  carry `confirm: true`: the editor asks the person before running them.
+- **Provenance**: a save made with the assistant sends `x-pagewell-provenance` (the conversation id
+  and the edit tools used); files-worker accepts it only from a person, records the version as
+  `actor_kind = agent` with the provenance, and the audit entry says "with the assistant". It keeps
+  numbers and names only: a redaction keeps its pages, not the words; a form fill keeps field names,
+  not values.
+- **Quota**: `ai.agent_steps_daily` per org (free tier 200), metered as `ai_agent_steps` (and
+  `ai_tokens`); audit records the proposed tool names, never the conversation.
 
 ### PW8 status (2026-11-29)
 - **The golden eval scores ≥ 90% citation correctness**: done. `tooling/e2e/ai-eval.mjs` on

@@ -1,0 +1,29 @@
+# Task PW-42 (milestone PW9), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-42
+spec:
+  goal: "ai-worker POST /agent (one tool-calling step against the agent tool catalog, validated calls marked for confirmation, daily step quota, metering, audit), the shared catalog in contracts, and agent provenance on versions in files-worker; api-edge and SDK."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/files-worker
+    - default/pagewell/files-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/sdk
+    - default/pagewell/contracts
+    - apps/ai-worker/**
+    - apps/files-worker/**
+    - apps/api-edge/**
+    - packages/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-41]
+  doneWhen:
+    - tests/ai-worker — tool calls checked against the catalog with confirm marks, conversation validation, isolation, quota, metering and audit without content
+    - tests/files-worker — a provenance save is the agent's, keeps no document content, and is refused when malformed or not from a person
+  gates: []

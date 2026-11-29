@@ -15,9 +15,16 @@ export interface Models {
   chatModel: string;
   embed(texts: string[]): Promise<number[][]>;
   chat(messages: Array<{ role: "system" | "user"; content: string }>, maxTokens: number): Promise<{ text: string; tokens: number }>;
+  /** One turn with tools: text, and the tool calls the model asks for (arguments parsed). */
+  chatWithTools(messages: unknown[], tools: unknown[], maxTokens: number): Promise<{ text: string; calls: Array<{ id: string | null; name: string; arguments: unknown }>; tokens: number }>;
 }
 
 const EMBED_BATCH = 50;
+
+function tokensOf(res: Record<string, unknown>): number {
+  const usage = res.usage as { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number } | undefined;
+  return Number(usage?.total_tokens ?? (usage?.prompt_tokens ?? 0) + (usage?.completion_tokens ?? 0)) || 0;
+}
 
 export function modelsFor(env: Env): Models {
   const embedModel = env.AI_EMBED_MODEL || DEFAULT_EMBED_MODEL;
@@ -57,9 +64,34 @@ export function modelsFor(env: Env): Models {
       const choices = res.choices as Array<{ message?: { content?: unknown } }> | undefined;
       const text = typeof res.response === "string" ? res.response : typeof choices?.[0]?.message?.content === "string" ? (choices[0]!.message!.content as string) : null;
       if (text === null) throw new ModelError("The answer model answered unexpectedly");
-      const usage = res.usage as { total_tokens?: number; prompt_tokens?: number; completion_tokens?: number } | undefined;
-      const tokens = Number(usage?.total_tokens ?? (usage?.prompt_tokens ?? 0) + (usage?.completion_tokens ?? 0)) || 0;
-      return { text, tokens };
+      return { text, tokens: tokensOf(res) };
+    },
+    async chatWithTools(messages, tools, maxTokens) {
+      if (!ai) throw new ModelError("AI is not bound");
+      let res: Record<string, unknown>;
+      try {
+        const thinking = env.AI_CHAT_THINKING === "on";
+        res = (await ai.run(chatModel, { messages, tools, max_tokens: maxTokens, temperature: 0.1, chat_template_kwargs: { enable_thinking: thinking } }, { gateway })) as Record<string, unknown>;
+      } catch {
+        throw new ModelError("The assistant model is unavailable");
+      }
+      // Workers AI's { response, tool_calls: [{name, arguments}] } or chat-completions' { choices: [{ message: { content, tool_calls } }] }.
+      const choice = (res.choices as Array<{ message?: { content?: unknown; tool_calls?: unknown } }> | undefined)?.[0]?.message;
+      const text = typeof res.response === "string" ? res.response : typeof choice?.content === "string" ? choice.content : "";
+      const raw = (Array.isArray(res.tool_calls) ? res.tool_calls : Array.isArray(choice?.tool_calls) ? choice.tool_calls : []) as Array<Record<string, unknown>>;
+      const calls = raw.map((c) => {
+        const fn = (c.function ?? c) as { name?: unknown; arguments?: unknown };
+        let args: unknown = fn.arguments ?? {};
+        if (typeof args === "string") {
+          try {
+            args = JSON.parse(args);
+          } catch {
+            args = null;
+          }
+        }
+        return { id: typeof c.id === "string" ? c.id : null, name: typeof fn.name === "string" ? fn.name : "", arguments: args };
+      });
+      return { text, calls, tokens: tokensOf(res) };
     },
   };
 }

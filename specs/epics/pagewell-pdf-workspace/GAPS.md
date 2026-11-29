@@ -105,6 +105,14 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | AI on/off and retention settings per org | open | Needs an AI settings page | Turning AI off for an org | No chat history is stored; daily quota per org (a plan can set it to 0) | With the AI settings page |
 | Streaming answers | open | One JSON answer is simpler and enough for short answers | Words appearing as they are written | A loading state | Later |
 
+## Edit by chat (PW9)
+
+| Gap | Status | Why | What is missing | What was done instead | Lands |
+|---|---|---|---|---|---|
+| The editor's assistant panel (tool cards, undo, confirm cards) | open | Built next | Editing by chat in the editor | The step API and the catalog | PW-43 |
+| Edits by chat outside the editor (container executor) | blocked | The pdf-runner is not on stage (W4) | Reorder, fill and redact on stored documents from MCP or the API | MCP has `pdf_run` for the job operations | PW-44, after W4 |
+| A conversation history kept on the server | differently | Nothing needs it yet, and it would hold document text | Resuming a conversation on another device | The editor keeps the conversation for the session | Later |
+
 ## Security (OWASP review, PW-26)
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |

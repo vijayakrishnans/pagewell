@@ -50,6 +50,8 @@ export interface PublicVersion {
   pageCount: number | null;
   createdBy: string;
   actorKind: ActorKind;
+  /** For a version the assistant made (PW9): the tools that changed it (no document content). */
+  provenance: Record<string, unknown> | null;
   restoredFrom: number | null;
   createdAt: string;
 }
