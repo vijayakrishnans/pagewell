@@ -26,7 +26,8 @@
     "./d1": "./src/d1/index.ts",
     "./json": "./src/json.ts",
     "./sign": "./src/sign/index.ts",
-    "./mcp": "./src/mcp/index.ts"
+    "./mcp": "./src/mcp/index.ts",
+    "./ai": "./src/ai/index.ts"
   },
   "bin": {
     "db-migrate": "./dist/runner/cli.js"

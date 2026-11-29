@@ -273,5 +273,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell remote MCP (PW7) — per-API-key settings: whether a key's destructive tools ask for a confirmation (on by default)",
     },
+    {
+      id: "270_ai_core",
+      context: "ai",
+      path: "270_ai_core/up.sql",
+      checksum:
+        "984cb2bddf9d3b8fe2f368dca2c60191c2476863c3f22985b9058d08b0caf1cd",
+      description:
+        "Pagewell chat with documents (PW8) — the search index: per document version and model, page chunks with 8-bit quantized embeddings, and each version's index state",
+    },
   ],
 };

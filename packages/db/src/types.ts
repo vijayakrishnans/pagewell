@@ -20,6 +20,7 @@ export const BOUNDED_CONTEXTS = [
   "review",
   "sign",
   "mcp",
+  "ai",
 ] as const;
 
 export type BoundedContext = (typeof BOUNDED_CONTEXTS)[number];

@@ -13,7 +13,7 @@ the code departed from `design.md`.
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
-| PW8 — chat with documents | | |
+| PW8 — chat with documents | in progress: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39) | #49 |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
 | PW11 — prod, docs, launch | | |
@@ -481,6 +481,28 @@ Every done-when of PW5, on the deployed stage:
 - **Trust applies to API keys only.** A person's OAuth connection always confirms sharing,
   sending and redaction; the design's "confirmations off for that API key" is exactly this.
 - **The guide** is `apps/mcp-worker/docs/connect.md`; the public docs site comes in PW11.
+
+### D30 — chat with documents as built (PW-39)
+- **The index is in D1, not Vectorize.** The workspace's deploy token cannot create a Vectorize
+  index (the same scope gap as W4), and Ask always searches a known, small set of documents (the
+  ones named, or the person's 30 most recent), so exact scoring over exactly those versions'
+  chunks is fast and simpler to prove safe: no query ever reads a chunk outside the readable set.
+  Vectors are 768-dim `bge-base-en-v1.5`, quantized to 8 bits (1 KB base64 per chunk); the score
+  adds a small exact-word bonus for names and numbers. Swapping in Vectorize later changes only
+  `chunksFor`.
+- **Models are Workers Free plan models**: answers `@cf/google/gemma-4-26b-a4b-it`, embeddings
+  `@cf/baai/bge-base-en-v1.5`, both through AI Gateway's `default` gateway (created on first use)
+  with `collectLog: false`, so no prompt (document text) is stored in gateway logs. Model ids are
+  vars.
+- **Text comes from the drive's stored page text** (the editor stores it when a version is saved;
+  PW-40 makes it store it on open too). A document without text is reported in `withoutText`;
+  scanned PDFs need OCR (a runner job, W4).
+- **Indexing is on first ask** per document version; a daily sweep drops replaced versions and
+  deleted documents. Questions and answers are not stored (no chat history yet), so retention of
+  conversations is moot; usage is metered (`ai_asks`, `ai_tokens`) and capped per org per day
+  (`ai.asks_daily`, free tier 50).
+- **BYOK is not built** (an org's own OpenAI/Anthropic key): it needs a per-org data-key wrapping
+  secret and the AI settings page; recorded in GAPS.
 
 ### PW7 status (2026-11-29)
 - **MCP Inspector conformance passes**: done. `tooling/e2e/mcp-conformance.mjs` on stage, with an

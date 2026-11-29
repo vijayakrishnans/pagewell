@@ -64,7 +64,8 @@ export type RouteFamily =
   | "review"
   | "sign"
   | "mcp"
-  | "mcp_oauth";
+  | "mcp_oauth"
+  | "ai";
 
 interface BucketLimits {
   /** Bucket capacity (max tokens). */
@@ -169,6 +170,11 @@ const LIMITS: Record<RouteFamily, FamilyConfig> = {
   mcp_oauth: {
     identity: { limit: 30, windowSec: 60 },
     org: { limit: 300, windowSec: 60 },
+  },
+  // Chat with documents (PW8): each ask runs models; the org's daily quota is ai-worker's.
+  ai: {
+    identity: { limit: 20, windowSec: 60 },
+    org: { limit: 120, windowSec: 60 },
   },
 };
 

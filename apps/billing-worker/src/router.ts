@@ -37,6 +37,8 @@ const ALLOWED_INTERNAL_CALLERS: ReadonlySet<string> = new Set([
   // Pagewell's drive reads its quota entitlements (PW-10).
   "files-worker",
   "pdf-jobs-worker",
+  // Pagewell chat with documents reads its daily ask quota (PW8).
+  "ai-worker",
   "membership-worker",
   "integrations-worker",
   // api-edge forwards verified-at-source-of-truth inbound provider webhooks
