@@ -1,0 +1,34 @@
+# Task PW-35 (milestone PW7), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-35
+spec:
+  goal: "apps/mcp-worker: MCP over Streamable HTTP with API-key auth, the compact drive/review/sign/PDF-job tool surface, single-use confirmations for destructive tools, metering and audit per call; api-edge /mcp route; drive search by name."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/files-worker
+    - default/pagewell/files-worker-tests
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - default/pagewell/contracts
+    - default/pagewell/policy-worker
+    - apps/mcp-worker/**
+    - apps/api-edge/**
+    - apps/files-worker/**
+    - apps/policy-worker/component.yaml
+    - packages/**
+    - tests/**
+    - pnpm-lock.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-34]
+  doneWhen:
+    - tests/mcp-worker — initialize, tools/list, every tool over the real files/review/sign/jobs workers, confirmations, isolation per tool (another org's ids are not_found), audit and metering per call
+    - mcp-worker deploys to stage and prod; /mcp on stage answers initialize and tools/list with an API key
+  gates: []

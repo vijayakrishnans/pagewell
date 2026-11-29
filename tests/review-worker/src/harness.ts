@@ -63,8 +63,8 @@ export interface ReviewWorld {
   connect(orgId: string, docId: string, ticket: string): Promise<{ socket: FakeSocket; who: Attachment } | null>;
 }
 
-export function reviewWorld(): ReviewWorld {
-  const files = filesWorld();
+export function reviewWorld(shared?: FilesWorld): ReviewWorld {
+  const files = shared ?? filesWorld();
   const rooms = new Map<string, { room: DocRoom; state: FakeState }>();
   const roomFor = (name: string) => {
     let r = rooms.get(name);

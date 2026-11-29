@@ -12,7 +12,7 @@ the code departed from `design.md`.
 | PW4 — heavy jobs | in progress: the runner image (PW-23, #27), pdf-jobs-worker, its data, the edge and the SDK (PW-24, #28, live on stage without a runner), tools in the console and Print in the editor (PW-25). Running jobs waits on the Containers grant (WAITING W4) | #28 |
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
-| PW7 — remote MCP | | |
+| PW7 — remote MCP | in progress: mcp-worker with API keys, the compact tools, confirmations, audit and metering (PW-35) | #44 |
 | PW8 — chat with documents | | |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
@@ -430,6 +430,28 @@ Every done-when of PW5, on the deployed stage:
   request from the console; the API takes up to ten.
 - **Envelopes** (new nav entry): the sender's envelopes with status, per-signer progress and
   times, the evidence chain's verdict, Resend, Void, and Open the signed PDF once completed.
+
+### D27 — the remote MCP server as built (PW-35)
+- **`apps/mcp-worker`, MCP over Streamable HTTP at `POST /mcp` on api-edge's origin.** Stateless:
+  one JSON answer per request, no server stream (`GET`/`DELETE` are 405, which the transport
+  allows); protocol versions 2025-11-25, 2025-06-18 and 2025-03-26; no batches. mcp-worker
+  authenticates the bearer itself; the edge rate-limits per bearer (family `mcp`) and forwards.
+- **A session is one org and one principal.** API keys (a service principal with a role in one
+  org) now; OAuth tokens for a person in PW-36. A console session token is refused: MCP never
+  guesses the org.
+- **The compact surface is ten tools, not "ten plus `tool_search`/`tool_call` over
+  pdf-tools.json".** `pdf_run` takes the heavy-job operations (the container executor), which
+  covers the PDF work an agent does on stored documents; the full engine tool list reaches agents
+  through the editor's in-browser chat (PW9). Drive search is by name (`?q=` on files-worker's
+  recent list) until PW8's index.
+- **Confirmations** are a tool result, not HTTP 428: `confirmation_required` with a single-use
+  token (five minutes, bound to the principal, tool and canonical arguments; only its SHA-256 is
+  stored, migration 260). Asked of `doc_share`, `sign_request` and `pdf_run` redact. An org
+  switch to turn them off per key comes with the settings page (PW-37).
+- **`sign_request` is for people only**: an envelope needs a sender with an email (signers are
+  told who asked); an API key gets `person_required`.
+- **Audit and metering per call**: `agent.tool_called` (category `mcp`; tool, client, outcome,
+  document ids, never argument text) and one `mcp_calls` usage record.
 
 ### PW6 status (2026-11-28)
 - **Two signers complete an envelope in both orders, end to end on stage**: partly. On stage, both

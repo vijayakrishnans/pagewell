@@ -31,8 +31,8 @@ export interface SignWorld {
   housekeeping(): ReturnType<typeof housekeeping>;
 }
 
-export function signWorld(): SignWorld {
-  const files = filesWorld();
+export function signWorld(shared?: FilesWorld): SignWorld {
+  const files = shared ?? filesWorld();
   const w: SignWorld = {
     files,
     runnerDown: false,

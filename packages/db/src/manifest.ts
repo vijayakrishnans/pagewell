@@ -246,5 +246,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell e-sign (PW6) — the sender's email on an envelope, shown to signers and used to tell the sender of a decline or completion",
     },
+    {
+      id: "260_mcp_core",
+      context: "mcp",
+      path: "260_mcp_core/up.sql",
+      checksum:
+        "7a6380f0d82bf89421fce410a24ba6367493a689b35771ce441ba19160c60e60",
+      description:
+        "Pagewell remote MCP (PW7) — single-use confirmations (hashed) for destructive tools, bound to one principal, tool and arguments",
+    },
   ],
 };

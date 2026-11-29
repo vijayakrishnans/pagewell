@@ -62,7 +62,8 @@ export type RouteFamily =
   | "links"
   | "jobs"
   | "review"
-  | "sign";
+  | "sign"
+  | "mcp";
 
 interface BucketLimits {
   /** Bucket capacity (max tokens). */
@@ -154,6 +155,12 @@ const LIMITS: Record<RouteFamily, FamilyConfig> = {
   // signer in sign-worker (one per 30 s, five wrong tries).
   sign: {
     identity: { limit: 60, windowSec: 60 },
+    org: { limit: 600, windowSec: 60 },
+  },
+  // Remote MCP (PW7): an agent calls tools in bursts; keyed by the bearer's hash (one key or
+  // OAuth token). /mcp has no org in its path, so the identity bucket is the one that applies.
+  mcp: {
+    identity: { limit: 120, windowSec: 60 },
     org: { limit: 600, windowSec: 60 },
   },
 };

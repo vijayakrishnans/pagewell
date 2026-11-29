@@ -84,7 +84,9 @@ export function documentCreated(ctx: Ctx, docId: Uuid, name: string, folderId: U
 
 export async function listRecent(ctx: Ctx, url: URL): Promise<Response> {
   const limit = positiveInt(url.searchParams.get("limit"), 100) ?? 50;
-  const r = await ctx.repo.listRecent(ctx.orgId, { limit, cursor: url.searchParams.get("cursor") });
+  const q = url.searchParams.get("q")?.trim() ?? "";
+  if (q.length > 200) return invalid(ctx.requestId, { q: ["at most 200 characters"] });
+  const r = await ctx.repo.listRecent(ctx.orgId, { limit, cursor: url.searchParams.get("cursor"), name: q || null });
   if (!r.ok) return r.error.kind === "internal" && r.error.message === "invalid cursor" ? invalid(ctx.requestId, { cursor: ["invalid"] }) : unavailable(ctx.requestId);
   return ok({ documents: r.value.items.map(publicDocument), nextCursor: r.value.nextCursor }, ctx.requestId, 200, r.value.nextCursor);
 }

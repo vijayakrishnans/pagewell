@@ -76,6 +76,18 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | A retried completion can upload twice | partial | The upload and the status change are two steps | Exactly one sealed document per envelope after a crash between them | Rare (a crash in that gap); the envelope records the first, a second copy is harmless | Later |
 | Timestamp (PAdES B-T) | not done | Needs a timestamp authority | A trusted time in the signature | Signing time is the server's clock, as the signature says | Later |
 
+## Remote MCP (PW7)
+
+| Gap | Status | Why | What is missing | What was done instead | Lands |
+|---|---|---|---|---|---|
+| OAuth 2.1 sign-in for MCP clients | open | Built in its own task | Claude and other clients connecting as a person | API keys work now | PW-36 |
+| `tool_search` / `tool_call` over the full engine tool list | differently | The full list is the in-browser executor's; stored documents go through jobs | Every pdfcraft tool by name over MCP | `pdf_run` with the twelve job operations (D27) | PW9 (in-editor chat) |
+| Content search | partial | Needs the index | Finding a document by what it says | Search by name (D27) | PW8 |
+| `pdf_run` on stage | blocked | Jobs run in the pdf-runner container (W4) | Running operations from MCP on stage | Tested locally against the jobs worker with a stand-in runner | When W4 clears |
+| Confirmations off per key | open | Needs the settings page | An org turning confirmations off for a trusted key | Always on (D27) | PW-37 |
+| Server-to-client stream | differently | No tool needs progress or server requests | SSE on `GET /mcp`, resumable streams | JSON answers; jobs are polled with `job_status` | Later, if a tool needs it |
+| CORS for browser MCP clients | open | Clients connect from servers (Claude) or through the Inspector's proxy | A web page calling `/mcp` directly | — | If a browser client needs it |
+
 ## Security (OWASP review, PW-26)
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |
