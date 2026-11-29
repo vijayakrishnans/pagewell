@@ -1,0 +1,19 @@
+# Task PW-56 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-56
+spec:
+  goal: "The console's title, manifest and settings text say Pagewell, not pagewell."
+  affects:
+    - default/pagewell/web-console-next
+    - apps/web-console-next/**
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-55]
+  doneWhen:
+    - the console's page title on stage and prod reads Pagewell Console
+    - prod-smoke checks the title
+  gates: []
