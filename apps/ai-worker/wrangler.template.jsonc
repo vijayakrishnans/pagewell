@@ -1,0 +1,73 @@
+// Rendered to wrangler.jsonc by tooling/wire/render.mjs (BF6 deploy-time wiring).
+// Resource IDs are NEVER committed: @@wiring(<component>/<env>:<key>)@@ tokens are
+// resolved from the workspace's orun secrets at deploy time (wire-live) or from the
+// committed wiring.fixture.json for offline dry-runs (wire-fixture).
+//
+// ai-worker: Pagewell's chat with documents (PW8). Workers AI (embeddings, answers) through AI
+// Gateway; the search index in D1; the drive through FILES_WORKER as the person; the daily ask
+// quota from BILLING_WORKER. No public route: api-edge fronts it.
+{
+  "name": "pagewell-ai-worker",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "src/index.ts",
+  "minify": false,
+  "vars": {
+    "ENVIRONMENT": "local"
+  },
+  "env": {
+    "dev": {
+      "vars": {
+        "ENVIRONMENT": "dev"
+      }
+    },
+    "stage": {
+      "workers_dev": false,
+      "vars": {
+        "ENVIRONMENT": "stage",
+        // Workers AI models available on the Workers Free plan; change here, no code change.
+        "AI_CHAT_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+        "AI_EMBED_MODEL": "@cf/baai/bge-base-en-v1.5",
+        // AI Gateway: "default" is created on first use; payload logging is turned off per request.
+        "AI_GATEWAY": "default"
+      },
+      "ai": { "binding": "AI" },
+      "triggers": { "crons": ["41 3 * * *"] },
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "pagewell-stage",
+          "database_id": "@@wiring(cloudflare-d1/stage:d1_database_id)@@"
+        }
+      ],
+      "services": [
+        { "binding": "FILES_WORKER", "service": "pagewell-files-worker-stage" },
+        { "binding": "BILLING_WORKER", "service": "pagewell-billing-worker-stage" }
+      ]
+    },
+    "prod": {
+      "workers_dev": false,
+      "vars": {
+        "ENVIRONMENT": "prod",
+        // Workers AI models available on the Workers Free plan; change here, no code change.
+        "AI_CHAT_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+        "AI_EMBED_MODEL": "@cf/baai/bge-base-en-v1.5",
+        // AI Gateway: "default" is created on first use; payload logging is turned off per request.
+        "AI_GATEWAY": "default"
+      },
+      "ai": { "binding": "AI" },
+      "triggers": { "crons": ["41 3 * * *"] },
+      "d1_databases": [
+        {
+          "binding": "PLATFORM_DB",
+          "database_name": "pagewell-prod",
+          "database_id": "@@wiring(cloudflare-d1/prod:d1_database_id)@@"
+        }
+      ],
+      "services": [
+        { "binding": "FILES_WORKER", "service": "pagewell-files-worker-prod" },
+        { "binding": "BILLING_WORKER", "service": "pagewell-billing-worker-prod" }
+      ]
+    }
+  }
+}

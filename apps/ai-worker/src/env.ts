@@ -1,0 +1,17 @@
+export interface Env {
+  PLATFORM_DB?: D1Database;
+  /** Workers AI (embeddings and answers), routed through AI Gateway. */
+  AI?: Ai;
+  /** The drive, as the person: which documents they may read, and each version's stored text. */
+  FILES_WORKER?: Fetcher;
+  /** The org's daily ask quota (entitlement ai.asks_daily). */
+  BILLING_WORKER?: Fetcher;
+  AI_CHAT_MODEL?: string;
+  AI_EMBED_MODEL?: string;
+  /** AI Gateway id ("default" is created on first use). */
+  AI_GATEWAY?: string;
+  ENVIRONMENT: string;
+}
+
+export const DEFAULT_CHAT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+export const DEFAULT_EMBED_MODEL = "@cf/baai/bge-base-en-v1.5";

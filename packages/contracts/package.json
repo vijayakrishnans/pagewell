@@ -29,7 +29,8 @@
     "./jobs": "./src/jobs.ts",
     "./review": "./src/review.ts",
     "./sign": "./src/sign.ts",
-    "./mcp": "./src/mcp.ts"
+    "./mcp": "./src/mcp.ts",
+    "./ai": "./src/ai.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json",

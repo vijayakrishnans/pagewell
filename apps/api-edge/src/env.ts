@@ -20,6 +20,8 @@ export interface Env {
   SIGN_WORKER?: Fetcher;
   /** Pagewell's remote MCP server (PW7): POST /mcp. */
   MCP_WORKER?: Fetcher;
+  /** Pagewell's chat with documents (PW8): POST /v1/organizations/{org}/ask. */
+  AI_WORKER?: Fetcher;
   // Optional KV binding backing the Stripe-style idempotency replay store
   // (Task 0095). Absent on `dev` (no live worker) and absent on the older
   // verify-only stages. When unbound, `replayOrExecute` degrades to a

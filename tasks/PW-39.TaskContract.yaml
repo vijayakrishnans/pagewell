@@ -1,0 +1,34 @@
+# Task PW-39 (milestone PW8), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-39
+spec:
+  goal: "apps/ai-worker: page text chunked and embedded per document version (index in D1), Ask retrieving only from documents the caller can read with page citations, Workers AI through AI Gateway with payload logging off, daily quota, metering and audit; api-edge route, SDK, migration 270."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/billing-worker
+    - default/pagewell/policy-worker
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - default/pagewell/sdk
+    - default/pagewell/contracts
+    - apps/ai-worker/**
+    - apps/api-edge/**
+    - apps/billing-worker/**
+    - apps/policy-worker/component.yaml
+    - packages/**
+    - tests/**
+    - pnpm-lock.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-38]
+  doneWhen:
+    - tests/ai-worker — answers cite the right page with a quote from it; another org's or an unshared document is a 404 and its text never reaches the model; quota, metering, audit; index reuse and sweep
+    - ai-worker deploys to stage and prod; an ask on stage returns a cited answer
+  gates: []

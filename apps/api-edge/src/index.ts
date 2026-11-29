@@ -12,6 +12,7 @@ import { applySecurityHeaders } from "./security-headers";
 import { isReviewRoute, handleReviewRoute, isRoomRoute, handleRoomRoute } from "./review-facade";
 import { isEnvelopeRoute, handleEnvelopeRoute, isSigningRoute, handleSigningRoute } from "./sign-facade";
 import { isMcpRoute, handleMcpRoute } from "./mcp-facade";
+import { isAiRoute, handleAiRoute } from "./ai-facade";
 import { isAuditRoute, handleAuditRoute } from "./audit-facade";
 import { isConfigRoute, handleConfigRoute } from "./config-facade";
 import { isWebhooksRoute, handleWebhooksRoute } from "./webhooks-facade";
@@ -84,6 +85,9 @@ export default {
     } else if (isMcpRoute(url.pathname)) {
       // Remote MCP (PW7): mcp-worker authenticates the bearer (an API key or its own OAuth token).
       response = await handleMcpRoute(request, env, requestId, url.pathname);
+    } else if (isAiRoute(url.pathname)) {
+      // Chat with documents (PW8).
+      response = await handleAiRoute(request, env, requestId, url.pathname);
     } else if (isSigningRoute(url.pathname)) {
       // The signer's page (no session): the link token is the key, checked in sign-worker.
       response = await handleSigningRoute(request, env, requestId, url.pathname);
