@@ -1,4 +1,5 @@
-import { isMcpRoute, handleMcpRoute } from "@api-edge/mcp-facade";
+import { isMcpRoute, isOpenCorsPath, handleMcpRoute } from "@api-edge/mcp-facade";
+import { handlePreflight } from "@api-edge/cors";
 
 // Pagewell's remote MCP facade (PW7): only /mcp goes to mcp-worker, with the bearer and MCP's
 // own headers and nothing else (no cookie, no actor headers: mcp-worker authenticates itself).
@@ -47,5 +48,57 @@ describe("api-edge MCP facade", () => {
     expect(big.status).toBe(413);
     const none = await handleMcpRoute(new Request("https://api.example.com/mcp", { method: "POST", body: "{}" }), { ENVIRONMENT: "test" }, "req", "/mcp");
     expect(none.status).toBe(503);
+  });
+});
+
+describe("api-edge MCP OAuth routes and CORS", () => {
+  it("routes the OAuth endpoints and the consent routes, nothing nearby", () => {
+    for (const p of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server", "/oauth/register", "/oauth/authorize", "/oauth/token", "/oauth/revoke", "/v1/mcp/oauth/request", "/v1/mcp/oauth/approve", "/v1/mcp/oauth/deny"]) expect(isMcpRoute(p)).toBe(true);
+    for (const p of ["/oauth/admin", "/.well-known/openid-configuration", "/v1/mcp/oauth/codes"]) expect(isMcpRoute(p)).toBe(false);
+    expect(isOpenCorsPath("/oauth/token")).toBe(true);
+    expect(isOpenCorsPath("/v1/mcp/oauth/approve")).toBe(false);
+  });
+
+  it("answers any origin's preflight on /mcp and OAuth without credentials, and keeps the console's CORS elsewhere", () => {
+    const pre = handlePreflight(new Request("https://api.example.com/mcp", { method: "OPTIONS", headers: { origin: "https://inspector.example" } }), { ENVIRONMENT: "test" })!;
+    expect([pre.status, pre.headers.get("access-control-allow-origin"), pre.headers.get("access-control-allow-credentials")]).toEqual([204, "*", null]);
+    expect(pre.headers.get("access-control-allow-headers")).toContain("mcp-protocol-version");
+    const other = handlePreflight(new Request("https://api.example.com/v1/mcp/oauth/approve", { method: "OPTIONS", headers: { origin: "https://inspector.example" } }), { ENVIRONMENT: "test" })!;
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("passes the token endpoint through with open CORS and no authorization header; redirects are not followed", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const mcp = {
+      fetch: async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return url.includes("/oauth/authorize") ? new Response(null, { status: 302, headers: { location: "https://console.example.com/mcp/authorize?x=1" } }) : Response.json({ access_token: "t" });
+      },
+    } as unknown as Fetcher;
+    const tok = await handleMcpRoute(new Request("https://api.example.com/oauth/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", authorization: "Basic eA==", cookie: "s=1" }, body: "grant_type=x" }), { MCP_WORKER: mcp, ENVIRONMENT: "test" }, "req", "/oauth/token");
+    expect(tok.headers.get("access-control-allow-origin")).toBe("*");
+    const h = new Headers(calls[0]!.init.headers as HeadersInit);
+    expect([h.get("authorization"), h.get("cookie"), h.get("content-type")]).toEqual([null, null, "application/x-www-form-urlencoded"]);
+    const authz = await handleMcpRoute(new Request("https://api.example.com/oauth/authorize?client_id=mcc_1&state=s"), { MCP_WORKER: mcp, ENVIRONMENT: "test" }, "req", "/oauth/authorize");
+    expect([authz.status, authz.headers.get("location")]).toEqual([302, "https://console.example.com/mcp/authorize?x=1"]);
+    expect(calls[1]!.url).toBe("https://mcp.internal/oauth/authorize?client_id=mcc_1&state=s");
+    expect(calls[1]!.init.redirect).toBe("manual");
+  });
+
+  it("the consent routes need a signed-in person and pass them down as actor headers", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const mcp = { fetch: async (url: string, init: RequestInit) => (calls.push({ url, init }), Response.json({ data: { redirectTo: "http://localhost/cb" } })) } as unknown as Fetcher;
+    const identity = (actor: Record<string, string>) => ({ fetch: async () => Response.json({ data: { actor } }) }) as unknown as Fetcher;
+    const req = () => new Request("https://api.example.com/v1/mcp/oauth/approve", { method: "POST", headers: { authorization: `Bearer sps_ses_${"a".repeat(40)}`, "content-type": "application/json", "x-actor-subject-id": "usr_spoofed" }, body: "{}" });
+    const unauth = await handleMcpRoute(new Request("https://api.example.com/v1/mcp/oauth/approve", { method: "POST", body: "{}" }), { MCP_WORKER: mcp, ENVIRONMENT: "test" }, "req", "/v1/mcp/oauth/approve");
+    expect(unauth.status).toBe(401);
+    const asKey = await handleMcpRoute(req(), { MCP_WORKER: mcp, IDENTITY_WORKER: identity({ actorType: "service_principal", actorId: "sp_x", orgId: "org_x" }), ENVIRONMENT: "test" }, "req", "/v1/mcp/oauth/approve");
+    expect(asKey.status).toBe(404);
+    const ok = await handleMcpRoute(req(), { MCP_WORKER: mcp, IDENTITY_WORKER: identity({ actorType: "user", actorId: "usr_alice", email: "alice@example.com" }), ENVIRONMENT: "test" }, "req", "/v1/mcp/oauth/approve");
+    expect(ok.status).toBe(200);
+    const h = new Headers(calls.at(-1)!.init.headers as HeadersInit);
+    expect([h.get("x-actor-subject-id"), h.get("x-actor-subject-type"), h.get("x-actor-email"), h.get("authorization")]).toEqual(["usr_alice", "user", "alice@example.com", null]);
+    const wrongMethod = await handleMcpRoute(new Request("https://api.example.com/v1/mcp/oauth/approve"), { MCP_WORKER: mcp, ENVIRONMENT: "test" }, "req", "/v1/mcp/oauth/approve");
+    expect(wrongMethod.status).toBe(405);
   });
 });

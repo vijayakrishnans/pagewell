@@ -255,5 +255,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell remote MCP (PW7) — single-use confirmations (hashed) for destructive tools, bound to one principal, tool and arguments",
     },
+    {
+      id: "261_mcp_oauth",
+      context: "mcp",
+      path: "261_mcp_oauth/up.sql",
+      checksum:
+        "48bfa63710248c44219242ef85e7b2c8ffca2cacc22e835f3fd47ef1afd54c3e",
+      description:
+        "Pagewell remote MCP (PW7) — OAuth 2.1 for MCP clients: registered public clients, single-use PKCE codes, access and rotating refresh tokens by family (all hashed)",
+    },
   ],
 };

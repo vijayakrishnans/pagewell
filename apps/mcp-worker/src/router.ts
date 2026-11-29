@@ -5,6 +5,7 @@ import { bearerOf, resolveApiKey, type Principal } from "./auth.js";
 import type { Env } from "./env.js";
 import { generateRequestId, newToken } from "./ids.js";
 import { platformFor, PlatformError } from "./platform.js";
+import { authorizationServer, authorize, consoleRoute, oauthRepo, protectedResource, register, resolveAccessToken, revoke, token as tokenEndpoint } from "./oauth.js";
 import { recordCall } from "./record.js";
 import { TOOL_BY_NAME, TOOLS, ToolInputError, type Tool } from "./tools.js";
 
@@ -136,7 +137,7 @@ function documentIdsOf(args: Record<string, unknown>): string[] {
 // ── the HTTP side ────────────────────────────────────────────────────────────
 
 export interface RouteDeps {
-  /** OAuth access tokens (PW-36); API keys are resolved by identity-worker. */
+  /** OAuth access tokens (default: our own, from D1); API keys are resolved by identity-worker. */
   resolveOAuth?: (token: string, now: Date) => Promise<Principal | null>;
 }
 
@@ -146,6 +147,21 @@ export async function route(request: Request, env: Env, now: Date = new Date(), 
   const requestId = incoming && REQUEST_ID.test(incoming) ? incoming : generateRequestId();
 
   if (url.pathname === "/health" && request.method === "GET") return Response.json({ status: "ok", service: "mcp-worker" });
+
+  // OAuth 2.1 for MCP clients (oauth.ts).
+  if (request.method === "GET" && (url.pathname === "/.well-known/oauth-protected-resource" || url.pathname === "/.well-known/oauth-protected-resource/mcp")) return protectedResource(env, request);
+  if (request.method === "GET" && url.pathname === "/.well-known/oauth-authorization-server") return authorizationServer(env, request);
+  if (url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/v1/mcp/oauth/")) {
+    const repo = oauthRepo(env);
+    if (!repo) return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
+    if (request.method === "POST" && url.pathname === "/oauth/register") return register(repo, request, now);
+    if (request.method === "GET" && url.pathname === "/oauth/authorize") return authorize(repo, env, request);
+    if (request.method === "POST" && url.pathname === "/oauth/token") return tokenEndpoint(repo, request, now);
+    if (request.method === "POST" && url.pathname === "/oauth/revoke") return revoke(repo, request, now);
+    if (url.pathname.startsWith("/v1/mcp/oauth/")) return consoleRoute(repo, env, request, url.pathname, now, requestId);
+    return Response.json({ error: { code: "not_found", message: "Not found", requestId } }, { status: 404, headers: JSON_HEADERS });
+  }
+
   if (url.pathname !== "/mcp") return Response.json({ error: { code: "not_found", message: "Not found", requestId } }, { status: 404, headers: JSON_HEADERS });
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
 
@@ -155,7 +171,7 @@ export async function route(request: Request, env: Env, now: Date = new Date(), 
   // Who: a bearer is required on every request, initialize included.
   const token = bearerOf(request);
   if (!token) return unauthorized(env, "A bearer token is required");
-  let principal = deps.resolveOAuth ? await deps.resolveOAuth(token, now) : null;
+  let principal = await (deps.resolveOAuth ?? ((t: string, at: Date) => resolveAccessToken(env, t, at)))(token, now);
   principal ??= await resolveApiKey(env, token, requestId);
   if (!principal) return unauthorized(env, "The token is not valid");
 

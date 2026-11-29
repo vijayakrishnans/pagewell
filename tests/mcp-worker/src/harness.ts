@@ -24,11 +24,13 @@ export interface McpWorld {
   oauth: Map<string, Principal>;
   /** One JSON-RPC request; returns the HTTP response. */
   post(token: string | null, message: unknown, headers?: Record<string, string>): Promise<Response>;
+  /** Any request to mcp-worker (OAuth endpoints, the console's consent routes). */
+  raw(method: string, path: string, init?: { headers?: Record<string, string>; body?: string; user?: string; email?: string }): Promise<Response>;
   /** tools/call, returning the result object (content, structuredContent, isError). */
   call(token: string, name: string, args?: Record<string, unknown>): Promise<{ content: Array<{ text: string }>; structuredContent: Record<string, any>; isError?: boolean }>; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
-export function mcpWorld(): McpWorld {
+export function mcpWorld(opts: { realOAuth?: boolean } = {}): McpWorld {
   const files = filesWorld();
   const review = reviewWorld(files);
   const sign = signWorld(files);
@@ -39,6 +41,7 @@ export function mcpWorld(): McpWorld {
   const env: McpEnv = {
     ENVIRONMENT: "test",
     PUBLIC_URL: "https://api.example.com",
+    CONSOLE_URL: "https://console.example.com",
     PLATFORM_DB: files.env.PLATFORM_DB!,
     IDENTITY_WORKER: {
       async fetch(input: string | Request, init?: RequestInit) {
@@ -52,7 +55,8 @@ export function mcpWorld(): McpWorld {
     SIGN_WORKER: { fetch: (i: string | Request, n?: RequestInit) => signRoute(req(i, n), sign.env, files.now) } as unknown as Fetcher,
     JOBS_WORKER: jobs.fetcher,
   };
-  const deps: RouteDeps = { resolveOAuth: async (token) => oauth.get(token) ?? null };
+  // With realOAuth, access tokens are mcp-worker's own (oauth.ts, from D1); else the `oauth` map.
+  const deps: RouteDeps = opts.realOAuth ? {} : { resolveOAuth: async (token) => oauth.get(token) ?? null };
   let seq = 0;
   const w: McpWorld = {
     files,
@@ -64,6 +68,15 @@ export function mcpWorld(): McpWorld {
       const h: Record<string, string> = { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers };
       if (token) h.authorization = `Bearer ${token}`;
       return mcpRoute(new Request("http://mcp/mcp", { method: "POST", headers: h, body: typeof message === "string" ? message : JSON.stringify(message) }), env, files.now, deps);
+    },
+    raw(method, path, init = {}) {
+      const h: Record<string, string> = { ...(init.headers ?? {}) };
+      if (init.user) {
+        h["x-actor-subject-id"] = init.user;
+        h["x-actor-subject-type"] = "user";
+        if (init.email) h["x-actor-email"] = init.email;
+      }
+      return mcpRoute(new Request(`http://mcp${path}`, { method, headers: h, body: init.body ?? null, redirect: "manual" }), env, files.now, deps);
     },
     async call(token, name, args = {}) {
       const res = await w.post(token, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name, arguments: args } });
