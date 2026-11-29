@@ -412,18 +412,18 @@ export function createFilesRepository(executor: SqlExecutor): FilesRepository {
         const limit = Math.max(1, Math.min(100, Math.floor(query.limit)));
         const cursor = query.cursor ? decodeCursor(query.cursor) : null;
         if (query.cursor && !cursor) return { ok: false, error: { kind: "internal", message: "invalid cursor" } };
-        const { rows } = cursor
-          ? await executor.execute(
-              `SELECT * FROM files_documents WHERE org_id = $1 AND deleted_at IS NULL
-                 AND (updated_at, id) < ($3, $4)
-               ORDER BY updated_at DESC, id DESC LIMIT $2`,
-              [orgId, limit + 1, cursor.updatedAt, cursor.id],
-            )
-          : await executor.execute(
-              `SELECT * FROM files_documents WHERE org_id = $1 AND deleted_at IS NULL
-               ORDER BY updated_at DESC, id DESC LIMIT $2`,
-              [orgId, limit + 1],
-            );
+        const params: unknown[] = [orgId, limit + 1];
+        let where = "org_id = $1 AND deleted_at IS NULL";
+        if (cursor) {
+          params.push(cursor.updatedAt, cursor.id);
+          where += " AND (updated_at, id) < ($3, $4)";
+        }
+        if (query.name) {
+          // Search by name: a LIKE on the lower-cased name, its wildcards escaped with "!".
+          params.push(`%${query.name.toLowerCase().replace(/[!%_]/g, (c) => `!${c}`)}%`);
+          where += ` AND lower(name) LIKE $${params.length} ESCAPE '!'`;
+        }
+        const { rows } = await executor.execute(`SELECT * FROM files_documents WHERE ${where} ORDER BY updated_at DESC, id DESC LIMIT $2`, params);
         const items = rows.slice(0, limit).map(mapDocument);
         const last = rows.length > limit ? rows[limit - 1] : undefined;
         const page: Page<Document> = { items, nextCursor: last ? encodeCursor(last.updated_at as string, last.id as string) : null };

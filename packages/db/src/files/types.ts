@@ -139,6 +139,8 @@ export interface Page<T> {
 export interface ListQuery {
   limit: number;
   cursor?: string | null;
+  /** Only documents whose name contains this (case-insensitive), for search by name. */
+  name?: string | null;
 }
 
 /** What a folder contains, live items only. `folderId` null = the org root. */

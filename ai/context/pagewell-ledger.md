@@ -61,7 +61,7 @@ PW0 ✅, PW1 ✅, PW2 ✅ (#11–#18), PW3 ✅ (#19–#25, gaps register #26). P
 
 ## Milestones (Orunbase ids)
 
-PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · PW4 mls_G729QMCQ · PW5 mls_Q1Q8HG96 · PW6 mls_NM1NY4M0 · PW7 mls_YZMHHDSE · PW8 mls_SEGB59V2 · PW9 mls_SF91KF9R · PW10 mls_BBXA7RVH · PW11 mls_50PQVMYE
+PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · PW4 mls_G729QMCQ · PW5 mls_Q1Q8HG96 · PW6 mls_MWFCYFNF (holds PW-31…34; mls_NM1NY4M0 is an empty duplicate made at PW6's start, kept: milestones are never deleted) · PW7 mls_YZMHHDSE · PW8 mls_SEGB59V2 · PW9 mls_SF91KF9R · PW10 mls_BBXA7RVH · PW11 mls_50PQVMYE
 
 ## Tasks
 
@@ -102,6 +102,7 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-32 | PW6 | #39 (4122247) | done: runner sign_complete; pdfsig valid in CI; tamper caught |
 | PW-33 | PW6 | #40 (235ec7d), #41 | done: sign-worker live on stage/prod; sign-stage.mjs 39 green (completion waits on W4) |
 | PW-34 | PW6 | #42 (3be54a4), #43 | done: signing page + console envelopes; live two-signer test (one at 390 px) green |
+| PW-35 | PW7 | #44 | in review: mcp-worker (API keys, 10 tools, confirmations, audit, metering), migration 260 |
 
 ## Measured budgets
 

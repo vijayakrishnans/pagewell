@@ -53,13 +53,15 @@ export interface JobsWorld {
   runner: FakeRunner;
   queued: Array<{ orgId: Uuid; jobId: Uuid }>;
   request(method: string, path: string, init?: { user?: string; email?: string; json?: unknown }): Promise<Response>;
+  /** pdf-jobs-worker as a service binding (for callers that act as someone, like mcp-worker). */
+  fetcher: Fetcher;
   /** Run every captured job once; returns their outcomes. */
   runQueued(): Promise<Outcome[]>;
   run(orgId: Uuid, jobId: Uuid): Promise<Outcome>;
 }
 
-export function jobsWorld(limits: Record<string, number | null> = {}, opts: { runner?: boolean } = {}): JobsWorld {
-  const files = filesWorld(limits);
+export function jobsWorld(limits: Record<string, number | null> = {}, opts: { runner?: boolean; files?: FilesWorld } = {}): JobsWorld {
+  const files = opts.files ?? filesWorld(limits);
   const filesFetcher = {
     fetch: (input: string | Request, init?: RequestInit) => filesRoute(input instanceof Request ? input : new Request(input, init), files.env, files.now),
   } as unknown as Fetcher;
@@ -110,6 +112,15 @@ export function jobsWorld(limits: Record<string, number | null> = {}, opts: { ru
         },
       });
     },
+    fetcher: {
+      fetch: (input: string | Request, init?: RequestInit) =>
+        jobsRoute(input instanceof Request ? input : new Request(input, init), env, files.now, {
+          dispatch: async (orgId, jobId) => {
+            queued.push({ orgId, jobId });
+            return true;
+          },
+        }),
+    } as unknown as Fetcher,
     async runQueued() {
       const out: Outcome[] = [];
       while (queued.length) {

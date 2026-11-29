@@ -71,3 +71,4 @@ spec:
 # orun: redeploy PW-24 stub for JOBS_WORKER 20261128T040000Z
 # orun: redeploy PW-29 stub for REVIEW_WORKER 20261128T070000Z
 # orun: redeploy PW-33 stub for SIGN_WORKER 20261128T090000Z
+# orun: redeploy PW-35 stub for MCP_WORKER 20261129T050000Z
