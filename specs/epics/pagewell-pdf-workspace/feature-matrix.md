@@ -22,7 +22,7 @@ reason; `⛔ Blocked` is added beside the status when a row waits on
 | Request e-signatures | Yes (Acrobat Sign) | No | PW6 (simple e-signature) | shipped ⛔ Blocked (W4: the seal on stage); signing verified on stage, the seal verified locally and in CI | `tests/db` › sign; `tests/sign-worker`; runner image tests |
 | Heavy jobs off-device | Yes (cloud) | No | PW4 | in_progress: runner verified in CI; jobs API live on stage without a runner ⛔ Blocked (W4) | `containers/pdf-runner` (19 checks); `tests/pdf-jobs-worker`; `tooling/e2e/jobs-stage.mjs` |
 | Remote MCP for agents | Partial | Local stdio MCP | PW7 | shipped ⛔ Blocked (W4 for `pdf_run`) | API keys and OAuth 2.1, ten tools, confirmations, Settings → MCP; Inspector + conformance and the live consent test green on stage |
-| Chat with documents, citations | Yes (AI Assistant) | No | PW8 | in progress | Ask with page citations over readable documents (PW-39); the editor's Ask panel with highlighted citations; golden eval 30/30 on stage (PW-40) |
+| Chat with documents, citations | Yes (AI Assistant) | No | PW8 | verified on stage | Golden eval 30/30 on stage (`tooling/e2e/ai-eval.mjs`); `tests/ai-worker` (isolation, quota, metering); `tests/editor-e2e` › ask-live |
 | Edit by chat | Yes | No | PW9 | planned | |
 | Shared AI spaces | Yes (PDF Spaces) | No | PW10 (Spaces-lite) | planned | |
 | Printing on the web | Yes | Missing | PW4 (server-rendered print PDF) | in_progress: Print in the editor built and tested against a faked API ⛔ Blocked (W4) | `tests/editor-e2e` › cloud (Print); `containers/pdf-runner` › print |

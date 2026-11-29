@@ -107,7 +107,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-37 | PW7 | #46 | done: Settings → MCP live on stage |
 | PW-38 | PW7 | #47, #48 | done: conformance 6/6, mcp-stage 43, mcp-live 3× green on stage; PW7 built (pdf_run on stage waits W4). #48 fixes the live test's race and corrects a misdiagnosed "stale read" |
 | PW-39 | PW8 | #49 | done: ai-worker live on stage/prod; a real ask cites the right page |
-| PW-40 | PW8 | #50 | in review: editor Ask panel, highlighted citations, golden eval 30/30 on stage |
+| PW-40 | PW8 | #50 | done: editor Ask panel live; golden eval 30/30 (median 7.3 s) |
+| PW-41 | PW8 | #51 | done on merge: ask-live green on stage; PW8 ✅ |
 
 ## Measured budgets
 

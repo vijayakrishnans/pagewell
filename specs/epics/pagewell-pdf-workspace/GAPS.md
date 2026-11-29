@@ -102,7 +102,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Ask from the console's drive | open | The console renders no pages | Asking without opening the editor | The editor's Ask panel; the API and SDK | Later |
 | Golden eval (≥ 90% citation correctness) | closed | — | — | `ai-eval.mjs` on stage: 30/30 (D31) | Done in PW-40 |
 | BYOK model keys | open | Needs a per-org data-key wrapping secret and the AI settings page | An org's own OpenAI or Anthropic key | Workers AI only (D30) | Later |
-| AI on/off and retention settings per org | open | Needs the settings page | Turning AI off for an org | No chat history is stored; daily quota per org | PW-41 |
+| AI on/off and retention settings per org | open | Needs an AI settings page | Turning AI off for an org | No chat history is stored; daily quota per org (a plan can set it to 0) | With the AI settings page |
 | Streaming answers | open | One JSON answer is simpler and enough for short answers | Words appearing as they are written | A loading state | Later |
 
 ## Security (OWASP review, PW-26)

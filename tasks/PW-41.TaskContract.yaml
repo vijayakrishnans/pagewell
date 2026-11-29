@@ -1,0 +1,18 @@
+# Task PW-41 (milestone PW8), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-41
+spec:
+  goal: "Close PW8: the live Ask test on stage and the status record of the done-when."
+  affects:
+    - default/pagewell/editor-e2e
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-40]
+  doneWhen:
+    - ask-live passes on stage
+    - IMPLEMENTATION-STATUS records PW8 done with evidence for each done-when
+  gates: []
