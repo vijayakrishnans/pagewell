@@ -1,5 +1,6 @@
 import { createSqlExecutor } from "@saas/db/d1";
 import { createMcpOAuthRepository, createMcpRepository } from "@saas/db/mcp";
+import { primaryDb } from "./db.js";
 import type { Env } from "./env.js";
 import { fromPublic, toPublic } from "./ids.js";
 import { TOOLS } from "./tools.js";
@@ -52,7 +53,7 @@ export async function settingsRoute(env: Env, request: Request, pathname: string
   const subjectType = request.headers.get("x-actor-subject-type");
   if (!orgId || !subjectId || !subjectType || !env.PLATFORM_DB) return notFound();
   const [, , section, item] = m;
-  const executor = createSqlExecutor(env.PLATFORM_DB as never);
+  const executor = createSqlExecutor(primaryDb(env) as never);
 
   if (section === "tools") {
     if (request.method !== "GET" || item) return notFound();

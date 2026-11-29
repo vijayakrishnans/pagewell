@@ -12,7 +12,7 @@ the code departed from `design.md`.
 | PW4 — heavy jobs | in progress: the runner image (PW-23, #27), pdf-jobs-worker, its data, the edge and the SDK (PW-24, #28, live on stage without a runner), tools in the console and Print in the editor (PW-25). Running jobs waits on the Containers grant (WAITING W4) | #28 |
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
-| PW7 — remote MCP | in progress: mcp-worker with API keys, the compact tools, confirmations, audit and metering (PW-35); OAuth 2.1 for MCP clients with the console's consent page (PW-36); on stage `mcp-stage.mjs` 43 green (API keys and the whole OAuth flow); the MCP settings page, connected apps, trusted keys, the guide (PW-37) | #44–#46 |
+| PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#47 |
 | PW8 — chat with documents | | |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
@@ -481,6 +481,28 @@ Every done-when of PW5, on the deployed stage:
 - **Trust applies to API keys only.** A person's OAuth connection always confirms sharing,
   sending and redaction; the design's "confirmations off for that API key" is exactly this.
 - **The guide** is `apps/mcp-worker/docs/connect.md`; the public docs site comes in PW11.
+
+### PW7 status (2026-11-29)
+- **MCP Inspector conformance passes**: done. `tooling/e2e/mcp-conformance.mjs` on stage, with an
+  API key: the Inspector CLI (2.15.0) lists the ten tools, calls `drive_search`, and reads a
+  `not_found` tool error as `isError`; the MCP conformance suite (0.1.16) passes
+  `server-initialize`, `ping` and `tools-list` (6/6). The suite's other scenarios need its own
+  test tools, prompts or resources, which this server does not have.
+- **A client connects with OAuth on stage and completes "find the invoice from Acme, extract pages
+  2–3, share with Rahul as viewer"**: partly. Through the real console in a real browser
+  (`tests/editor-e2e` › `mcp-live`) a client registers, the person allows it on the consent
+  page, and with its token it finds the Acme invoice and shares it with Rahul as viewer after a
+  confirmation; `mcp-stage.mjs` (43 checks) covers the same flow by API with refresh, reuse and
+  revocation. **Extract pages 2–3** runs as a job in the pdf-runner, which is not on stage until
+  **W4**; locally the tool runs it end to end (`tests/mcp-worker`). Connecting the real Claude app
+  is the owner's check (Settings → Connectors → the server address), not scriptable here.
+- **Isolation tests pass per tool; every call is in the audit log**: done (`tests/mcp-worker`:
+  each document tool answers `not_found` for another org's ids; one `agent.tool_called` audit
+  entry and one `mcp_calls` usage record per call; on stage another org's key gets `not_found`).
+- **Found on stage and fixed (PW-38):** right after Disconnect, a read could still see the
+  connection and its token for about 4 s (a stale read). mcp-worker now reads D1 through a
+  `first-primary` session, so tokens, confirmations and connections see a revocation at once.
+- PW7 gets its ✅ when the extract step passes on stage after W4.
 
 ### PW6 status (2026-11-28)
 - **Two signers complete an envelope in both orders, end to end on stage**: partly. On stage, both

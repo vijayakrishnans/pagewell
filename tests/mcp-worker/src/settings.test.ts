@@ -90,3 +90,17 @@ describe("mcp-worker settings", () => {
     expect(((await (await w.raw("GET", `/v1/organizations/${A}/mcp/keys`, as(ALICE))).json()) as Json).data.trusted).toEqual([]);
   });
 });
+
+describe("mcp-worker reads from the primary", () => {
+  it("asks D1 for a first-primary session, so a revocation is seen at once", async () => {
+    const { primaryDb } = await import("@mcp-worker/db");
+    const seen: string[] = [];
+    const session = { prepare: () => null };
+    const db = { withSession: (c: string) => (seen.push(c), session) };
+    expect(primaryDb({ ENVIRONMENT: "test", PLATFORM_DB: db as unknown as D1Database })).toBe(session);
+    expect(seen).toEqual(["first-primary"]);
+    const plain = { prepare: () => null } as unknown as D1Database;
+    expect(primaryDb({ ENVIRONMENT: "test", PLATFORM_DB: plain })).toBe(plain);
+    expect(primaryDb({ ENVIRONMENT: "test" })).toBeNull();
+  });
+});

@@ -2,6 +2,7 @@ import { createSqlExecutor, type SqlExecutor } from "@saas/db/d1";
 import { createMcpRepository } from "@saas/db/mcp";
 import { canonical, sha256Hex } from "@saas/shared/evidence";
 import { bearerOf, resolveApiKey, type Principal } from "./auth.js";
+import { primaryDb } from "./db.js";
 import type { Env } from "./env.js";
 import { generateRequestId, newToken } from "./ids.js";
 import { platformFor, PlatformError } from "./platform.js";
@@ -223,7 +224,7 @@ export async function route(request: Request, env: Env, now: Date = new Date(), 
       const rawArgs = params.arguments ?? {};
       if (typeof rawArgs !== "object" || Array.isArray(rawArgs) || rawArgs === null) return rpcError(id, -32602, "arguments must be an object");
       const args = rawArgs as Record<string, unknown>;
-      const executor = env.PLATFORM_DB ? createSqlExecutor(env.PLATFORM_DB as never) : null;
+      const executor = env.PLATFORM_DB ? createSqlExecutor(primaryDb(env) as never) : null;
       const outcome = await callTool(env, executor, principal, tool, args, requestId, now);
       await recordCall(executor, principal, { tool: tool.name, ok: outcome.ok, code: outcome.code, documentIds: documentIdsOf(args), requestId, callKey: `${requestId}:${String(id)}`, now });
       return rpcResult(id, outcome.result);

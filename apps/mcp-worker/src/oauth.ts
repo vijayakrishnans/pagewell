@@ -2,6 +2,7 @@ import { createSqlExecutor } from "@saas/db/d1";
 import { createMcpOAuthRepository, type McpOAuthRepository } from "@saas/db/mcp";
 import { sha256Hex } from "@saas/shared/evidence";
 import type { Principal } from "./auth.js";
+import { primaryDb } from "./db.js";
 import type { Env } from "./env.js";
 import { fromPublic, toPublic } from "./ids.js";
 
@@ -363,11 +364,11 @@ export async function revoke(repo: McpOAuthRepository, request: Request, now: Da
 /** An MCP request's bearer, when it is one of our access tokens: the person and org it was granted for. */
 export async function resolveAccessToken(env: Env, bearer: string, now: Date): Promise<Principal | null> {
   if (!bearer.startsWith("pwo_at_") || !env.PLATFORM_DB) return null;
-  const grant = await createMcpOAuthRepository(createSqlExecutor(env.PLATFORM_DB as never)).findAccess(await hashOf(bearer), now);
+  const grant = await createMcpOAuthRepository(createSqlExecutor(primaryDb(env) as never)).findAccess(await hashOf(bearer), now);
   if (!grant) return null;
   return { orgId: grant.orgId, orgPublic: toPublic("org", grant.orgId), subjectType: "user", subjectId: grant.userId, email: grant.userEmail, client: grant.clientName || "mcp-client", via: "oauth" };
 }
 
 export function oauthRepo(env: Env): McpOAuthRepository | null {
-  return env.PLATFORM_DB ? createMcpOAuthRepository(createSqlExecutor(env.PLATFORM_DB as never)) : null;
+  return env.PLATFORM_DB ? createMcpOAuthRepository(createSqlExecutor(primaryDb(env) as never)) : null;
 }
