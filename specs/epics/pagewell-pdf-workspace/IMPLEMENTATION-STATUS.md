@@ -12,7 +12,7 @@ the code departed from `design.md`.
 | PW4 — heavy jobs | in progress: the runner image (PW-23, #27), pdf-jobs-worker, its data, the edge and the SDK (PW-24, #28, live on stage without a runner), tools in the console and Print in the editor (PW-25). Running jobs waits on the Containers grant (WAITING W4) | #28 |
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
-| PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#47 |
+| PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | | |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
@@ -499,9 +499,12 @@ Every done-when of PW5, on the deployed stage:
 - **Isolation tests pass per tool; every call is in the audit log**: done (`tests/mcp-worker`:
   each document tool answers `not_found` for another org's ids; one `agent.tool_called` audit
   entry and one `mcp_calls` usage record per call; on stage another org's key gets `not_found`).
-- **Found on stage and fixed (PW-38):** right after Disconnect, a read could still see the
-  connection and its token for about 4 s (a stale read). mcp-worker now reads D1 through a
-  `first-primary` session, so tokens, confirmations and connections see a revocation at once.
+- **Disconnect stops an app at once**: done; `mcp-live` checks it on stage (3 runs green). A
+  first run looked like a ~4 s stale read after Disconnect; it was the test checking before the
+  Disconnect request had finished (the page behind the confirm dialog is hidden from the
+  accessibility tree, so "the list is gone" passed early). The test now waits for the outcome.
+  mcp-worker also reads D1 through a `first-primary` session, a safeguard so revocations are seen
+  at once if read replication is ever turned on; it was not the cause.
 - PW7 gets its ✅ when the extract step passes on stage after W4.
 
 ### PW6 status (2026-11-28)

@@ -98,7 +98,10 @@ test("an MCP client connects through the console's consent page, calls tools as 
   await expect(page.getByRole("list", { name: "Tools" }).getByText("drive_search")).toBeVisible();
   await apps.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
-  await expect(apps).toHaveCount(0, { timeout: 15_000 });
+  // While the dialog is open the page behind it is hidden from the accessibility tree, so wait for
+  // the outcome itself: the toast, then the empty state.
+  await expect(page.getByText(`Disconnected Live test agent ${run}`).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("No connected apps")).toBeVisible({ timeout: 15_000 });
   expect((await mcp(tokens.access_token, "ping")).status).toBe(401);
 });
 
