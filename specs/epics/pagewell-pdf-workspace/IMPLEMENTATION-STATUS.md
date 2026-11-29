@@ -13,7 +13,7 @@ the code departed from `design.md`.
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
-| PW8 — chat with documents | in progress: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39, live on stage); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40) | #49, #50 |
+| PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
 | PW11 — prod, docs, launch | | |
@@ -521,6 +521,23 @@ Every done-when of PW5, on the deployed stage:
 - **The golden eval** (`tooling/e2e/ai-eval.mjs`): five generated documents, thirty questions,
   asked across all five; a question passes when every citation is on the page holding the fact.
   Baseline on stage before this PR (reasoning on): **30/30 = 100%**, median 11.5 s per answer.
+
+### PW8 status (2026-11-29)
+- **The golden eval scores ≥ 90% citation correctness**: done. `tooling/e2e/ai-eval.mjs` on
+  stage (five generated documents, thirty questions asked across all five; a question passes only
+  when every citation is on the page holding the fact): **30/30 = 100%** with reasoning on
+  (median 11.5 s) and again **30/30 = 100%** after PW-40 with reasoning off (median 7.3 s).
+- **A test proves a user can never retrieve chunks from a document they cannot read**: done.
+  `tests/ai-worker` records every prompt sent to the model: another org's document is a 404 and
+  its text never appears in a prompt; a guest on one document can ask about that one only, even
+  with the org's other documents indexed; a trashed document is a 404.
+- **Usage is metered per org**: done. Every ask writes `ai_asks` and `ai_tokens` usage records for
+  its org, and the org's daily quota (`ai.asks_daily`, free tier 50) is enforced from them (402).
+- **In the real editor on stage** (`tests/editor-e2e` › `ask-live`): a document with no stored
+  text is opened, the editor stores its text, the real model answers with a citation, and page 3
+  shows with the quote highlighted.
+- Recorded gaps: BYOK keys, AI on/off per org, Ask from the console, the canvas scrolling to a
+  citation, streaming.
 
 ### PW7 status (2026-11-29)
 - **MCP Inspector conformance passes**: done. `tooling/e2e/mcp-conformance.mjs` on stage, with an
