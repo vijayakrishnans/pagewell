@@ -26,6 +26,10 @@ export interface Drive {
   document(docId: string): Promise<DriveDoc | null>;
   /** The org's recent documents, or null when the person may not list the org's drive (a guest). */
   recent(limit: number): Promise<DriveDoc[] | null>;
+  /** The person's access to a document (null: none). */
+  access(docId: string): Promise<{ actions: string[] } | null>;
+  /** The current version's bytes, passed through (for a space's visitors, PW10). */
+  content(docId: string): Promise<Response>;
   /** A version's page text, or null when none is stored. */
   text(docId: string, version: number): Promise<Array<{ page: number; text: string }> | null>;
 }
@@ -49,6 +53,15 @@ export function driveFor(env: Env, orgPublic: string, person: Person, requestId:
       if (res.status === 404) return null;
       if (!res.ok) throw new DriveError(res.status);
       return ((await res.json()) as { data: { documents: DriveDoc[] } }).data.documents;
+    },
+    async access(docId) {
+      const res = await call(`/documents/${docId}/access`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new DriveError(res.status);
+      return ((await res.json()) as { data: { access: { actions: string[] } } }).data.access;
+    },
+    async content(docId) {
+      return call(`/documents/${docId}/content`);
     },
     async text(docId, version) {
       const res = await call(`/documents/${docId}/versions/${version}/text`);

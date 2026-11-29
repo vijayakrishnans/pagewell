@@ -80,6 +80,10 @@ export interface AiWorld {
   ask(user: string, org: string, body: unknown, email?: string): Promise<Response>;
   usage(user: string, org: string): Promise<Response>;
   agent(user: string, org: string, body: unknown): Promise<Response>;
+  /** The owner's spaces API (signed in). */
+  owner(method: string, path: string, user: string, body?: unknown, email?: string): Promise<Response>;
+  /** A visitor with a link (no account). */
+  guest(method: string, path: string, init?: { visitor?: string; name?: string; body?: unknown }): Promise<Response>;
   housekeeping(): ReturnType<typeof housekeeping>;
 }
 
@@ -102,6 +106,18 @@ export function aiWorld(limits: Record<string, number | null> = {}): AiWorld {
       aiRoute(new Request(`http://ai/v1/organizations/${org}/ask`, { method: "POST", headers: { "content-type": "application/json", ...headers(user, email) }, body: JSON.stringify(body) }), env, files.now),
     agent: (user, org, body) =>
       aiRoute(new Request(`http://ai/v1/organizations/${org}/agent`, { method: "POST", headers: { "content-type": "application/json", ...headers(user) }, body: JSON.stringify(body) }), env, files.now),
+    owner: (method, path, user, body, email) =>
+      aiRoute(new Request(`http://ai${path}`, { method, headers: { "content-type": "application/json", ...headers(user, email ?? `${user.slice(4, 8)}@example.com`) }, body: body === undefined ? null : JSON.stringify(body) }), env, files.now),
+    guest: (method, path, init = {}) =>
+      aiRoute(
+        new Request(`http://ai${path}`, {
+          method,
+          headers: { "content-type": "application/json", ...(init.visitor ? { "x-pagewell-visitor": init.visitor } : {}), ...(init.name ? { "x-pagewell-visitor-name": init.name } : {}) },
+          body: init.body === undefined ? null : JSON.stringify(init.body),
+        }),
+        env,
+        files.now,
+      ),
     usage: (user, org) => aiRoute(new Request(`http://ai/v1/organizations/${org}/ai/usage`, { headers: headers(user) }), env, files.now),
     housekeeping: () => housekeeping(env),
   };

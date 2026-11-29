@@ -1,0 +1,30 @@
+# Task PW-46 (milestone PW10), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-46
+spec:
+  goal: "Spaces in ai-worker: spaces of documents with an assistant prompt and summary, share links, a visitor's space, documents and Ask answered only from them through the creator's access, view tracking without question text; migration 290, api-edge, SDK; the backlog file."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/sdk
+    - default/pagewell/contracts
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - apps/ai-worker/**
+    - apps/api-edge/**
+    - packages/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-45]
+  doneWhen:
+    - tests/ai-worker — a 3-document space shared by link; a visitor gets citations only from them; links revoke and expire
+    - the owner sees the visitor's views, never the question text
+    - ai-worker deploys with spaces to stage and prod
+  gates: []

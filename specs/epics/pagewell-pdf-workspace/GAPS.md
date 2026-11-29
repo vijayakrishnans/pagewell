@@ -114,6 +114,14 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Edits by chat outside the editor (container executor) | blocked | The pdf-runner is not on stage (W4) | Running reorder, fill and redact-by-term on stored documents on stage | Built as runner jobs (move, fill, redact terms), reachable from MCP `pdf_run`, tested on the runner (PW-45) | When W4 clears |
 | A conversation history kept on the server | differently | Nothing needs it yet, and it would hold document text | Resuming a conversation on another device | The editor keeps the conversation for the session | Later |
 
+## Spaces-lite (PW10)
+
+| Gap | Status | Why | What is missing | What was done instead | Lands |
+|---|---|---|---|---|---|
+| The visitor's page and the console's Spaces page | open | Built next | Using spaces without the API | The API and the SDK | PW-47 |
+| Visitors proving who they are | differently | A space is meant to be opened by anyone with the link | Knowing a visitor's real email | A name they type, and a random id per browser | Later, if owners ask (an email code like signing's) |
+| Admins seeing every space in the org | open | A list across creators needs its own rule | An admin finding and closing anyone's space | Creators list theirs; deleting the creator's access to a document removes it from the space | Later |
+
 ## Security (OWASP review, PW-26)
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |

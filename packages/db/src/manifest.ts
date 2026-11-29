@@ -291,5 +291,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell edit by chat (PW9) — job operations move and fill: the jobs table rebuilt with the wider operation check, rows copied",
     },
+    {
+      id: "290_spaces_core",
+      context: "spaces",
+      path: "290_spaces_core/up.sql",
+      checksum:
+        "c6dd610642e832393397e67cd6707e66a5a5a439a22829735c0f5cc179b63d8a",
+      description:
+        "Pagewell Spaces-lite (PW10) — spaces with an assistant prompt and summary, their documents, share links (hashed tokens), and what visitors opened and asked about",
+    },
   ],
 };

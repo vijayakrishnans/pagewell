@@ -65,7 +65,8 @@ export type RouteFamily =
   | "sign"
   | "mcp"
   | "mcp_oauth"
-  | "ai";
+  | "ai"
+  | "spaces";
 
 interface BucketLimits {
   /** Bucket capacity (max tokens). */
@@ -175,6 +176,12 @@ const LIMITS: Record<RouteFamily, FamilyConfig> = {
   ai: {
     identity: { limit: 20, windowSec: 60 },
     org: { limit: 120, windowSec: 60 },
+  },
+  // Spaces (PW10): visitors with a link and no account, keyed by address; each ask also counts
+  // against the space's org daily quota in ai-worker.
+  spaces: {
+    identity: { limit: 30, windowSec: 60 },
+    org: { limit: 300, windowSec: 60 },
   },
 };
 

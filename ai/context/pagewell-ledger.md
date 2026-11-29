@@ -112,7 +112,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-42 | PW9 | #52 (e9a7e05) | done: agent step live on stage/prod |
 | PW-43 | PW9 | #53 | done: editor assistant live on stage |
 | PW-44 | PW9 | #54 | done: live scenarios 18/18 on stage; quoted-field fix |
-| PW-45 | PW9 | #55 | in review: runner move/fill/redact-terms, migration 280, MCP pdf_run; PW9 built (MCP jobs wait W4) |
+| PW-45 | PW9 | #55 | done: runner move/fill/redact-terms live; migration 280 on stage/prod; PW9 built (MCP jobs wait W4) |
+| PW-46 | PW10 | #56 | in review: spaces API (migration 290), guest Ask, views; BACKLOG.md started |
 
 ## Measured budgets
 

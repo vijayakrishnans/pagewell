@@ -31,7 +31,8 @@
     "./sign": "./src/sign.ts",
     "./mcp": "./src/mcp.ts",
     "./ai": "./src/ai.ts",
-    "./agent": "./src/agent.ts"
+    "./agent": "./src/agent.ts",
+    "./spaces": "./src/spaces.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json",

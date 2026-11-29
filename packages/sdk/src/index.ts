@@ -23,6 +23,7 @@ import { ReviewClient } from "./review.js";
 import { SignClient } from "./sign.js";
 import { McpClient } from "./mcp.js";
 import { AiClient } from "./ai.js";
+import { SpacesClient } from "./spaces.js";
 import { MeteringClient } from "./metering.js";
 import { NotificationsClient } from "./notifications.js";
 import { OrganizationsClient } from "./organizations.js";
@@ -49,6 +50,8 @@ export class Pagewell {
   readonly mcp: McpClient;
   /** Pagewell's chat with documents (PW8). */
   readonly ai: AiClient;
+  /** Pagewell's Spaces-lite (PW10). */
+  readonly spaces: SpacesClient;
   readonly apiKeys: ApiKeysClient;
   readonly webhooks: WebhooksClient;
   readonly metering: MeteringClient;
@@ -74,6 +77,7 @@ export class Pagewell {
     this.sign = new SignClient(this.transport);
     this.mcp = new McpClient(this.transport);
     this.ai = new AiClient(this.transport);
+    this.spaces = new SpacesClient(this.transport);
     this.apiKeys = new ApiKeysClient(this.transport);
     this.webhooks = new WebhooksClient(this.transport);
     this.metering = new MeteringClient(this.transport);
@@ -96,6 +100,7 @@ export { ReviewClient } from "./review.js";
 export { SignClient } from "./sign.js";
 export { McpClient } from "./mcp.js";
 export { AiClient } from "./ai.js";
+export { SpacesClient } from "./spaces.js";
 export { EnvironmentsClient } from "./environments.js";
 export { MembershipsClient } from "./memberships.js";
 export {

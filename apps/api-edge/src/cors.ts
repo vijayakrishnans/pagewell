@@ -30,6 +30,9 @@ const ALLOWED_HEADERS = [
   "x-pagewell-base-version",
   // Edit by chat (PW9): the assistant's tools on a save.
   "x-pagewell-provenance",
+  // A space's visitor (PW10): a random id kept in their browser, and the name they gave.
+  "x-pagewell-visitor",
+  "x-pagewell-visitor-name",
   "x-pagewell-page-count",
   "if-none-match",
   // A share link's password (PW3).

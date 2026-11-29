@@ -1,0 +1,60 @@
+# pagewell-pdf-workspace — backlog (things to implement)
+
+A running list of what is still to build, kept short and actionable. `GAPS.md` says *why* each
+gap exists; this file says *what to do next*. Every PR adds what it found and ticks what it
+finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while building.
+
+## Waiting on the owner (W4 and friends)
+- [ ] Deploy the pdf-runner container once Workers Paid + a Containers token exist (W4); then:
+  - [ ] generate the production signing ID as runner secrets; run `sign-stage.mjs` to completed (PW6 ✅)
+  - [ ] run `mcp-stage.mjs` with a queued extract job (PW7 ✅)
+  - [ ] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅)
+  - [ ] a server-side text job, so Ask works on documents never opened in the editor (G)
+- [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
+- [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
+- [ ] The `orun/compliance` check on PRs (G, user side)
+
+## Editor
+- [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
+- [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;
+      comments and signature fields placed by clicking on the page (G, upstream)
+- [ ] Undo of any assistant step, not only the latest (G, needs per-step snapshots)
+
+## Drive and sharing
+- [ ] Thumbnails in the console's drive list (fetch-to-blob or signed URLs) (G)
+- [ ] Members' names and emails in the console; mention anyone with access by name (G)
+- [ ] Sharing with groups (G, if asked for)
+- [ ] `first-primary` D1 reads in files, identity and sign workers where a revocation must apply at once (G)
+
+## E-sign
+- [ ] Several documents per signature request from the console (G)
+- [ ] Admins listing every envelope in the org (G)
+- [ ] Exactly one sealed document per envelope after a crash mid-completion (G)
+- [ ] A trusted (CA/AATL) signing certificate and a timestamp (PAdES B-T) (G)
+
+## MCP and agents
+- [ ] Admins seeing and ending everyone's connected apps (G)
+- [ ] OAuth client metadata documents (CIMD) (G, when clients need it)
+- [ ] `doc_ask` as an MCP tool, so agents can ask with citations (N)
+- [ ] `tool_search` / `tool_call` over the full engine tool list for MCP (G)
+
+## AI
+- [ ] AI settings page: on/off per org, retention, BYOK provider keys (G)
+- [ ] Ask from the console's drive (G)
+- [ ] Streaming answers (G)
+- [ ] Faster answers: median 7.3 s; profile the D1 and drive round-trips per ask (N)
+- [ ] A conversation history on the server (G, only if resuming across devices is wanted)
+
+## Spaces
+- [ ] The visitor's page (`/space/<token>`: documents, viewer, Ask with citations) and the console's Spaces page (create from documents, prompt, summary, links, views) (PW-47)
+- [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
+- [ ] Admins listing and closing every space in the org (G)
+- [ ] View analytics: time on each document and page, not only opens (N)
+
+## Platform and security
+- [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
+- [ ] zod 4 migration (advisory) (G)
+
+## Done (moved here when finished)
+- [x] Golden eval ≥ 90% citation correctness (PW-40)
+- [x] Edit by chat in the editor with confirmations and provenance (PW-43, PW-44)
