@@ -117,7 +117,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-46 | PW10 | #56 (5a63aff) | done: spaces API live on stage/prod |
 | PW-47 | PW10 | #57 (e642708) | done: visitor page + console Spaces live; bundle 513e8684 |
 | PW-48 | PW10 | #58 | done on merge: spaces-live 3× green on stage; PW10 ✅ |
-| PW-49 | PW11 | (this PR) | editor-web joins prod; prod-smoke.mjs 12/12 on stage, 9/12 on prod before the merge (the 3 = the editor not yet in prod) |
+| PW-49 | PW11 | #59 (5987782) | done: editor in prod; prod-smoke 12/12 on prod after the deploy (first prod smoke step hit a fresh workers.dev 404; re-run green, retry added in PW-50) |
+| PW-50 | PW11 | (this PR) | engine.spec: view, search, organize, forms (3/3 Chromium locally; CI runs all three browsers); matrix rows verified |
 
 ## Measured budgets
 

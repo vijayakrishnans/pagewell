@@ -56,7 +56,8 @@ spec:
 
     # The page, the health route, and the wasm served pre-compressed. Bodies are buffered and
     # matched with here-strings: `echo | grep -q` dies of SIGPIPE under pipefail on big pages.
-    smokeCommand: "page=$(curl -sfL \"${DEPLOYED_URL}/edit/local\") && grep -q '<title>Pagewell editor</title>' <<< \"${page}\" && health=$(curl -sf \"${DEPLOYED_URL}/health\") && grep -q '\"ok\":true' <<< \"${health}\" && pkg=$(grep -o 'data-pkg=\"[0-9a-f]*\"' <<< \"${page}\" | head -1 | cut -d'\"' -f2) && hdrs=$(curl -sfI -H 'Accept-Encoding: br' \"${DEPLOYED_URL}/pkg/${pkg}/pagewell_web_bridge_bg.wasm\") && grep -qi '^content-type: application/wasm' <<< \"${hdrs}\""
+    # The page is retried: a first deploy's workers.dev hostname 404s for a few seconds.
+    smokeCommand: "page=$(curl -sfL --retry 6 --retry-all-errors --retry-delay 5 \"${DEPLOYED_URL}/edit/local\") && grep -q '<title>Pagewell editor</title>' <<< \"${page}\" && health=$(curl -sf \"${DEPLOYED_URL}/health\") && grep -q '\"ok\":true' <<< \"${health}\" && pkg=$(grep -o 'data-pkg=\"[0-9a-f]*\"' <<< \"${page}\" | head -1 | cut -d'\"' -f2) && hdrs=$(curl -sfI -H 'Accept-Encoding: br' \"${DEPLOYED_URL}/pkg/${pkg}/pagewell_web_bridge_bg.wasm\") && grep -qi '^content-type: application/wasm' <<< \"${hdrs}\""
   labels:
     team: platform
     layer: delivery
