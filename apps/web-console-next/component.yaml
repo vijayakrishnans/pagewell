@@ -129,7 +129,9 @@ spec:
     # `${WORKERS_DEV_SUBDOMAIN}` is exported by the composition's deploy/smoke
     # step from the `workersDevSubdomain` parameter above (BF3: no duplicated
     # subdomain literal here).
-    smokeCommand: "html=$(curl -sfL \"${DEPLOYED_URL}/\") && echo \"${html}\" | grep -q 'pagewell Console' && health=$(curl -sf \"https://pagewell-api-edge-${ORUN_ENVIRONMENT}.${WORKERS_DEV_SUBDOMAIN}.workers.dev/health\") && echo \"${health}\" | grep -q ok"
+    # The title is "Pagewell Console" since PW-56. Bodies matched with here-strings (no SIGPIPE
+    # under pipefail); the first fetch retries a fresh workers.dev 404.
+    smokeCommand: "html=$(curl -sfL --retry 6 --retry-all-errors --retry-delay 5 \"${DEPLOYED_URL}/\") && grep -q 'Pagewell Console' <<< \"${html}\" && health=$(curl -sf \"https://pagewell-api-edge-${ORUN_ENVIRONMENT}.${WORKERS_DEV_SUBDOMAIN}.workers.dev/health\") && grep -q ok <<< \"${health}\""
   labels:
     team: platform
     layer: delivery
