@@ -78,7 +78,7 @@ export function engineCall(call) {
     case "delete_pages":
       return { tool: "page_delete", args: { pages: a.pages } };
     case "fill_form":
-      return { tool: "form_fill", args: { values: a.values } };
+      return { tool: "form_fill", args: { values: Object.fromEntries(Object.entries(a.values ?? {}).map(([k, v]) => [unquote(k), unquote(v)])) } };
     case "mark_redaction":
       return { tool: "redact_mark", args: { find: a.find, ...(Array.isArray(a.pages) ? { pages: a.pages } : {}) } };
     case "apply_redactions":
@@ -87,6 +87,9 @@ export function engineCall(call) {
       return null;
   }
 }
+
+/** Models sometimes quote names ('Company'); a field name or value never needs its own quotes. */
+export const unquote = (v) => (typeof v === "string" ? v.trim().replace(/^(['"`\u2018\u201c])([\s\S]*)['"`\u2019\u201d]$/, "$2") : v);
 
 const clip = (v) => {
   const s = typeof v === "string" ? v : JSON.stringify(v);

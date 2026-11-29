@@ -1,0 +1,20 @@
+# Task PW-44 (milestone PW9), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-44
+spec:
+  goal: "The six edit-by-chat scenarios with the real model on stage, the fixes they need, and PW9's status."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/editor-web/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-43]
+  doneWhen:
+    - assistant-live runs the six scenarios on stage and the results are recorded
+    - IMPLEMENTATION-STATUS records PW9 against its done-when
+  gates: []
