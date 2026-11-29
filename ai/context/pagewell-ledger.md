@@ -58,6 +58,7 @@ PW0 ✅, PW1 ✅, PW2 ✅ (#11–#18), PW3 ✅ (#19–#25, gaps register #26). P
 - console: https://pagewell-web-console-next-stage.vijayakrishnan12994.workers.dev · https://pagewell-web-console-next-prod.vijayakrishnan12994.workers.dev
 - repo: https://github.com/vijayakrishnans/pagewell (public)
 - editor: https://pagewell-editor-web-stage.vijayakrishnan12994.workers.dev/edit/local · https://pagewell-editor-web-prod.vijayakrishnan12994.workers.dev/edit/local (prod from PW-49)
+- site: https://pagewell-site-stage.vijayakrishnan12994.workers.dev · https://pagewell-site-prod.vijayakrishnan12994.workers.dev (from PW-53)
 - prod smoke: `node tooling/e2e/prod-smoke.mjs` (12 checks, no account; `PW_ENV=stage` for stage); daily in `.github/workflows/prod-smoke.yml`
 
 ## Milestones (Orunbase ids)
@@ -120,7 +121,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-49 | PW11 | #59 (5987782) | done: editor in prod; prod-smoke 12/12 on prod after the deploy (first prod smoke step hit a fresh workers.dev 404; re-run green, retry added in PW-50) |
 | PW-50 | PW11 | #60 (d31deb3) | done: engine.spec 9/9 in Chromium, Firefox, WebKit; view/search/organize and forms verified |
 | PW-51 | PW11 | #61 (5abb781) | done: on stage a pwe_ token reads its document (200) and gets 404 on another document, the list, trash, members, the org, minting and the session; 401 after logout; cloud-live 4/4 through the console's Open |
-| PW-52 | PW11 | (this PR) | ask-live + assistant-live inject a pwe_ token: 7/7 on stage |
+| PW-52 | PW11 | #62 (35cbf9a) | done: ask-live + assistant-live inject a pwe_ token, 7/7 on stage |
+| PW-53 | PW11 | (this PR) | apps/site: landing, pricing, 8 help pages, MCP, compare; no script, CSP default-src 'none'; prod-smoke checks it |
 
 ## Measured budgets
 

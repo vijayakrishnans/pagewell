@@ -54,10 +54,13 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
 ## Launch (PW11)
+- [ ] Paid plans for Pagewell's own quotas (storage, asks, steps, jobs) and a way to ask for more from Billing (N)
+- [ ] Review requests from the console (today API only), then say so on the site (N)
+- [ ] Site: point the product domain at it when there is one; a sitemap and Open Graph images (N)
+- [ ] Console: link to the help pages from the app (N)
 - [ ] Load test on stage (PW11 plan) (N)
 - [ ] Office → PDF: LibreOffice container behind a flag, or deferred with a reason (PW11 plan; needs W4) (N)
 - [ ] Prod hardening pass: the OWASP review across PW5–PW10 surfaces (spaces, MCP OAuth, assistant) (N)
-- [ ] Public docs site and the marketing pages (landing, pricing, MCP page, factual comparison) (PW11)
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 - [ ] Console page title says "pagewell Console": brand it "Pagewell" (N)
 
@@ -75,3 +78,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Editor in prod; public-surface prod smoke, daily (PW-49)
 - [x] Engine rows verified in three browsers: view, search, organize, forms (PW-50)
 - [x] Risk PW-N: the editor gets a document-scoped `pwe_` token, not the console's session (PW-51)
+- [x] Public site: landing, pricing (quotas from the contracts), help docs, MCP page, comparison (PW-53)
