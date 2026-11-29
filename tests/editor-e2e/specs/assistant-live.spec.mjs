@@ -42,7 +42,10 @@ async function open(page, { form = false } = {}) {
   const up = await call(token, "POST", `/v1/organizations/${orgId}/documents?name=Generated%20form.pdf`, { body: fixturePdf(5, { form }), headers: { "content-type": "application/pdf", "x-pagewell-page-count": "5" } });
   expect(up.status).toBe(201);
   const doc = (await data(up)).document;
-  await page.addInitScript(([apiBase, org, t]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token: t, apiBase, orgId: org })), [API, orgId, token]);
+  // The editor gets what the console's Open hands it: a token for this one document (PW-51).
+  const editor = (await data(await call(token, "POST", "/v1/auth/editor-tokens", { json: { orgId, documentId: doc.id } }))).token;
+  expect(editor).toMatch(/^pwe_/);
+  await page.addInitScript(([apiBase, org, t]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token: t, apiBase, orgId: org })), [API, orgId, editor]);
   await page.goto(`/edit/${doc.id}?org=${orgId}`);
   await page.waitForFunction(() => window.pagewell?.assistant, null, { timeout: 150_000 });
   await page.locator("#ask-toggle").click();

@@ -119,7 +119,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-48 | PW10 | #58 | done on merge: spaces-live 3× green on stage; PW10 ✅ |
 | PW-49 | PW11 | #59 (5987782) | done: editor in prod; prod-smoke 12/12 on prod after the deploy (first prod smoke step hit a fresh workers.dev 404; re-run green, retry added in PW-50) |
 | PW-50 | PW11 | #60 (d31deb3) | done: engine.spec 9/9 in Chromium, Firefox, WebKit; view/search/organize and forms verified |
-| PW-51 | PW11 | (this PR) | editor token `pwe_` (migration 300); edge scope; console Open mints it; risk PW-N closed |
+| PW-51 | PW11 | #61 (5abb781) | done: on stage a pwe_ token reads its document (200) and gets 404 on another document, the list, trash, members, the org, minting and the session; 401 after logout; cloud-live 4/4 through the console's Open |
+| PW-52 | PW11 | (this PR) | ask-live + assistant-live inject a pwe_ token: 7/7 on stage |
 
 ## Measured budgets
 
