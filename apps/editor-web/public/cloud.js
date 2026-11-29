@@ -190,16 +190,34 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
     } catch {
       /* the listing shows a plain icon */
     }
+    await storeText(version);
+  }
+
+  /** The open version's page text, for search and Ask (best-effort). Returns whether text is stored. */
+  async function storeText(version) {
     try {
       const r = await automation({ tool: "text_extract", args: {} });
       const pages = (r.result?.[0]?.pages ?? []).map((p, i) => ({ page: Number(p.page) || i + 1, text: String(p.text ?? "") }));
       const body = JSON.stringify({ pages });
-      if (pages.length && body.length <= TEXT_MAX_BYTES) {
+      if (pages.some((p) => p.text.trim()) && body.length <= TEXT_MAX_BYTES) {
         await api(`/documents/${docId}/versions/${version}/text`, { method: "PUT", headers: { "content-type": "application/json" }, body });
+        return true;
       }
     } catch {
-      /* search will not find this version's text */
+      /* search and Ask will not find this version's text */
     }
+    return false;
+  }
+
+  /** Make sure the open version's text is stored (Ask needs it): a version saved elsewhere may have none. */
+  async function ensureText() {
+    try {
+      await api(`/documents/${docId}/versions/${base}/text`);
+      return true;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) return false;
+    }
+    return storeText(base);
   }
 
   async function save(bytes) {
@@ -292,6 +310,7 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
   return {
     save,
     print,
+    ensureText,
     /** The drive API for this organization, signed in (review uses it). */
     api,
     /** The same API as a WebSocket origin and path, for the document's room. */

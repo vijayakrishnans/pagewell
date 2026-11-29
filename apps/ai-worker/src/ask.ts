@@ -39,7 +39,7 @@ export interface AskDeps {
 
 /** Index a document's current version if it is not yet (for this embedding model). Returns false when it has no text. */
 export async function ensureIndexed(deps: AskDeps, doc: DriveDoc, docUuid: string): Promise<boolean> {
-  const state = await deps.repo.indexState(deps.orgId, docUuid, doc.currentVersion, deps.models.embedModel);
+  const state = await deps.repo.indexState(deps.orgId, docUuid, doc.currentVersion, deps.models.indexKey);
   if (state) return state.status === "indexed";
   const pages = await deps.drive.text(doc.id, doc.currentVersion);
   if (!pages || pages.length === 0) {
@@ -54,7 +54,7 @@ export async function ensureIndexed(deps: AskDeps, doc: DriveDoc, docUuid: strin
     deps.orgId,
     docUuid,
     doc.currentVersion,
-    deps.models.embedModel,
+    deps.models.indexKey,
     chunks.map((c, i) => ({ chunkNo: i, page: c.page, text: c.text, vector: quantize(vectors[i]!) })),
     { status: "indexed", truncated, now: deps.now },
   );
@@ -133,7 +133,7 @@ export async function ask(deps: AskDeps, input: AskInput): Promise<Omit<AskRespo
   // 3. Score exactly these versions' chunks: meaning (embedding) plus the question's exact words.
   const chunks: StoredChunk[] = await deps.repo.chunksFor(
     deps.orgId,
-    deps.models.embedModel,
+    deps.models.indexKey,
     searchable.map((s) => ({ docId: s.docUuid, version: s.doc.currentVersion })),
   );
   const [qv] = await deps.models.embed([input.question]);

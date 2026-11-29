@@ -1,0 +1,27 @@
+# Task PW-40 (milestone PW8), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-40
+spec:
+  goal: "The editor's Ask panel (text stored on open if missing, answer with citations, a citation shows its page with the quote highlighted), reasoning off for answers, the chunking fix with a versioned index key, and the golden eval run on stage."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - apps/editor-web/**
+    - apps/ai-worker/**
+    - packages/**
+    - tests/**
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-39]
+  doneWhen:
+    - the mocked editor test asks, renders the answer as text with citations, and shows the cited page with a highlight
+    - ai-eval.mjs scores at least 90% citation correctness on stage
+  gates: []

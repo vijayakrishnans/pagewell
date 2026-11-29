@@ -189,6 +189,8 @@ if (signToken) {
       },
       reload: () => leave(location.href),
     });
+    const { startAsk } = await import("/ask.js");
+    window.pagewell.ask = startAsk({ cloud, automation });
     const printButton = $("print");
     printButton.hidden = false;
     printButton.addEventListener("click", () => {

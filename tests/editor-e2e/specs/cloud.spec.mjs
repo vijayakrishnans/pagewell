@@ -465,3 +465,54 @@ test("signing: a spent link says so; a signer waiting for their turn is told; de
   expect(seen.declined).toEqual({ reason: "Generated reason" });
   await context.close();
 });
+
+// ---- Ask (PW8): the answer with citations; a citation shows its page with the quote highlighted ----
+
+test("ask: missing text is stored first, the answer shows as text with citations, and a citation shows its page highlighted", async ({ context, page }) => {
+  const drive = await fakeDrive(context);
+  const asked = [];
+  await context.route(`${base}/ask`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    asked.push({ body: JSON.parse(req.postData() ?? "{}"), textsStoredBefore: drive.texts.length });
+    return route.fulfill(
+      json(req, {
+        data: {
+          answer: 'It is page three of five <img src=x onerror="window.pwned=1"> [1]. Unknown marker [7].',
+          citations: [{ n: 1, documentId: DOC, documentName: "Generated.pdf", version: 1, page: 3, quote: "Page 3 of 5" }],
+          withoutText: [],
+          usage: { asksToday: 3, asksDailyLimit: 50 },
+        },
+      }),
+    );
+  });
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.ask, null, { timeout: 150_000 });
+
+  await page.locator("#ask-toggle").click();
+  await expect(page.locator("#ask")).toBeVisible();
+  await page.locator("#ask-question").fill("Which page is this?");
+  await page.locator("#ask-form button[type=submit]").click();
+
+  const item = page.locator("#ask-log .ask-item").first();
+  await expect(item.locator(".ask-a")).toContainText('It is page three of five <img src=x onerror="window.pwned=1">');
+  await expect(item.locator("img")).toHaveCount(0);
+  expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+  await expect(item.locator("button.cite")).toHaveCount(1);
+  await expect(item.locator(".ask-a")).toContainText("Unknown marker [7]");
+  await expect(item).toContainText("3 of 50 questions today");
+  // The text was extracted and stored before the question went out, and the question named this document.
+  expect(asked).toEqual([{ body: { question: "Which page is this?", documentIds: [DOC] }, textsStoredBefore: 1 }]);
+  expect(drive.texts[0].pages).toHaveLength(5);
+
+  // The first citation opens by itself: page 3, rendered, with the quote highlighted.
+  const frame = page.locator('#ask-preview .ask-page[data-page="3"]');
+  await expect(frame.locator("img")).toBeVisible();
+  await expect(frame.locator(".ask-mark").first()).toBeVisible();
+  await expect(page.locator("#ask-preview")).toContainText("“Page 3 of 5”");
+  // Clicking the citation shows it again.
+  await page.locator("#ask-preview").evaluate((n) => n.replaceChildren());
+  await item.locator("button.cite").click();
+  await expect(frame.locator(".ask-mark").first()).toBeVisible();
+});

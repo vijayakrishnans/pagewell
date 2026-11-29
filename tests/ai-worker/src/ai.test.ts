@@ -73,8 +73,11 @@ describe("ai-worker: asking", () => {
     expect(d.citations[0]).toMatchObject({ version: 2, page: 1 });
     const versions = () => (w.files.db.prepare("SELECT DISTINCT version FROM ai_chunks ORDER BY version").all() as Array<{ version: number }>).map((r) => r.version);
     expect(versions()).toEqual([1, 2]);
+    // A row from an older chunker or model goes too.
+    w.files.db.prepare("INSERT INTO ai_chunks (org_id, doc_id, version, model, chunk_no, page, text, vector) SELECT org_id, doc_id, version, 'old-model#c1', chunk_no, page, text, vector FROM ai_chunks WHERE version = 2").run();
     expect((await w.housekeeping()).removed).toBeGreaterThan(0);
     expect(versions()).toEqual([2]);
+    expect(w.files.db.prepare("SELECT COUNT(*) AS n FROM ai_chunks WHERE model LIKE 'old-model%'").get()).toEqual({ n: 0 });
   });
 
   it("documents without text are reported, and nothing is sent to the model", async () => {
@@ -206,6 +209,9 @@ describe("ai-worker: text helpers", () => {
     const lastOfFirst = chunks[0]!.text.split(/(?<=\.)\s/).at(-1)!;
     expect(chunks[1]!.text.startsWith(lastOfFirst)).toBe(true);
     expect(chunkPages([{ page: 1, text: page }], 2)).toMatchObject({ truncated: true });
+    // A short page is one chunk, not one plus its last sentence again.
+    expect(chunkPages([{ page: 2, text: "One. Two. Three." }]).chunks).toEqual([{ page: 2, text: "One. Two. Three." }]);
+    expect(chunkPages([{ page: 1, text: "Alpha." }, { page: 2, text: "Beta." }]).chunks.map((c) => c.page)).toEqual([1, 2]);
     expect(sentenceSpans("a".repeat(2500)).length).toBe(3);
   });
 
