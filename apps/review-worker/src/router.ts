@@ -118,9 +118,10 @@ async function carried(ctx: Ctx, docUuid: string, current: number, pageCount: nu
 }
 
 async function listThreads(ctx: Ctx, docUuid: Uuid): Promise<Response> {
-  const doc = await ctx.drive.document(toPublic("doc", docUuid));
+  // The document (read as this person: the drive answers 404 without access) and the threads, at
+  // once; the threads are only returned when the document was.
+  const [doc, r] = await Promise.all([ctx.drive.document(toPublic("doc", docUuid)), ctx.repo.listThreads(ctx.orgId, docUuid)]);
   if (doc.deletedAt) return notFound(ctx.requestId);
-  const r = await ctx.repo.listThreads(ctx.orgId, docUuid);
   if (!r.ok) return unavailable(ctx.requestId);
   const threads = await carried(ctx, docUuid, doc.currentVersion, doc.pageCount, r.value);
   return ok({ threads: threads.map(publicThread) }, ctx.requestId);
@@ -131,18 +132,24 @@ async function startThread(ctx: Ctx, request: Request, docUuid: Uuid): Promise<R
   const anchor = cleanAnchor(body?.anchor);
   const text = cleanBody(body?.body);
   if (!anchor || !text) return invalid(ctx.requestId, { ...(anchor ? {} : { anchor: ["{page, rect: [x, y, w, h], quote?}"] }), ...(text ? {} : { body: [`1–${COMMENT_MAX_CHARS} characters`] }) });
-  const access = await accessTo(ctx, docUuid);
+  // Access and the document at once (PW-55: a comment made five calls one after another). The
+  // access decides first; the document is used only when it allows.
+  const [access, docOrError] = await Promise.all([accessTo(ctx, docUuid), ctx.drive.document(toPublic("doc", docUuid)).catch((e: unknown) => e)]);
   if (!can(access, "files.comment")) return notFound(ctx.requestId);
-  const doc = await ctx.drive.document(toPublic("doc", docUuid));
+  if (docOrError instanceof Error) throw docOrError;
+  const doc = docOrError as Awaited<ReturnType<Drive["document"]>>;
   if (doc.deletedAt) return notFound(ctx.requestId);
   const version = Number.isInteger(body?.version) && (body!.version as number) >= 1 && (body!.version as number) <= doc.currentVersion ? (body!.version as number) : doc.currentVersion;
   if (doc.pageCount && anchor.page > doc.pageCount) return invalid(ctx.requestId, { anchor: [`page 1 to ${doc.pageCount}`] });
   const mentions = mentionsIn(text);
   const r = await ctx.repo.createThread({ id: orderedUuid(ctx.now), orgId: ctx.orgId, docId: docUuid, anchor, version, comment: { id: orderedUuid(ctx.now), ...authorOf(ctx, access!), body: text, mentions }, now: ctx.now });
   if (!r.ok) return unavailable(ctx.requestId);
-  await audit(ctx.events, auditCtx(ctx), docUuid, "thread.created", `Commented on page ${anchor.page} of "${doc.name}"`, { threadId: toPublic("thr", r.value.id), page: anchor.page, version });
-  await notifyMentions(ctx, docUuid, doc.name, r.value, mentions, text);
-  await broadcast(ctx, docUuid, { type: "thread", thread: publicThread(r.value) });
+  // Once it is saved, the room, the audit log and any mentions are told at the same time.
+  await Promise.all([
+    broadcast(ctx, docUuid, { type: "thread", thread: publicThread(r.value) }),
+    audit(ctx.events, auditCtx(ctx), docUuid, "thread.created", `Commented on page ${anchor.page} of "${doc.name}"`, { threadId: toPublic("thr", r.value.id), page: anchor.page, version }),
+    notifyMentions(ctx, docUuid, doc.name, r.value, mentions, text),
+  ]);
   return ok({ thread: publicThread(r.value) }, ctx.requestId, 201);
 }
 
@@ -180,13 +187,13 @@ async function reply(ctx: Ctx, request: Request, threadId: Uuid): Promise<Respon
   const mentions = mentionsIn(text);
   const c = await ctx.repo.addComment(ctx.orgId, threadId, { id: orderedUuid(ctx.now), ...authorOf(ctx, found.access), body: text, mentions }, ctx.now);
   if (!c.ok) return c.error.kind === "not_found" ? notFound(ctx.requestId) : unavailable(ctx.requestId);
-  const updated = await ctx.repo.getThread(ctx.orgId, threadId);
-  const doc = await ctx.drive.document(toPublic("doc", found.thread.docId));
-  await audit(ctx.events, auditCtx(ctx), found.thread.docId, "comment.created", `Replied on page ${found.thread.anchor.page} of "${doc.name}"`, { threadId: toPublic("thr", threadId), commentId: toPublic("cmt", c.value.id) });
-  if (updated.ok) {
-    await notifyMentions(ctx, found.thread.docId as Uuid, doc.name, updated.value, mentions, text);
-    await broadcast(ctx, found.thread.docId, { type: "thread", thread: publicThread(updated.value) });
-  }
+  const [updated, doc] = await Promise.all([ctx.repo.getThread(ctx.orgId, threadId), ctx.drive.document(toPublic("doc", found.thread.docId))]);
+  await Promise.all([
+    audit(ctx.events, auditCtx(ctx), found.thread.docId, "comment.created", `Replied on page ${found.thread.anchor.page} of "${doc.name}"`, { threadId: toPublic("thr", threadId), commentId: toPublic("cmt", c.value.id) }),
+    ...(updated.ok
+      ? [notifyMentions(ctx, found.thread.docId as Uuid, doc.name, updated.value, mentions, text), broadcast(ctx, found.thread.docId, { type: "thread", thread: publicThread(updated.value) })]
+      : []),
+  ]);
   return ok({ comment: publicComment(c.value) }, ctx.requestId, 201);
 }
 
@@ -198,8 +205,10 @@ async function setStatus(ctx: Ctx, request: Request, threadId: Uuid): Promise<Re
   if (!found) return notFound(ctx.requestId);
   const r = await ctx.repo.setStatus(ctx.orgId, threadId, status, ctx.actor.subjectId, ctx.now);
   if (!r.ok) return r.error.kind === "not_found" ? fail("conflict", "An outdated thread cannot change status", 409, ctx.requestId) : unavailable(ctx.requestId);
-  await audit(ctx.events, auditCtx(ctx), found.thread.docId, status === "resolved" ? "thread.resolved" : "thread.reopened", `${status === "resolved" ? "Resolved" : "Reopened"} a comment on page ${found.thread.anchor.page}`, { threadId: toPublic("thr", threadId) });
-  await broadcast(ctx, found.thread.docId, { type: "thread", thread: publicThread(r.value) });
+  await Promise.all([
+    audit(ctx.events, auditCtx(ctx), found.thread.docId, status === "resolved" ? "thread.resolved" : "thread.reopened", `${status === "resolved" ? "Resolved" : "Reopened"} a comment on page ${found.thread.anchor.page}`, { threadId: toPublic("thr", threadId) }),
+    broadcast(ctx, found.thread.docId, { type: "thread", thread: publicThread(r.value) }),
+  ]);
   return ok({ thread: publicThread(r.value) }, ctx.requestId);
 }
 

@@ -1,0 +1,19 @@
+# Task PW-55 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-55
+spec:
+  goal: "Creating, replying to and resolving comments, and listing threads, run their independent calls together, with the same access decisions, so the load test's comment latency drops."
+  affects:
+    - default/pagewell/review-worker
+    - apps/review-worker/**
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-54]
+  doneWhen:
+    - review-worker tests pass unchanged (access, 404s, fan-out)
+    - load-stage.mjs on stage after the deploy shows a lower comment p50 than PW-54's 2,343 ms, recorded in the ledger
+  gates: []
