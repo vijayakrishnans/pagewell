@@ -300,5 +300,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell Spaces-lite (PW10) — spaces with an assistant prompt and summary, their documents, share links (hashed tokens), and what visitors opened and asked about",
     },
+    {
+      id: "300_identity_editor_tokens",
+      context: "identity",
+      path: "300_identity_editor_tokens/up.sql",
+      checksum:
+        "b796f8a52c7a75cce7cf69632a50efea6502f0b5b5158b58507508d5c4384aa6",
+      description:
+        "Pagewell editor tokens (PW11, risk PW-N) — short-lived tokens scoped to one org and one document, minted from a session, hashed",
+    },
   ],
 };

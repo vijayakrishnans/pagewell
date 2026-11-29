@@ -4,10 +4,13 @@
  *
  * Opening a document hands the editor a session. The editor runs on its own
  * origin (apps/editor-web) and cannot read the console's storage, so Open
- * opens the editor in a new tab and, when that tab says hello, posts it the
+ * opens the editor in a new tab and, when that tab says hello, posts it a
  * bearer token and the API base: to the editor's origin only, to that window
  * only, once. The token never goes into a URL (no history, no logs, no
- * Referer).
+ * Referer). Since PW11 (risk PW-N) it is not the console's session but an
+ * editor token minted for that one document: the API accepts it only on the
+ * editor's routes for that document, for at most 8 hours, and it dies with
+ * the session.
  */
 
 import type { AppConfig } from "./app-config";
@@ -52,6 +55,37 @@ export function handoffReply(
   const data = event.data as { type?: unknown } | null;
   if (!data || typeof data !== "object" || data.type !== HELLO) return null;
   return { type: SESSION, token: expected.token, apiBase: expected.apiBase, orgId: expected.orgId };
+}
+
+/** Whether a message is the hello of the editor tab this console opened. */
+export function isEditorHello(event: { origin: string; source: unknown; data: unknown }, expected: { origin: string; window: unknown }): boolean {
+  if (event.origin !== expected.origin) return false;
+  if (event.source === null || event.source !== expected.window) return false;
+  const data = event.data as { type?: unknown } | null;
+  return !!data && typeof data === "object" && data.type === HELLO;
+}
+
+/** The editor token for one document (POST /v1/auth/editor-tokens), or null when it cannot be minted. */
+export async function mintEditorToken(
+  apiBase: string,
+  sessionToken: string,
+  orgId: string,
+  documentId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  try {
+    const res = await fetchImpl(`${apiBase.replace(/\/$/, "")}/v1/auth/editor-tokens`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${sessionToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ orgId, documentId }),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const token = ((await res.json()) as { data?: { token?: unknown } })?.data?.token;
+    return typeof token === "string" && token.startsWith("pwe_") ? token : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 1536 → "1.5 KB". */

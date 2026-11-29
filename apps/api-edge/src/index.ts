@@ -28,6 +28,9 @@ import {
   handleIntegrationsIngressRoute,
 } from "./integrations-facade";
 import { isSoloMode, isSoloSuppressed } from "./solo-mode";
+import { EDITOR_TOKEN_PREFIX, editorScopeAllows } from "./editor-scope";
+import { resolveActor } from "./resolve-actor";
+import { bearerToken } from "./actor-cache";
 
 // Durable Object class backing the PERF5 Stage B rate-limit counters. Must be
 // exported from the Worker entry so the runtime can instantiate it for the
@@ -48,7 +51,19 @@ export default {
 
     let response: Response;
 
-    if (url.pathname === "/health") {
+    // An editor token (PW11) reaches only the editor's routes for its one document; anything else
+    // reads as not found. Resolved once here (the facades' own resolution hits the edge cache).
+    const editorToken = bearerToken(request.headers.get("authorization"));
+    let editorDenied: Response | null = null;
+    if (editorToken?.startsWith(EDITOR_TOKEN_PREFIX)) {
+      const actor = await resolveActor(request, env, requestId);
+      if ("error" in actor) editorDenied = actor.error;
+      else if (!actor.scope || !editorScopeAllows(actor.scope, request.method, url.pathname)) editorDenied = notFound(requestId, url.pathname);
+    }
+
+    if (editorDenied) {
+      response = editorDenied;
+    } else if (url.pathname === "/health") {
       response = await handleHealth(env);
     } else if (isSoloMode(env) && isSoloSuppressed(url.pathname, request.method)) {
       // M0 / Solo profile: org/team/project and platform-plumbing surfaces are

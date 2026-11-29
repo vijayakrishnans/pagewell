@@ -40,6 +40,7 @@ export async function handleResolveBearer(request: Request, env: Env, requestId:
           ...(result.projectId !== undefined && { projectId: result.projectId }),
           ...(result.displayName !== undefined && { displayName: result.displayName }),
           ...(result.email !== undefined && { email: result.email }),
+          ...(result.scope !== undefined && { scope: result.scope }),
         },
         ...(result.session && {
           session: {

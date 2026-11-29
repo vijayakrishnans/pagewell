@@ -7,6 +7,21 @@ export interface ActorInfo {
   subjectType: string;
   email: string;
   orgId?: string;
+  /** An editor token's scope (PW11): the only org and document it may be used for. */
+  scope?: EditorScope;
+}
+
+export interface EditorScope {
+  kind: "editor";
+  orgId: string;
+  documentId: string;
+}
+
+function parseScope(raw: unknown): EditorScope | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const s = raw as Record<string, unknown>;
+  if (s.kind !== "editor" || typeof s.orgId !== "string" || typeof s.documentId !== "string") return undefined;
+  return { kind: "editor", orgId: s.orgId, documentId: s.documentId };
 }
 
 export interface ActorFailure {
@@ -75,6 +90,7 @@ export async function resolveActor(
           actorId?: string;
           email?: string;
           orgId?: string;
+          scope?: unknown;
         };
         user?: { id?: string; email?: string };
       };
@@ -96,6 +112,13 @@ export async function resolveActor(
       email,
       ...(actor.orgId && { orgId: actor.orgId }),
     };
+    const scope = parseScope(actor.scope);
+    if (scope) info.scope = scope;
+    // A token that says it is an editor token but resolves without a scope must never act
+    // with the user's full access.
+    if (token.startsWith("pwe_") && !info.scope) {
+      return { error: errorResponse("unauthenticated", "Authentication failed", 401, requestId) };
+    }
     // Cache only successful resolutions (best-effort; never cache a denial).
     await cache.set(token, info);
     return info;

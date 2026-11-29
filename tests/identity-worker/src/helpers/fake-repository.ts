@@ -10,6 +10,8 @@ import type {
   CreateAuthIdentityInput,
   CreateLoginChallengeInput,
   CreateSessionInput,
+  EditorToken,
+  CreateEditorTokenInput,
   CreateSecurityEventInput,
   SecurityEventPageQueryParams,
   SecurityEventPagedResult,
@@ -30,11 +32,20 @@ interface StoredSession extends Session {
   tokenHash: string;
 }
 
+interface StoredEditorToken extends EditorToken {
+  tokenHash: string;
+}
+
+function withoutHash(t: StoredEditorToken): EditorToken {
+  return { id: t.id, sessionId: t.sessionId, userId: t.userId, orgId: t.orgId, documentId: t.documentId, expiresAt: t.expiresAt, createdAt: t.createdAt };
+}
+
 export function createFakeRepository(): IdentityRepository & {
   _users: Map<string, User>;
   _authIdentities: Map<string, AuthIdentity>;
   _challenges: Map<string, StoredChallenge>;
   _sessions: Map<string, StoredSession>;
+  _editorTokens: Map<string, StoredEditorToken>;
   _securityEvents: SecurityEvent[];
   _apiKeys: Map<string, ApiKey & { keyHash: string }>;
   _servicePrincipals: Map<string, ServicePrincipal>;
@@ -43,6 +54,7 @@ export function createFakeRepository(): IdentityRepository & {
   const authIdentities = new Map<string, AuthIdentity>();
   const challenges = new Map<string, StoredChallenge>();
   const sessions = new Map<string, StoredSession>();
+  const editorTokens = new Map<string, StoredEditorToken>();
   const securityEvents: SecurityEvent[] = [];
   const apiKeys = new Map<string, ApiKey & { keyHash: string }>();
   const servicePrincipals = new Map<string, ServicePrincipal>();
@@ -52,6 +64,7 @@ export function createFakeRepository(): IdentityRepository & {
     _authIdentities: Map<string, AuthIdentity>;
     _challenges: Map<string, StoredChallenge>;
     _sessions: Map<string, StoredSession>;
+    _editorTokens: Map<string, StoredEditorToken>;
     _securityEvents: SecurityEvent[];
     _apiKeys: Map<string, ApiKey & { keyHash: string }>;
     _servicePrincipals: Map<string, ServicePrincipal>;
@@ -60,6 +73,7 @@ export function createFakeRepository(): IdentityRepository & {
     _authIdentities: authIdentities,
     _challenges: challenges,
     _sessions: sessions,
+    _editorTokens: editorTokens,
     _securityEvents: securityEvents,
     _apiKeys: apiKeys,
     _servicePrincipals: servicePrincipals,
@@ -194,6 +208,27 @@ export function createFakeRepository(): IdentityRepository & {
           if (!user) return { ok: false, error: { kind: "not_found" } };
           return { ok: true, value: { session: s, user } };
         }
+      }
+      return { ok: false, error: { kind: "not_found" } };
+    },
+
+    async createEditorToken(input: CreateEditorTokenInput): Promise<IdentityResult<EditorToken>> {
+      if (editorTokens.has(input.id)) return { ok: false, error: { kind: "conflict", entity: "editor_token" } };
+      const token: StoredEditorToken = { ...input };
+      editorTokens.set(input.id, token);
+      return { ok: true, value: withoutHash(token) };
+    },
+
+    async getEditorTokenWithUserByTokenHash(
+      tokenHash: string,
+    ): Promise<IdentityResult<{ token: EditorToken; session: Session; user: User }>> {
+      // Like getSessionWithUserByTokenHash: no revoked/expired filter here; the service applies them.
+      for (const t of editorTokens.values()) {
+        if (t.tokenHash !== tokenHash) continue;
+        const session = sessions.get(t.sessionId);
+        const user = users.get(t.userId);
+        if (!session || !user) return { ok: false, error: { kind: "not_found" } };
+        return { ok: true, value: { token: withoutHash(t), session, user } };
       }
       return { ok: false, error: { kind: "not_found" } };
     },

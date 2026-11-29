@@ -54,7 +54,6 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
 ## Launch (PW11)
-- [ ] Risk PW-N: a short-lived, document-scoped editor token instead of the console's session token (decide in PW11) (N)
 - [ ] Load test on stage (PW11 plan) (N)
 - [ ] Office → PDF: LibreOffice container behind a flag, or deferred with a reason (PW11 plan; needs W4) (N)
 - [ ] Prod hardening pass: the OWASP review across PW5–PW10 surfaces (spaces, MCP OAuth, assistant) (N)
@@ -63,6 +62,9 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Console page title says "pagewell Console": brand it "Pagewell" (N)
 
 ## Platform and security
+- [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
+- [ ] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too (defence in depth) (N)
+- [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
 - [ ] zod 4 migration (advisory) (G)
 
@@ -72,3 +74,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Spaces: visitor page and console page (PW-47); PW10 ✅ (PW-48)
 - [x] Editor in prod; public-surface prod smoke, daily (PW-49)
 - [x] Engine rows verified in three browsers: view, search, organize, forms (PW-50)
+- [x] Risk PW-N: the editor gets a document-scoped `pwe_` token, not the console's session (PW-51)
