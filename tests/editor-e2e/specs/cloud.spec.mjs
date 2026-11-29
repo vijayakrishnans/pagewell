@@ -606,14 +606,15 @@ test("assistant: fills a form after reading its fields", async ({ context, page 
     { content: "", tool_calls: [{ name: "list_form_fields", arguments: {} }] },
     (body) => {
       const fields = toolResults(body)[0][1].result[0].fields.map((f) => f.name);
-      return { content: "", tool_calls: [{ name: "fill_form", arguments: { values: { [fields[0]]: "Ann Example", [fields[1]]: "Example Ltd" } } }] };
+      // Quoted the way real models sometimes do: the editor takes the quotes off.
+      return { content: "", tool_calls: [{ name: "fill_form", arguments: { values: { [`'${fields[0]}'`]: "Ann Example", [`\u201c${fields[1]}\u201d`]: "'Example Ltd'" } } }] };
     },
     { content: "Filled in Full name and Company." },
   ]);
   await openAssistant(page);
   await tell(page, "Fill in my name, Ann Example, and company, Example Ltd");
   await expect(page.locator("#edit-log .assistant")).toHaveText("Filled in Full name and Company.");
-  await expect(page.locator('#edit-log .step[data-tool="fill_form"]')).toContainText("Full name = Ann Example; Company = Example Ltd");
+  await expect(page.locator('#edit-log .step[data-tool="fill_form"] .step-state')).toHaveText("Changed");
   const values = await page.evaluate(async () => (await window.pagewell.automation({ tool: "form_fields", args: {} })).result[0].fields.map((f) => [f.name, f.value]));
   expect(values).toEqual([["Full name", "Ann Example"], ["Company", "Example Ltd"]]);
   expect(agent.steps).toHaveLength(3);
