@@ -111,7 +111,19 @@ const comment = await tool(key.secret, "comment_add", { documentId: invoice.id, 
 check("comment_add", /^thr_/.test(comment?.structuredContent?.threadId ?? ""));
 const ask = await tool(key.secret, "doc_share", { documentId: invoice.id, email: `pw-mcp-rahul-${run}@example.com`, role: "viewer" });
 check("doc_share asks for a confirmation first", ask?.structuredContent?.error?.code === "confirmation_required");
-const shared = await tool(key.secret, "doc_share", { documentId: invoice.id, email: `pw-mcp-rahul-${run}@example.com`, role: "viewer", confirmation: ask.structuredContent.error.confirmation });
+// PW-58: the token alone is not enough; a person (for a key, an admin) approves in the console.
+const shareArgs = { documentId: invoice.id, email: `pw-mcp-rahul-${run}@example.com`, role: "viewer" };
+check("the approval link points at the console, without the token", /\/mcp\/approve\/mca_[0-9a-f]{32}\?org=org_/.test(ask?.structuredContent?.error?.approvalUrl ?? "") && !ask.structuredContent.error.approvalUrl.includes(ask.structuredContent.error.confirmation));
+check("before approval the call waits", (await tool(key.secret, "doc_share", { ...shareArgs, confirmation: ask.structuredContent.error.confirmation }))?.structuredContent?.error?.code === "confirmation_pending");
+const approvalPath = (url) => {
+  const u = new URL(url);
+  return `/v1/organizations/${u.searchParams.get("org")}/mcp/approvals/${u.pathname.split("/").pop()}`;
+};
+const seen = await data(await call(owner.token, "GET", approvalPath(ask.structuredContent.error.approvalUrl)));
+check("the owner sees what the key asks to do", seen?.approval?.tool === "doc_share" && seen.approval.args?.email === shareArgs.email && seen.approval.status === "pending");
+check("an API key cannot approve its own call", (await call(key.secret, "POST", approvalPath(ask.structuredContent.error.approvalUrl), { json: { approve: true } })).status === 404);
+check("the owner approves", (await call(owner.token, "POST", approvalPath(ask.structuredContent.error.approvalUrl), { json: { approve: true } })).status === 200);
+const shared = await tool(key.secret, "doc_share", { ...shareArgs, confirmation: ask.structuredContent.error.confirmation });
 check("doc_share goes ahead with the confirmation", shared?.structuredContent?.shared === true);
 check("the confirmation is single-use", (await tool(key.secret, "doc_share", { documentId: invoice.id, email: `pw-mcp-rahul-${run}@example.com`, role: "viewer", confirmation: ask.structuredContent.error.confirmation }))?.structuredContent?.error?.code === "confirmation_invalid");
 check("sign_request is refused for an API key", (await tool(key.secret, "sign_request", { documentId: invoice.id, signers: [{ name: "X", email: "x@example.com" }] }))?.structuredContent?.error?.code === "person_required");

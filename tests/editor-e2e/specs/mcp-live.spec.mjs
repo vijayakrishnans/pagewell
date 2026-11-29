@@ -87,6 +87,14 @@ test("an MCP client connects through the console's consent page, calls tools as 
   expect(found.body.result.structuredContent.documents[0].id).toBe(invoice.id);
   const ask = await mcp(tokens.access_token, "tools/call", { name: "doc_share", arguments: { documentId: invoice.id, email: `pw-e2e-rahul-${run}@example.com`, role: "viewer" } });
   expect(ask.body.result.structuredContent.error.code).toBe("confirmation_required");
+  // PW-58: the person approves on the console's page the agent links to; the token alone waits.
+  const pending = await mcp(tokens.access_token, "tools/call", { name: "doc_share", arguments: { documentId: invoice.id, email: `pw-e2e-rahul-${run}@example.com`, role: "viewer", confirmation: ask.body.result.structuredContent.error.confirmation } });
+  expect(pending.body.result.structuredContent.error.code).toBe("confirmation_pending");
+  await page.goto(ask.body.result.structuredContent.error.approvalUrl);
+  await expect(page.getByTestId("approve-headline")).toHaveText(`Share a document with pw-e2e-rahul-${run}@example.com as viewer.`, { timeout: 30_000 });
+  await expect(page.getByText(`Invoice Acme ${run}.pdf`)).toBeVisible();
+  await page.getByTestId("approve-yes").click();
+  await expect(page.getByTestId("approve-status")).toContainText("Approved");
   const shared = await mcp(tokens.access_token, "tools/call", { name: "doc_share", arguments: { documentId: invoice.id, email: `pw-e2e-rahul-${run}@example.com`, role: "viewer", confirmation: ask.body.result.structuredContent.error.confirmation } });
   expect(shared.body.result.structuredContent.shared).toBe(true);
 

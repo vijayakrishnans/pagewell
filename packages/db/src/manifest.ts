@@ -318,5 +318,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell e-sign (PW11, PW-57) — wrong codes and codes sent are counted over a signing link's life, so its email code cannot be brute-forced",
     },
+    {
+      id: "302_mcp_confirmation_approval",
+      context: "mcp",
+      path: "302_mcp_confirmation_approval/up.sql",
+      checksum:
+        "46cf84d96b64d70fb0e3f1f14e6cc77c2c17a64cefbe5bba740bb75ff5938d83",
+      description:
+        "Pagewell MCP (PW11, PW-58) — confirmations approved by a person in the console: approval id, the call's arguments, the decision",
+    },
   ],
 };

@@ -119,4 +119,20 @@ describe("api-edge MCP settings routes", () => {
     expect(new Headers(calls[0]!.init.headers as HeadersInit).get("x-actor-subject-id")).toBe("usr_alice");
     expect((await handleMcpRoute(new Request(`https://api.example.com${path}`, { method: "POST" }), { MCP_WORKER: mcp, ENVIRONMENT: "test" }, "req", path)).status).toBe(405);
   });
+
+  it("routes a person's approval of an agent's call (PW-58): GET and POST only, the person as actor", async () => {
+    const ORG = "org_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const path = `/v1/organizations/${ORG}/mcp/approvals/mca_${"3".repeat(32)}`;
+    expect(isMcpRoute(path)).toBe(true);
+    for (const p of [`/v1/organizations/${ORG}/mcp/approvals`, `/v1/organizations/${ORG}/mcp/approvals/mca_x`, `${path}/extra`]) expect(isMcpRoute(p)).toBe(false);
+    const calls: Array<{ url: string; init: RequestInit; body: string }> = [];
+    const mcp = { fetch: async (url: string, init: RequestInit) => (calls.push({ url, init, body: await new Response(init.body).text() }), Response.json({ data: {} })) } as unknown as Fetcher;
+    const identity = { fetch: async () => Response.json({ data: { actor: { actorType: "user", actorId: "usr_alice", email: "alice@example.com" } } }) } as unknown as Fetcher;
+    const env = { MCP_WORKER: mcp, IDENTITY_WORKER: identity, ENVIRONMENT: "test" };
+    const auth = { authorization: `Bearer sps_ses_${"c".repeat(40)}`, "content-type": "application/json" };
+    expect((await handleMcpRoute(new Request(`https://api.example.com${path}`, { method: "POST", headers: auth, body: JSON.stringify({ approve: true }) }), env, "req", path)).status).toBe(200);
+    expect(JSON.parse(calls[0]!.body)).toEqual({ approve: true });
+    expect(new Headers(calls[0]!.init.headers as HeadersInit).get("x-actor-subject-id")).toBe("usr_alice");
+    expect((await handleMcpRoute(new Request(`https://api.example.com${path}`, { method: "PUT", headers: auth }), env, "req", path)).status).toBe(405);
+  });
 });

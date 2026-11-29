@@ -1,0 +1,33 @@
+# Task PW-58 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-58
+spec:
+  goal: "A tool call that needs confirmation goes ahead only after a person approves it in the console (the connecting user for OAuth, an org admin for an API key); the token the agent holds is not enough on its own."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/api-edge
+    - default/pagewell/web-console-next
+    - default/pagewell/site
+    - default/pagewell/db-migrate
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/api-edge-tests
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/contracts
+    - default/pagewell/sdk
+    - apps/**
+    - packages/**
+    - tests/**
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-57]
+  doneWhen:
+    - confirmation_required returns a console approval link; retrying with the token before approval answers confirmation_pending, after a decline confirmation_declined
+    - only the connecting user (OAuth) or an org admin (API key) can see and decide an approval; anyone else gets 404
+    - the console's /mcp/approve page shows what the call will do and approves or declines; mcp-stage passes on stage with approval
+  gates: []

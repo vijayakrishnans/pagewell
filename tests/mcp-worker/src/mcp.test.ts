@@ -12,6 +12,7 @@ const ORG_B = "bbbbbbbb-0000-4000-8000-00000000000b";
 const A = `/v1/organizations/${toPublic("org", ORG_A)}`;
 const ALICE = "usr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; // owner of A
 const BOB = "usr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"; // owner of B
+const VERA = "usr_cccccccccccccccccccccccccccccccc"; // viewer of A
 const SP_A = "sp_a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"; // an API key's principal, builder in A
 const SP_AV = "sp_a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"; // a viewer key in A
 const SP_B = "sp_b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"; // a key in B
@@ -24,6 +25,25 @@ const OAUTH_BOB = "pwo_at_test_bob_bbbbbbbbbbbbbbbbbbb";
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const person = (orgId: string, subjectId: string, email: string, client: string): Principal => ({ orgId, orgPublic: toPublic("org", orgId), subjectType: "user", subjectId, email, client, via: "oauth" });
+
+/** A person approves (or declines) what an agent asked, through the console's route (PW-58). */
+async function decide(w: McpWorld, approvalUrl: string, user: string, approve = true): Promise<Response> {
+  const u = new URL(approvalUrl);
+  return w.raw("POST", `/v1/organizations/${u.searchParams.get("org")}/mcp/approvals/${u.pathname.split("/").pop()}`, {
+    user,
+    email: `${user.slice(4, 8)}@example.com`,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ approve }),
+  });
+}
+
+/** Ask, have `approver` approve, and return the token to go ahead with. */
+async function approved(w: McpWorld, token: string, tool: string, args: Record<string, unknown>, approver: string): Promise<string> {
+  const ask = await w.call(token, tool, args);
+  expect(ask.structuredContent.error.code).toBe("confirmation_required");
+  expect((await decide(w, ask.structuredContent.error.approvalUrl, approver)).status).toBe(200);
+  return ask.structuredContent.error.confirmation as string;
+}
 
 function setup(): McpWorld {
   const w = mcpWorld();
@@ -136,7 +156,7 @@ describe("mcp-worker: drive tools", () => {
 });
 
 describe("mcp-worker: confirmations and sharing", () => {
-  it("doc_share asks first, goes ahead with the token once, and refuses a token used, expired or for other arguments", async () => {
+  it("doc_share asks first, waits for a person, goes ahead with the token once, and refuses a token used, expired or for other arguments", async () => {
     const w = setup();
     const doc = await upload(w, "Invoice Acme.pdf");
     const args = { documentId: doc, email: "Rahul@Example.com", role: "viewer" };
@@ -144,8 +164,16 @@ describe("mcp-worker: confirmations and sharing", () => {
     expect([ask.isError, ask.structuredContent.error.code]).toEqual([true, "confirmation_required"]);
     const token = ask.structuredContent.error.confirmation as string;
     expect(token).toMatch(/^cfm_/);
-    // Nothing shared yet.
+    const approvalUrl = ask.structuredContent.error.approvalUrl as string;
+    expect(approvalUrl).toMatch(new RegExp(`^https://console\\.example\\.com/mcp/approve/mca_[0-9a-f]{32}\\?org=org_`));
+    expect(approvalUrl).not.toContain(token);
+    // Nothing shared yet, and the agent cannot go ahead on its own (PW-58).
     expect(((await (await w.files.request("GET", `${A}/documents/${doc}/grants`, { user: ALICE })).json()) as Json).data.grants).toHaveLength(0);
+    expect((await w.call(KEY_A, "doc_share", { ...args, confirmation: token })).structuredContent.error.code).toBe("confirmation_pending");
+    // A key's call is decided by an admin: the viewer cannot see it; the owner approves.
+    expect((await decide(w, approvalUrl, VERA)).status).toBe(404);
+    expect((await decide(w, approvalUrl, ALICE)).status).toBe(200);
+    expect((await decide(w, approvalUrl, ALICE)).status).toBe(409);
 
     const other = await w.call(KEY_A, "doc_share", { ...args, role: "editor", confirmation: token });
     expect(other.structuredContent.error.code).toBe("confirmation_invalid");
@@ -157,8 +185,8 @@ describe("mcp-worker: confirmations and sharing", () => {
     expect(((await (await w.files.request("GET", `${A}/documents/${doc}/grants`, { user: ALICE })).json()) as Json).data.grants).toHaveLength(1);
     expect((await w.call(KEY_A, "doc_share", { ...args, confirmation: token })).structuredContent.error.code).toBe("confirmation_invalid");
 
-    const late = (await w.call(KEY_A, "doc_share", { ...args, email: "late@example.com" })).structuredContent.error.confirmation;
-    w.files.now = new Date(w.files.now.getTime() + 6 * 60_000);
+    const late = await approved(w, KEY_A, "doc_share", { ...args, email: "late@example.com" }, ALICE);
+    w.files.now = new Date(w.files.now.getTime() + 11 * 60_000);
     expect((await w.call(KEY_A, "doc_share", { ...args, email: "late@example.com", confirmation: late })).structuredContent.error.code).toBe("confirmation_invalid");
     // The database never holds a token, only its hash.
     const rows = w.files.db.prepare("SELECT id FROM mcp_confirmations").all() as Array<{ id: string }>;
@@ -169,8 +197,30 @@ describe("mcp-worker: confirmations and sharing", () => {
     const w = setup();
     const doc = await upload(w, "Plan.pdf");
     const args = { documentId: doc, email: "x@example.com", role: "viewer" };
-    const token = (await w.call(KEY_AV, "doc_share", args)).structuredContent.error.confirmation;
+    const token = await approved(w, KEY_AV, "doc_share", args, ALICE);
     expect((await w.call(KEY_AV, "doc_share", { ...args, confirmation: token })).structuredContent.error.code).toBe("not_found");
+  });
+
+  it("a person's call is decided by that person only; a decline stops it for good (PW-58)", async () => {
+    const w = setup();
+    const doc = await upload(w, "Plan.pdf");
+    const args = { documentId: doc, email: "y@example.com", role: "viewer" };
+    const ask = await w.call(OAUTH_ALICE, "doc_share", args);
+    const { approvalUrl, confirmation } = ask.structuredContent.error;
+    const u = new URL(approvalUrl);
+    const path = `/v1/organizations/${u.searchParams.get("org")}/mcp/approvals/${u.pathname.split("/").pop()}`;
+    // Alice sees what it will do; Vera (same org) and Bob (another org) see nothing.
+    const seen = ((await (await w.raw("GET", path, { user: ALICE, email: "alic@example.com" })).json()) as Json).data.approval;
+    expect(seen).toMatchObject({ tool: "doc_share", title: expect.any(String), args: { documentId: doc, email: "y@example.com", role: "viewer" }, via: "oauth", status: "pending" });
+    expect(JSON.stringify(seen)).not.toContain(confirmation);
+    expect((await w.raw("GET", path, { user: VERA, email: "vera@example.com" })).status).toBe(404);
+    expect((await w.raw("GET", path.replace(toPublic("org", ORG_A), toPublic("org", ORG_B)), { user: BOB, email: "bob@example.com" })).status).toBe(404);
+    expect((await decide(w, approvalUrl, VERA)).status).toBe(404);
+    // Declined: the call is refused, and cannot be approved afterwards.
+    expect((await decide(w, approvalUrl, ALICE, false)).status).toBe(200);
+    expect((await w.call(OAUTH_ALICE, "doc_share", { ...args, confirmation })).structuredContent.error.code).toBe("confirmation_declined");
+    expect((await decide(w, approvalUrl, ALICE)).status).toBe(409);
+    expect(((await (await w.files.request("GET", `${A}/documents/${doc}/grants`, { user: ALICE })).json()) as Json).data.grants).toHaveLength(0);
   });
 });
 
@@ -195,7 +245,7 @@ describe("mcp-worker: review, sign and jobs", () => {
     const doc = await upload(w, "Agreement.pdf", 2);
     const args = { documentId: doc, signers: [{ name: "Ann Example", email: "ann@example.com" }, { name: "Ben Example", email: "ben@example.com" }], orderMode: "sequential" };
     expect((await w.call(KEY_A, "sign_request", args)).structuredContent.error.code).toBe("person_required");
-    const token = (await w.call(OAUTH_ALICE, "sign_request", args)).structuredContent.error.confirmation;
+    const token = await approved(w, OAUTH_ALICE, "sign_request", args, ALICE);
     const sent = await w.call(OAUTH_ALICE, "sign_request", { ...args, confirmation: token });
     expect(sent.isError).toBeUndefined();
     expect(sent.structuredContent).toMatchObject({ status: "sent", signers: [{ email: "ann@example.com" }, { email: "ben@example.com" }] });
@@ -251,7 +301,7 @@ describe("mcp-worker: isolation, audit and metering", () => {
     }
     for (const [token, tool] of [[KEY_B, "doc_share"], [OAUTH_BOB, "sign_request"]] as const) {
       const args = tool === "doc_share" ? { documentId: doc, email: "x@example.com", role: "viewer" } : { documentId: doc, signers: [{ name: "X", email: "x@example.com" }] };
-      const confirmation = (await w.call(token, tool, args)).structuredContent.error.confirmation;
+      const confirmation = await approved(w, token, tool, args, BOB);
       expect((await w.call(token, tool, { ...args, confirmation })).structuredContent.error.code).toBe("not_found");
     }
   });

@@ -11,9 +11,14 @@ import { TOOLS } from "./tools.js";
 //   DELETE /connections/{mcg}            disconnect one (ends every token of that grant)
 //   GET    /keys                         API keys trusted to skip confirmations (who may list keys)
 //   PUT    /keys/{sp}  {confirmations}   trust a key, or not (who may create keys)
-// Another person's connection, and keys for someone who may not manage them, are 404.
+//   GET    /approvals/{mca}              what an agent asks to do, waiting for a person (PW-58)
+//   POST   /approvals/{mca}  {approve}   approve or decline it
+// Another person's connection, keys for someone who may not manage them, and an approval that is
+// not yours to decide, are 404. An OAuth call is decided by the person who connected the app; an
+// API key's by someone who may create keys (an admin).
 
-const ROUTE = /^\/v1\/organizations\/([^/]+)\/mcp\/(tools|connections|keys)(?:\/([^/]+))?$/;
+const ROUTE = /^\/v1\/organizations\/([^/]+)\/mcp\/(tools|connections|keys|approvals)(?:\/([^/]+))?$/;
+const MCA = /^mca_[0-9a-f]{32}$/;
 const SP = /^sp_[0-9a-f]{32}$/;
 const NO_STORE = { "content-type": "application/json", "cache-control": "no-store" };
 const ok = (data: unknown, status = 200) => Response.json({ data }, { status, headers: NO_STORE });
@@ -74,6 +79,43 @@ export async function settingsRoute(env: Env, request: Request, pathname: string
       if (!mine) return notFound();
       await repo.revokeFamily(familyId, now);
       return new Response(null, { status: 204 });
+    }
+    return notFound();
+  }
+
+  if (section === "approvals") {
+    if (subjectType !== "user" || !item || !MCA.test(item)) return notFound();
+    const repo = createMcpRepository(executor);
+    const a = await repo.getApproval(orgId, item, now);
+    if (!a) return notFound();
+    const mayDecide =
+      a.via === "oauth"
+        ? a.subjectType === "user" && a.subjectId === subjectId
+        : await mayManageKeys(env, { type: subjectType, id: subjectId }, orgId, "organization.api_key.create", requestId);
+    if (!mayDecide) return notFound();
+    const tool = TOOLS.find((t) => t.name === a.tool);
+    const view = () => ({
+      id: item,
+      tool: a.tool,
+      title: tool?.title ?? a.tool,
+      args: a.args,
+      via: a.via,
+      requestedBy: a.via === "api_key" ? { servicePrincipalId: a.subjectId } : { userId: a.subjectId },
+      createdAt: a.createdAt.toISOString(),
+      expiresAt: a.expiresAt.toISOString(),
+      status: a.status,
+    });
+    if (request.method === "GET") return ok({ approval: view() });
+    if (request.method === "POST") {
+      let body: { approve?: unknown };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return err("validation_failed", "A JSON body is required", 422);
+      }
+      if (typeof body?.approve !== "boolean") return err("validation_failed", "approve: true or false", 422);
+      if (!(await repo.decideApproval(orgId, item, body.approve, subjectId, now))) return err("conflict", `This request is ${a.status} and cannot be decided now`, 409);
+      return ok({ approval: { ...view(), status: body.approve ? "approved" : "declined" } });
     }
     return notFound();
   }

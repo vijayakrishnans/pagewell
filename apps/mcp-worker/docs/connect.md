@@ -39,8 +39,11 @@ cannot send documents for signature.
 | `sign_request` | send for signature (people only; asks first) |
 | `pdf_run`, `job_status` | extract, merge, split, rotate, OCR, compress, redact (asks first) … as a job |
 
-**Asks first** means the agent gets `confirmation_required` and must come back with your
-go-ahead. An admin can turn this off for a trusted API key on **Settings → MCP**.
+**Asks first** means the agent gets `confirmation_required` with a link to an approval page in
+the console, and the call waits until you approve it there: the person who connected the app,
+or for an API key an admin. The agent cannot approve its own call, so text inside a document
+cannot talk it into sharing or sending anything. An admin can turn this off for a trusted API
+key on **Settings → MCP**.
 
 ## Disconnect
 **Settings → MCP → Your connected apps → Disconnect** stops an app at once. Removing someone

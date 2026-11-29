@@ -1,4 +1,4 @@
-import type { McpAuthorizeDecisionResponse, McpAuthorizeParams, McpAuthorizeRequestResponse, McpConnection, McpToolInfo, McpTrustedKey } from "@saas/contracts/mcp";
+import type { McpApproval, McpAuthorizeDecisionResponse, McpAuthorizeParams, McpAuthorizeRequestResponse, McpConnection, McpToolInfo, McpTrustedKey } from "@saas/contracts/mcp";
 
 import type { RequestOptions, Transport } from "./transport.js";
 
@@ -42,6 +42,14 @@ export class McpClient {
   /** API keys trusted to act without confirmations (for those who may manage keys). */
   trustedKeys(orgId: string, opts: RequestOptions = {}): Promise<{ trusted: McpTrustedKey[] }> {
     return this.transport.request<{ trusted: McpTrustedKey[] }>({ method: "GET", path: this.org(orgId, "keys") }, opts);
+  }
+  /** What an agent asks to do, waiting for this person (PW-58). */
+  approval(orgId: string, approvalId: string, opts: RequestOptions = {}): Promise<{ approval: McpApproval }> {
+    return this.transport.request<{ approval: McpApproval }>({ method: "GET", path: this.org(orgId, `approvals/${encodeURIComponent(approvalId)}`) }, opts);
+  }
+  /** Approve or decline it. */
+  decideApproval(orgId: string, approvalId: string, approve: boolean, opts: RequestOptions = {}): Promise<{ approval: McpApproval }> {
+    return this.transport.request<{ approval: McpApproval }>({ method: "POST", path: this.org(orgId, `approvals/${encodeURIComponent(approvalId)}`), body: { approve } }, opts);
   }
   /** Whether an API key's sharing, signing and redaction ask for a confirmation first. */
   setKeyConfirmations(orgId: string, servicePrincipalId: string, confirmations: boolean, opts: RequestOptions = {}): Promise<{ servicePrincipalId: string; confirmations: boolean }> {

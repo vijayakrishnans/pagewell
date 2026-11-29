@@ -136,7 +136,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
 | Signer code brute force | closed (PW-57) | The per-code count reset with each code | — | Atomic tries; 10 wrong and 10 sent per link | Done |
-| MCP self-confirmation | open | The token goes back to the agent | Confirmation by the person, out of band | Confirmations are single-use, hashed, bound to the arguments | PW-58 |
+| MCP self-confirmation | closed (PW-58) | The token went back to the agent | — | A person approves in the console; the agent's token waits until then. MCP elicitation, when clients support it, could show the same in the app | Done |
 | Lower findings 3–10 | open | Found in the review | See IMPLEMENTATION-STATUS, "OWASP review of PW5–PW10" | — | BACKLOG |
 
 ## Outside the code

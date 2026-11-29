@@ -684,7 +684,7 @@ OAuth server, Ask, the assistant, spaces and the editor's rendering. Findings an
 | # | Finding | OWASP | Status |
 |---|---|---|---|
 | 1 | Signer email code: the per-code count reset with every new code, and a check-then-count let parallel guesses past five | A07 | **Fixed in PW-57**: tries reserved atomically; 10 wrong codes and 10 codes per link, reset only by a new link |
-| 2 | MCP confirmations go back to the agent, so text in a document could make it confirm its own share or signature request | A04/A01 | Next: PW-58, confirmation by the person, out of band |
+| 2 | MCP confirmations go back to the agent, so text in a document could make it confirm its own share or signature request | A04/A01 | **Fixed in PW-58**: a person approves each call in the console (OAuth: whoever connected; API key: an admin); the token waits until then |
 | 3 | Space visitors spend the org's daily questions, so a link holder can use them all up | A04 | Backlog: a cap per space |
 | 4 | The edge's idempotency replay is keyed by route shape, not by caller or link token | A01 | Backlog: key by actor or token hash (the platform's H3 fix) |
 | 5 | A live-room socket keeps receiving after the person's access is revoked | A01 | Backlog: re-check access, or tickets that expire sockets |

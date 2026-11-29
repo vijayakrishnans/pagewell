@@ -62,7 +62,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 
 ## Platform and security
-- [ ] MCP: confirmations approved by the person out of band (review #2) (PW-58)
+- [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [ ] Spaces: a daily question cap per space, below the org's (review #3) (N)
 - [ ] Idempotency replay keyed by actor or link-token hash, not route shape (review #4) (N)
 - [ ] Live rooms: drop sockets whose access was revoked (review #5) (N)
@@ -91,3 +91,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Comments and the threads list run their independent calls together (PW-55)
 - [x] The console says "Pagewell" (PW-56)
 - [x] OWASP review of PW5–PW10; signer codes cannot be brute-forced (PW-57)
+- [x] MCP confirmations approved by a person in the console, not the agent (PW-58)

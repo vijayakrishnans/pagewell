@@ -40,6 +40,23 @@ export interface McpConnection {
   lastUsedAt: string;
 }
 
+/**
+ * What an agent asks to do, waiting for a person (PW-58): shown on the console's
+ * /mcp/approve/{id} page. An OAuth call is decided by the person who connected the app; an API
+ * key's by an admin. The token the agent holds works only once this is approved.
+ */
+export interface McpApproval {
+  id: string;
+  tool: string;
+  title: string;
+  args: Record<string, unknown>;
+  via: "oauth" | "api_key";
+  requestedBy: { userId: string } | { servicePrincipalId: string };
+  createdAt: string;
+  expiresAt: string;
+  status: "pending" | "approved" | "declined" | "used" | "expired";
+}
+
 /** An API key an admin trusted to act without confirmations. */
 export interface McpTrustedKey {
   servicePrincipalId: string;
