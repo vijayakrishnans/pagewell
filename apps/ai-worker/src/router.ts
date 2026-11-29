@@ -11,6 +11,7 @@ import type { Env } from "./env.js";
 import { fromPublic, generateRequestId } from "./ids.js";
 import { ModelError, modelsFor } from "./model.js";
 import { asksToday, dailyLimit } from "./quota.js";
+import { isSpacesRoute, spacesRoute } from "./spaces.js";
 
 // Chat with documents (PW8), behind api-edge (which authenticates and sets the actor headers),
 // under /v1/organizations/{org}:
@@ -75,6 +76,10 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
   const incoming = request.headers.get("x-request-id");
   const requestId = incoming && REQUEST_ID.test(incoming) ? incoming : generateRequestId();
   if (url.pathname === "/health" && request.method === "GET") return Response.json({ status: "ok", service: "ai-worker" });
+  if (isSpacesRoute(url.pathname)) {
+    if (!env.PLATFORM_DB) return fail("internal_error", "Service unavailable", 503, requestId);
+    return spacesRoute(request, env, createSqlExecutor(env.PLATFORM_DB as never), url.pathname, requestId, now);
+  }
   const m = url.pathname.match(ROUTE);
   if (!m) return fail("not_found", "Not found", 404, requestId);
   const person = personOf(request);

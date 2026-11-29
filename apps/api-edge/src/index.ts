@@ -13,6 +13,7 @@ import { isReviewRoute, handleReviewRoute, isRoomRoute, handleRoomRoute } from "
 import { isEnvelopeRoute, handleEnvelopeRoute, isSigningRoute, handleSigningRoute } from "./sign-facade";
 import { isMcpRoute, handleMcpRoute } from "./mcp-facade";
 import { isAiRoute, handleAiRoute } from "./ai-facade";
+import { isSpacesRoute, handleSpacesRoute } from "./spaces-facade";
 import { isAuditRoute, handleAuditRoute } from "./audit-facade";
 import { isConfigRoute, handleConfigRoute } from "./config-facade";
 import { isWebhooksRoute, handleWebhooksRoute } from "./webhooks-facade";
@@ -85,6 +86,9 @@ export default {
     } else if (isMcpRoute(url.pathname)) {
       // Remote MCP (PW7): mcp-worker authenticates the bearer (an API key or its own OAuth token).
       response = await handleMcpRoute(request, env, requestId, url.pathname);
+    } else if (isSpacesRoute(url.pathname)) {
+      // Spaces (PW10): owners signed in; visitors with a link and no account.
+      response = await handleSpacesRoute(request, env, requestId, url.pathname);
     } else if (isAiRoute(url.pathname)) {
       // Chat with documents (PW8).
       response = await handleAiRoute(request, env, requestId, url.pathname);

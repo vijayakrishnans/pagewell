@@ -15,7 +15,7 @@ the code departed from `design.md`.
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
 | PW9 — edit by chat | built 2026-11-29, ⛔ the MCP half of the scenarios on stage waits on W4: the agent step and catalog with version provenance (PW-42), the editor's assistant (PW-43), the live scenarios with the real model (PW-44, 18/18 over three runs), reorder / fill / redact-by-term as runner jobs for MCP (PW-45). See "PW9 status" | #52–#56 |
-| PW10 — Spaces-lite | | |
+| PW10 — Spaces-lite | in progress: spaces, links, guest Ask with citations, views (PW-46) | #56 |
 | PW11 — prod, docs, launch | | |
 
 ## Departures from the design
@@ -556,6 +556,22 @@ Every done-when of PW5, on the deployed stage:
 - **Saving after assistant changes** sends the provenance (the conversation id and the edits not
   undone); the record starts again after the save. The console's versions list shows it ("Made
   with the assistant: rotated page 2 by 90°; filled 2 fields (Full name, Company)").
+
+### D34 — spaces as built (PW-46)
+- **In ai-worker**, beside Ask: a space is 1–20 documents, a name, an optional assistant prompt
+  and a summary. Putting a document in a space shares it with anyone holding a link, so it needs
+  `share` on it; only the creator manages the space.
+- **Visitors read through the creator's access**: every read (the document list, a document's
+  bytes, the text Ask searches) goes to files-worker as the creator, so a document the creator
+  can no longer read (trashed, unshared) leaves the space at once. A visitor's ask is Ask limited
+  to the space's documents, with the owner's prompt placed after the rules (it cannot replace
+  them), counted against the org's daily ask quota.
+- **Links** are random 256-bit tokens (only their SHA-256 is stored), optionally expiring, revoked
+  one by one or all at once when the space is deleted.
+- **Views** record what each visitor (a random id their browser keeps, and the name they give)
+  did: opened the space, viewed a document, asked — with the pages the answer cited, **never the
+  question's text**.
+- **The summary** is written on request from the start of each document (indexed as Ask does).
 
 ### PW9 status (2026-11-29)
 - **The scripted scenarios pass in the editor**: done. Mocked, on the real engine in Chromium

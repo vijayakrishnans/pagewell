@@ -21,6 +21,7 @@ export const BOUNDED_CONTEXTS = [
   "sign",
   "mcp",
   "ai",
+  "spaces",
 ] as const;
 
 export type BoundedContext = (typeof BOUNDED_CONTEXTS)[number];
