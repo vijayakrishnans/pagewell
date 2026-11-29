@@ -46,10 +46,11 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] A conversation history on the server (G, only if resuming across devices is wanted)
 
 ## Spaces
-- [ ] The visitor's page (`/space/<token>`: documents, viewer, Ask with citations) and the console's Spaces page (create from documents, prompt, summary, links, views) (PW-47)
 - [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
 - [ ] Admins listing and closing every space in the org (G)
 - [ ] View analytics: time on each document and page, not only opens (N)
+- [ ] Edit a space's documents from its page (add/remove) — the API takes it, the page does not yet (N)
+- [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
 ## Platform and security
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
@@ -58,3 +59,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Done (moved here when finished)
 - [x] Golden eval ≥ 90% citation correctness (PW-40)
 - [x] Edit by chat in the editor with confirmations and provenance (PW-43, PW-44)
+- [x] Spaces: visitor page and console page (PW-47)

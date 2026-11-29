@@ -35,6 +35,11 @@ export const qk = {
   driveTrash: (orgId: string) => ["driveTrash", orgId] as const,
   driveQuota: (orgId: string) => ["driveQuota", orgId] as const,
   envelopes: (orgId: string) => ["envelopes", orgId] as const,
+  spaces: (orgId: string) => ["spaces", orgId] as const,
+  space: (orgId: string, spaceId: string) => ["space", orgId, spaceId] as const,
+  spaceLinks: (orgId: string, spaceId: string) => ["spaceLinks", orgId, spaceId] as const,
+  spaceViews: (orgId: string, spaceId: string) => ["spaceViews", orgId, spaceId] as const,
+  recentDocuments: (orgId: string) => ["recentDocuments", orgId] as const,
   envelopeEvidence: (orgId: string, envelopeId: string) => ["envelopeEvidence", orgId, envelopeId] as const,
   driveVersions: (orgId: string, docId: string) => ["driveVersions", orgId, docId] as const,
   // Sharing (PW3).
