@@ -1,0 +1,48 @@
+<!--
+title: Connect an AI agent — Pagewell
+description: Pagewell's remote MCP server: connect Claude, Claude Code, Cursor or a script to your organization's documents, with confirmations and an audit log.
+-->
+<h1>Connect an AI agent</h1>
+<p class="lead">Every Pagewell organization has a remote MCP server. An agent connected to it can find, read, comment on, share and send documents for signature, and run PDF tools — only what the person or key it acts for may do. Every call is in the organization's audit log.</p>
+
+<p>The server address is:</p>
+<pre><code>__API__/mcp</code></pre>
+<p>It is also on <strong>Settings → MCP</strong> in the console, with the tools your organization exposes and the apps you have connected.</p>
+
+<h2>Claude (claude.ai and desktop)</h2>
+<ol>
+  <li>Settings → Connectors → <strong>Add custom connector</strong>.</li>
+  <li>Name it <em>Pagewell</em> and paste the server address.</li>
+  <li><strong>Connect</strong>: Pagewell opens. Sign in, choose the organization, and <strong>Allow</strong>.</li>
+</ol>
+
+<h2>Claude Code</h2>
+<pre><code>claude mcp add --transport http pagewell __API__/mcp</code></pre>
+<p>Then run <code>/mcp</code> in Claude Code and sign in.</p>
+
+<h2>Cursor</h2>
+<p>In <code>~/.cursor/mcp.json</code>, or a project's <code>.cursor/mcp.json</code>:</p>
+<pre><code>{ "mcpServers": { "pagewell": { "url": "__API__/mcp" } } }</code></pre>
+<p>Sign in when Cursor asks.</p>
+
+<h2>Scripts and headless agents</h2>
+<p>Create an API key under <strong>Settings → API keys</strong> with the role the agent needs, and send <code>Authorization: Bearer &lt;key&gt;</code> with every request. A key acts as itself, not as a person, so it cannot send documents for signature.</p>
+
+<h2>What an agent can do</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Tools</th><th>What they do</th></tr></thead>
+  <tbody>
+    <tr><td><code>drive_search</code>, <code>drive_list</code></td><td>Find documents by name; list a folder</td></tr>
+    <tr><td><code>doc_get</code>, <code>doc_versions</code></td><td>A document's details and text; its versions</td></tr>
+    <tr><td><code>comment_list</code>, <code>comment_add</code></td><td>Read and add comments</td></tr>
+    <tr><td><code>doc_share</code></td><td>Share with someone by email — asks first</td></tr>
+    <tr><td><code>sign_request</code></td><td>Send for signature, people only — asks first</td></tr>
+    <tr><td><code>pdf_run</code>, <code>job_status</code></td><td>Run a PDF job and follow it — asks first <span class="tag">server jobs coming soon</span></td></tr>
+  </tbody>
+</table></div>
+
+<h2>Asks first</h2>
+<p>For anything that shares, sends or cannot be undone, the agent gets <code>confirmation_required</code> and must come back with your go-ahead. An admin can turn this off for a trusted API key on <strong>Settings → MCP</strong>.</p>
+
+<h2>Disconnect</h2>
+<p><strong>Settings → MCP → Your connected apps → Disconnect</strong> stops an app at once. Removing someone from the organization stops every app they connected.</p>

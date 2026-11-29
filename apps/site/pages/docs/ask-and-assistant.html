@@ -1,0 +1,25 @@
+<!--
+title: Ask and the assistant — Pagewell help
+description: Asking questions of documents with cited answers, and editing documents by chat with confirmations and provenance.
+-->
+<div class="docs">
+<!-- docs-nav -->
+<article>
+<h1>Ask and the assistant</h1>
+<h2>Ask</h2>
+<p>In the editor, open <strong>Assistant → Ask</strong> and ask about the document. The answer comes only from the document's text, and each statement cites the page it came from: click a citation to see the page with the sentence highlighted.</p>
+<ul>
+  <li>Scanned pages without text cannot be read until they are OCR'd <span class="tag">coming soon</span>.</li>
+  <li>Your organization has {{ASKS_DAILY}} questions a day on the free plan.</li>
+</ul>
+<h2>Edit by chat</h2>
+<p>Open <strong>Assistant → Edit</strong> and say what to change: "move the last page to the front", "fill in the name field with Ada", "redact every mention of the project name". The assistant works on the open document with the editor's own tools.</p>
+<ul>
+  <li>It asks before deleting pages, applying redactions or sending for signature.</li>
+  <li><strong>Undo</strong> reverses its last change.</li>
+  <li>When you save, the version records that the assistant made the change, and on whose behalf.</li>
+</ul>
+<h2>Where it runs</h2>
+<p>The models run on Cloudflare Workers AI. Questions and answers are not kept on the server; the organization's usage counts how many were asked. See <a href="/docs/security/">Security and privacy</a>.</p>
+</article>
+</div>

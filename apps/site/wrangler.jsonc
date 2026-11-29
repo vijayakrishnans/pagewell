@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Per-environment name (pagewell-site-<env>) comes from component.yaml.
+  "name": "pagewell-site",
+  "main": "src/worker.ts",
+  "compatibility_date": "2025-05-01",
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    // The worker fills in the environment's links on every page; everything else is an asset.
+    "run_worker_first": true,
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  }
+}

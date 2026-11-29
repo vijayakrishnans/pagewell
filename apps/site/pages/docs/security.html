@@ -1,0 +1,31 @@
+<!--
+title: Security and privacy — Pagewell help
+description: How Pagewell keeps organizations apart, stores files, handles links and sessions, runs AI, and records what happens.
+-->
+<div class="docs">
+<!-- docs-nav -->
+<article>
+<h1>Security and privacy</h1>
+<h2>Organizations are kept apart</h2>
+<p>Every request is checked against the organization and the person making it. Something you may not see answers "not found", so it is not even revealed that it exists.</p>
+<h2>Where files live</h2>
+<p>Documents are stored on Cloudflare R2 and records on Cloudflare D1, which encrypt data at rest; all traffic is over HTTPS. A PDF opened from your device in the editor without signing in stays in your browser.</p>
+<h2>Links and sign-in</h2>
+<ul>
+  <li>Share links, signing links and space links are long random tokens; Pagewell stores only their hashes.</li>
+  <li>Link passwords are stored hashed, and a link locks after ten wrong passwords in a row.</li>
+  <li>Sign-in is by a one-time code sent to your email address.</li>
+  <li>An editor tab opened from the console can reach only the document it opened, for at most eight hours, and ends when you sign out.</li>
+</ul>
+<h2>AI</h2>
+<ul>
+  <li>The models run on Cloudflare Workers AI. Pagewell does not send your documents to other AI providers.</li>
+  <li>Answers come only from documents you can read; a space's visitors get answers only from that space.</li>
+  <li>Questions and answers are not stored on the server; usage counts them.</li>
+</ul>
+<h2>Agents</h2>
+<p>An agent connected over <a href="/mcp/">MCP</a> acts as the person who allowed it, with their permissions, and asks before sharing, sending for signature or anything it cannot undo. You can disconnect it at any time.</p>
+<h2>Audit log</h2>
+<p>Sharing, links, signing, sign-ins, API keys and what agents do are recorded in the organization's audit log, under <strong>Settings → Audit</strong>.</p>
+</article>
+</div>

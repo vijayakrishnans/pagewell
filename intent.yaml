@@ -139,6 +139,7 @@ environments:
     url: https://pagewell-web-console-next-stage.vijayakrishnan12994.workers.dev
     links:
       - { title: API, url: https://pagewell-api-edge-stage.vijayakrishnan12994.workers.dev }
+      - { title: Site, url: https://pagewell-site-stage.vijayakrishnan12994.workers.dev }
       - { title: Health, url: https://pagewell-api-edge-stage.vijayakrishnan12994.workers.dev/health }
     activation:
       triggerRefs:
@@ -162,6 +163,7 @@ environments:
     url: https://pagewell-web-console-next-prod.vijayakrishnan12994.workers.dev
     links:
       - { title: API, url: https://pagewell-api-edge-prod.vijayakrishnan12994.workers.dev }
+      - { title: Site, url: https://pagewell-site-prod.vijayakrishnan12994.workers.dev }
       - { title: Health, url: https://pagewell-api-edge-prod.vijayakrishnan12994.workers.dev/health }
     activation:
       triggerRefs:

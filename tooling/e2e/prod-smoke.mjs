@@ -17,6 +17,7 @@ const url = (app) => `https://pagewell-${app}-${ENV}.${SUB}.workers.dev`;
 const API = url("api-edge");
 const CONSOLE = url("web-console-next");
 const EDITOR = url("editor-web");
+const SITE = url("site");
 const BOGUS = "A".repeat(32);
 
 const results = [];
@@ -116,6 +117,18 @@ await check("editor: the engine wasm is served as application/wasm, brotli", asy
 await check("editor: an unknown space link page loads (the API decides, not the page)", async () => {
   const { res, text } = await get(`${EDITOR}/space/${BOGUS}`);
   expect(res.ok && text.includes("<title>"), `status ${res.status}`);
+});
+
+await check("site: landing links this environment's editor and console; pricing states the quotas", async () => {
+  const { res, text } = await get(`${SITE}/`);
+  expect(res.ok && text.includes("<title>Pagewell"), `status ${res.status}`);
+  expect(text.includes(`href="${EDITOR}/edit/local"`), "the landing page does not link this environment's editor");
+  expect(text.includes(`href="${CONSOLE}/login"`), "the landing page does not link this environment's console");
+  expect((res.headers.get("content-security-policy") ?? "").startsWith("default-src 'none'"), "no CSP");
+  const pricing = await get(`${SITE}/pricing/`);
+  expect(pricing.res.ok && /\d+ questions a day/.test(pricing.text), "pricing has no daily questions");
+  for (const p of ["/docs/", "/docs/security/", "/mcp/", "/compare/"]) expect((await get(SITE + p)).res.ok, `${p} missing`);
+  expect((await get(`${SITE}/mcp/`)).text.includes(`${API}/mcp`), "the MCP page does not name this environment's server");
 });
 
 const failed = results.filter((r) => !r.ok);
