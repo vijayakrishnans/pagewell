@@ -45,6 +45,7 @@ export function publicVersion(v: Version): PublicVersion {
     pageCount: v.pageCount,
     createdBy: v.createdBy,
     actorKind: v.actorKind,
+    provenance: v.provenance ?? null,
     restoredFrom: v.restoredFrom,
     createdAt: v.createdAt.toISOString(),
   };

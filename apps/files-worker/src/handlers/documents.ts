@@ -8,6 +8,8 @@ import { publicDocument, publicVersion } from "../public.js";
 import { check, limits, type Limits, type QuotaVerdict } from "../quota.js";
 import { contentLength, storePdf, type StoreResult } from "../store.js";
 import { canWriteInto, parentFrom } from "./drive.js";
+import { PROVENANCE_HEADER, type VersionProvenance } from "@saas/contracts/agent";
+import { parseProvenance } from "../provenance.js";
 
 const THUMB_MAX_BYTES = 512 * 1024;
 const TEXT_MAX_BYTES = 8 * 1024 * 1024;
@@ -162,6 +164,9 @@ export function versionConflict(ctx: Ctx, currentVersion: number): Response {
 export async function saveVersion(ctx: Ctx, request: Request, docId: Uuid): Promise<Response> {
   const base = positiveInt(request.headers.get(BASE_VERSION_HEADER));
   if (!base) return invalid(ctx.requestId, { [BASE_VERSION_HEADER]: ["the version this save starts from"] });
+  // A save made with the assistant (PW9): only a person's save, and only a well-formed record.
+  const provenance = parseProvenance(request.headers.get(PROVENANCE_HEADER));
+  if (provenance === "invalid" || (provenance && ctx.actor.subjectType !== "user")) return invalid(ctx.requestId, { [PROVENANCE_HEADER]: ["the assistant's tools, as the editor sends them"] });
   const doc = await ctx.repo.getDocument(ctx.orgId, docId);
   if (!doc.ok || doc.value.deletedAt) return notFound(ctx.requestId);
   if (doc.value.currentVersion !== base) return versionConflict(ctx, doc.value.currentVersion);
@@ -180,7 +185,7 @@ export async function saveVersion(ctx: Ctx, request: Request, docId: Uuid): Prom
     await ctx.bucket.delete(key);
     return quotaExceeded(ctx, post);
   }
-  return commitVersion(ctx, docId, base, { r2Key: key, sha256: stored.sha256, size: stored.size, pageCount: pageCountOf(request) }, null, true);
+  return commitVersion(ctx, docId, base, { r2Key: key, sha256: stored.sha256, size: stored.size, pageCount: pageCountOf(request) }, null, true, provenance);
 }
 
 /** Record a version whose bytes are already in R2; on any refusal a fresh object is removed again. */
@@ -191,6 +196,7 @@ export async function commitVersion(
   object: { r2Key: string; sha256: string; size: number; pageCount: number | null },
   restoredFrom: number | null,
   freshObject: boolean,
+  provenance: VersionProvenance | null = null,
 ): Promise<Response> {
   const r = await ctx.repo.addVersion({
     orgId: ctx.orgId,
@@ -198,7 +204,8 @@ export async function commitVersion(
     baseVersion: base,
     // eslint-disable-next-line no-restricted-syntax -- files_* actor columns are TEXT and keep the public actor id (usr_/sp_), so the kind survives
     createdBy: ctx.actor.subjectId,
-    actorKind: actorKindOf(ctx.actor),
+    actorKind: provenance ? "agent" : actorKindOf(ctx.actor),
+    provenance: provenance as unknown as Record<string, unknown> | null,
     object,
     restoredFrom,
     now: ctx.now,
@@ -209,8 +216,8 @@ export async function commitVersion(
     await ctx.audit.record(
       restoredFrom ? "version.restored" : "version.created",
       { kind: "document", id: docId, name },
-      restoredFrom ? `Restored version ${restoredFrom} of "${name}" as version ${n}` : `Saved version ${n} of "${name}"`,
-      { documentId: toPublic("doc", docId), version: n, restoredFrom, size: object.size },
+      restoredFrom ? `Restored version ${restoredFrom} of "${name}" as version ${n}` : provenance ? `Saved version ${n} of "${name}" with the assistant` : `Saved version ${n} of "${name}"`,
+      { documentId: toPublic("doc", docId), version: n, restoredFrom, size: object.size, ...(provenance ? { agent: true, tools: provenance.tools.map((t) => t.name) } : {}) },
     );
     return ok({ document: publicDocument(r.value.document), version: publicVersion(r.value.version) }, ctx.requestId, 201);
   }

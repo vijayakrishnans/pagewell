@@ -16,6 +16,9 @@ export interface FakeAi {
   prompts: string[];
   /** Replace the answer (gets the prompt). */
   reply: ((prompt: string) => string) | null;
+  /** For a call with tools: what the model says (gets the messages). */
+  toolReply: ((messages: Array<Record<string, unknown>>) => Record<string, unknown>) | null;
+  toolInputs: Array<Record<string, unknown>>;
   failing: boolean;
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
@@ -39,6 +42,8 @@ export function fakeAi(): FakeAi {
     embedded: 0,
     prompts: [],
     reply: null,
+    toolReply: null,
+    toolInputs: [],
     failing: false,
     async run(model, input) {
       if (ai.failing) throw new Error("capacity");
@@ -46,6 +51,10 @@ export function fakeAi(): FakeAi {
         ai.embedCalls++;
         ai.embedded += input.text.length;
         return { shape: [input.text.length, 768], data: (input.text as string[]).map(hashVector) };
+      }
+      if (Array.isArray(input.tools)) {
+        ai.toolInputs.push(input);
+        return { ...(ai.toolReply ? ai.toolReply(input.messages as Array<Record<string, unknown>>) : { response: "Done." }), usage: { total_tokens: 111 } };
       }
       const messages = input.messages as Array<{ role: string; content: string }>;
       const prompt = messages.find((m) => m.role === "user")!.content;
@@ -70,6 +79,7 @@ export interface AiWorld {
   env: AiEnv;
   ask(user: string, org: string, body: unknown, email?: string): Promise<Response>;
   usage(user: string, org: string): Promise<Response>;
+  agent(user: string, org: string, body: unknown): Promise<Response>;
   housekeeping(): ReturnType<typeof housekeeping>;
 }
 
@@ -90,6 +100,8 @@ export function aiWorld(limits: Record<string, number | null> = {}): AiWorld {
     env,
     ask: (user, org, body, email) =>
       aiRoute(new Request(`http://ai/v1/organizations/${org}/ask`, { method: "POST", headers: { "content-type": "application/json", ...headers(user, email) }, body: JSON.stringify(body) }), env, files.now),
+    agent: (user, org, body) =>
+      aiRoute(new Request(`http://ai/v1/organizations/${org}/agent`, { method: "POST", headers: { "content-type": "application/json", ...headers(user) }, body: JSON.stringify(body) }), env, files.now),
     usage: (user, org) => aiRoute(new Request(`http://ai/v1/organizations/${org}/ai/usage`, { headers: headers(user) }), env, files.now),
     housekeeping: () => housekeeping(env),
   };

@@ -6,6 +6,7 @@ describe("api-edge AI facade", () => {
   it("routes ask and usage only", () => {
     expect(isAiRoute(`/v1/organizations/${ORG}/ask`)).toBe(true);
     expect(isAiRoute(`/v1/organizations/${ORG}/ai/usage`)).toBe(true);
+    expect(isAiRoute(`/v1/organizations/${ORG}/agent`)).toBe(true);
     for (const p of [`/v1/organizations/${ORG}/ask/x`, `/v1/organizations/${ORG}/ai`, `/v1/ask`]) expect(isAiRoute(p)).toBe(false);
   });
 

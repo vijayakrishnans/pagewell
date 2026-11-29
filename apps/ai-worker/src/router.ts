@@ -3,6 +3,8 @@ import { createAiRepository } from "@saas/db/ai";
 import { createSqlExecutor, type SqlExecutor } from "@saas/db/d1";
 import { createEventsRepository } from "@saas/db/events";
 import { createMeteringRepository } from "@saas/db/metering";
+import { AGENT_ENTITLEMENTS, AGENT_FREE_TIER, type AgentStepResponse } from "@saas/contracts/agent";
+import { agentStep, AgentError, parseMessages } from "./agent.js";
 import { ask, AskError } from "./ask.js";
 import { driveFor, DriveError, type Person } from "./drive.js";
 import type { Env } from "./env.js";
@@ -13,11 +15,12 @@ import { asksToday, dailyLimit } from "./quota.js";
 // Chat with documents (PW8), behind api-edge (which authenticates and sets the actor headers),
 // under /v1/organizations/{org}:
 //   POST /ask        {question, documentIds?}  → an answer with page citations
+//   POST /agent      {documentId, messages, context?} → the assistant's next turn (PW9)
 //   GET  /ai/usage                             → asks today and the daily limit
 // What a person may ask about is what the drive lets them read. Questions and answers are not
 // stored or logged; metering and the audit log record that an ask happened, not what it said.
 
-const ROUTE = /^\/v1\/organizations\/([^/]+)\/(ask|ai\/usage)$/;
+const ROUTE = /^\/v1\/organizations\/([^/]+)\/(ask|agent|ai\/usage)$/;
 const REQUEST_ID = /^[\w-]{1,128}$/;
 const EMAIL = /^[^\s@]{1,200}@[^\s@]{1,200}$/;
 const JSON_HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
@@ -93,11 +96,12 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
   let body: unknown;
   try {
     const text = await request.text();
-    if (text.length > 32_768) return fail("bad_request", "The request is too large", 413, requestId);
+    if (text.length > (m[2] === "agent" ? 128 * 1024 : 32_768)) return fail("bad_request", "The request is too large", 413, requestId);
     body = JSON.parse(text);
   } catch {
     return fail("validation_failed", "Validation failed", 422, requestId, { fields: { body: ["a JSON object"] } });
   }
+  if (m[2] === "agent") return agentRoute(env, executor, orgId, orgPublic, person, requestId, now, body);
   const parsed = parseAsk(body);
   if (!("question" in parsed) || typeof parsed.question !== "string") return fail("validation_failed", "Validation failed", 422, requestId, { fields: parsed });
   const input = parsed as { question: string; documentIds: string[] | null };
@@ -116,6 +120,50 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
     if (e instanceof ModelError) return fail("ai_unavailable", "The assistant is not available right now; try again shortly", 503, requestId);
     if (e instanceof DriveError) return fail("internal_error", "Service unavailable", 503, requestId);
     console.error(JSON.stringify({ level: "error", msg: "ask failed", requestId }));
+    return fail("internal_error", "Something went wrong", 500, requestId);
+  }
+}
+
+async function agentRoute(env: Env, executor: SqlExecutor, orgId: string, orgPublic: string, person: Person, requestId: string, now: Date, body: unknown): Promise<Response> {
+  const b = body as { documentId?: unknown; messages?: unknown; context?: { pageCount?: unknown; hasForm?: unknown } } | null;
+  let messages;
+  try {
+    messages = parseMessages(b?.messages);
+  } catch (e) {
+    if (e instanceof AgentError) return fail(e.code, e.message, 422, requestId, { fields: e.fields });
+    throw e;
+  }
+  if (typeof b?.documentId !== "string") return fail("validation_failed", "Validation failed", 422, requestId, { fields: { documentId: ["a document id"] } });
+  const context = {
+    pageCount: Number.isInteger(b.context?.pageCount) ? (b.context!.pageCount as number) : null,
+    hasForm: b.context?.hasForm === true,
+  };
+  const [limit, used] = await Promise.all([
+    dailyLimit(env, orgPublic, requestId, AGENT_ENTITLEMENTS.STEPS_DAILY, AGENT_FREE_TIER.stepsDaily),
+    asksToday(executor, orgPublic, now, "ai_agent_steps"),
+  ]);
+  if (limit !== null && used >= limit) return fail("quota_exceeded", `This organization has used its ${limit} assistant steps for today`, 402, requestId, { limit, used });
+  const models = modelsFor(env);
+  try {
+    const out = await agentStep({ drive: driveFor(env, orgPublic, person, requestId), models }, { documentId: b.documentId, messages, context });
+    const metering = createMeteringRepository(executor);
+    try {
+      await metering.recordUsage({ id: crypto.randomUUID(), orgId: orgPublic, metric: "ai_agent_steps", quantity: 1, idempotencyKey: `ai-agent:${requestId}`, recordedAt: now, metadata: { model: models.chatModel } });
+      if (out.tokens > 0) await metering.recordUsage({ id: crypto.randomUUID(), orgId: orgPublic, metric: "ai_tokens", quantity: out.tokens, idempotencyKey: `ai-agent-tokens:${requestId}`, recordedAt: now, metadata: { model: models.chatModel } });
+      await createEventsRepository(executor).appendEventWithAudit({
+        event: { id: crypto.randomUUID(), type: "ai.agent_step", version: 1, source: "ai-worker", occurredAt: now, actorType: person.subjectType, actorId: person.subjectId, orgId, subjectKind: "document", subjectId: fromPublic("doc", b.documentId)!, requestId, payload: { tools: out.message.tool_calls.map((c) => c.name), dropped: out.dropped, model: models.chatModel } },
+        audit: { id: crypto.randomUUID(), category: "ai", description: out.message.tool_calls.length ? `The assistant proposed ${out.message.tool_calls.map((c) => c.name).join(", ")}` : "The assistant answered" },
+      });
+    } catch {
+      console.warn(JSON.stringify({ level: "warn", msg: "agent metering or audit failed", requestId }));
+    }
+    const res: AgentStepResponse = { message: out.message, usage: { stepsToday: used + 1, stepsDailyLimit: limit } };
+    return ok(res, requestId);
+  } catch (e) {
+    if (e instanceof AgentError) return fail(e.code, e.message, e.code === "not_found" ? 404 : 422, requestId, { fields: e.fields });
+    if (e instanceof ModelError) return fail("ai_unavailable", "The assistant is not available right now; try again shortly", 503, requestId);
+    if (e instanceof DriveError) return fail("internal_error", "Service unavailable", 503, requestId);
+    console.error(JSON.stringify({ level: "error", msg: "agent step failed", requestId }));
     return fail("internal_error", "Something went wrong", 500, requestId);
   }
 }
