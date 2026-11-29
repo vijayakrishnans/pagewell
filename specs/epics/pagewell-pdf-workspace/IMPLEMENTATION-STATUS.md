@@ -13,7 +13,7 @@ the code departed from `design.md`.
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
-| PW8 — chat with documents | in progress: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39) | #49 |
+| PW8 — chat with documents | in progress: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39, live on stage); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40) | #49, #50 |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
 | PW11 — prod, docs, launch | | |
@@ -503,6 +503,24 @@ Every done-when of PW5, on the deployed stage:
   (`ai.asks_daily`, free tier 50).
 - **BYOK is not built** (an org's own OpenAI/Anthropic key): it needs a per-org data-key wrapping
   secret and the AI settings page; recorded in GAPS.
+
+### D31 — Ask in the editor as built (PW-40)
+- **The Ask panel** (toolbar "Ask", drive documents): the open version's text is stored first if
+  the server has none (extracted by the engine in the browser), then the question goes to `/ask`
+  for this document. The answer is text; its [n] markers become citation buttons.
+- **A citation shows its page in the panel, highlighted**: the engine renders the page
+  (`page_render`, 72 dpi, one pixel per point) and finds the quote (`text_find` from that page),
+  and the panel draws the match's rectangles over the picture. **The editor's canvas does not
+  scroll to the page**: that needs a host hook into the engine's view (an upstream patch, which
+  is a last resort); recorded in GAPS.
+- **Reasoning off** for the answer model (`chat_template_kwargs.enable_thinking: false`; the var
+  `AI_CHAT_THINKING=on` turns it back on).
+- **Chunking fix**: a page's last sentence no longer starts an extra chunk (short pages were
+  indexed twice and cited twice). The index key now carries a chunker version, so stage re-indexes;
+  the sweep drops rows of an older key.
+- **The golden eval** (`tooling/e2e/ai-eval.mjs`): five generated documents, thirty questions,
+  asked across all five; a question passes when every citation is on the page holding the fact.
+  Baseline on stage before this PR (reasoning on): **30/30 = 100%**, median 11.5 s per answer.
 
 ### PW7 status (2026-11-29)
 - **MCP Inspector conformance passes**: done. `tooling/e2e/mcp-conformance.mjs` on stage, with an

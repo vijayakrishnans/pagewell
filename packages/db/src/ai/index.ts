@@ -30,8 +30,8 @@ export interface AiRepository {
   saveIndex(orgId: string, docId: string, version: number, model: string, chunks: ChunkInput[], opts: { status: "indexed" | "no_text"; truncated: boolean; now: Date }): Promise<void>;
   /** The chunks of these document versions, in this org, for this model. */
   chunksFor(orgId: string, model: string, versions: Array<{ docId: string; version: number }>): Promise<StoredChunk[]>;
-  /** Drop index rows for versions that are no longer a live document's current version. */
-  sweepStale(): Promise<number>;
+  /** Drop index rows for versions that are no longer a live document's current version, or for another model key. */
+  sweepStale(currentKey: string): Promise<number>;
 }
 
 // D1 allows 100 bound parameters per statement: 8 per chunk row, so 12 rows per INSERT.
@@ -74,11 +74,11 @@ export function createAiRepository(executor: SqlExecutor): AiRepository {
       }
       return out;
     },
-    async sweepStale() {
-      const stale = (t: string) => `NOT EXISTS (SELECT 1 FROM files_documents d WHERE d.org_id = ${t}.org_id AND d.id = ${t}.doc_id AND d.deleted_at IS NULL AND d.current_version = ${t}.version)`;
+    async sweepStale(currentKey) {
+      const stale = (t: string) => `(${t}.model <> $1 OR NOT EXISTS (SELECT 1 FROM files_documents d WHERE d.org_id = ${t}.org_id AND d.id = ${t}.doc_id AND d.deleted_at IS NULL AND d.current_version = ${t}.version))`;
       const [a] = await executeBatch(executor, [
-        { text: `DELETE FROM ai_chunks WHERE ${stale("ai_chunks")} RETURNING chunk_no`, params: [] },
-        { text: `DELETE FROM ai_index WHERE ${stale("ai_index")}`, params: [] },
+        { text: `DELETE FROM ai_chunks WHERE ${stale("ai_chunks")} RETURNING chunk_no`, params: [currentKey] },
+        { text: `DELETE FROM ai_index WHERE ${stale("ai_index")}`, params: [currentKey] },
       ]);
       return a?.rows.length ?? 0;
     },

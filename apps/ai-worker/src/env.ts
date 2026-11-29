@@ -10,6 +10,8 @@ export interface Env {
   AI_EMBED_MODEL?: string;
   /** AI Gateway id ("default" is created on first use). */
   AI_GATEWAY?: string;
+  /** "on" lets the answer model reason first (slower); off by default. */
+  AI_CHAT_THINKING?: string;
   ENVIRONMENT: string;
 }
 

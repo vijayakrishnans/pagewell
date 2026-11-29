@@ -97,9 +97,10 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
 | Vectorize index | differently | The deploy token cannot create a Vectorize index; Ask searches a small known set | An index across every document of an org | Exact scoring in D1 over the readable documents' chunks (D30) | If org-wide search needs it |
-| Text for documents never opened in the editor | open | Text is extracted in the browser's engine | Ask over a document uploaded from the console and never opened | Reported as `withoutText`; PW-40 extracts on open | PW-40; OCR'd scans after W4 |
-| The Ask panel and citations that jump and highlight | open | UI comes next | Asking from the editor or the drive | API and SDK | PW-40 |
-| Golden eval (≥ 90% citation correctness) | open | Needs the generated fixtures and stage | The measured score | Deterministic tests of retrieval and citation handling | PW-40 |
+| Text for documents never opened in the editor | partial | Text is extracted in the browser's engine | Ask from the console or MCP over a document never opened in the editor | Reported as `withoutText`; the editor's Ask stores the text first (D31) | A text job after W4 |
+| Citations that scroll the editor's canvas | differently | The engine's view has no host hook to go to a page (an upstream patch is a last resort) | The canvas jumping to the cited page | The Ask panel shows the cited page rendered, with the quote highlighted (D31) | With an upstream hook |
+| Ask from the console's drive | open | The console renders no pages | Asking without opening the editor | The editor's Ask panel; the API and SDK | Later |
+| Golden eval (≥ 90% citation correctness) | closed | — | — | `ai-eval.mjs` on stage: 30/30 (D31) | Done in PW-40 |
 | BYOK model keys | open | Needs a per-org data-key wrapping secret and the AI settings page | An org's own OpenAI or Anthropic key | Workers AI only (D30) | Later |
 | AI on/off and retention settings per org | open | Needs the settings page | Turning AI off for an org | No chat history is stored; daily quota per org | PW-41 |
 | Streaming answers | open | One JSON answer is simpler and enough for short answers | Words appearing as they are written | A loading state | Later |

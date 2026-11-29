@@ -106,7 +106,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-36 | PW7 | #45 (ed0bb2e) | done: OAuth live on stage/prod; mcp-stage.mjs 43 green (API keys + whole OAuth flow) |
 | PW-37 | PW7 | #46 | done: Settings → MCP live on stage |
 | PW-38 | PW7 | #47, #48 | done: conformance 6/6, mcp-stage 43, mcp-live 3× green on stage; PW7 built (pdf_run on stage waits W4). #48 fixes the live test's race and corrects a misdiagnosed "stale read" |
-| PW-39 | PW8 | #49 | in review: ai-worker (index in D1, Ask with citations, quotas), migration 270 |
+| PW-39 | PW8 | #49 | done: ai-worker live on stage/prod; a real ask cites the right page |
+| PW-40 | PW8 | #50 | in review: editor Ask panel, highlighted citations, golden eval 30/30 on stage |
 
 ## Measured budgets
 

@@ -5,8 +5,13 @@ import { DEFAULT_CHAT_MODEL, DEFAULT_EMBED_MODEL, type Env } from "./env.js";
 
 export class ModelError extends Error {}
 
+/** Bumped when chunking changes, so versions are indexed again (the index is keyed by model and this). */
+export const CHUNKER_VERSION = 2;
+
 export interface Models {
   embedModel: string;
+  /** The index key: the embedding model and the chunker version. */
+  indexKey: string;
   chatModel: string;
   embed(texts: string[]): Promise<number[][]>;
   chat(messages: Array<{ role: "system" | "user"; content: string }>, maxTokens: number): Promise<{ text: string; tokens: number }>;
@@ -21,6 +26,7 @@ export function modelsFor(env: Env): Models {
   const ai = env.AI as unknown as { run(model: string, input: unknown, opts?: unknown): Promise<unknown> } | undefined;
   return {
     embedModel,
+    indexKey: `${embedModel}#c${CHUNKER_VERSION}`,
     chatModel,
     async embed(texts) {
       if (!ai) throw new ModelError("AI is not bound");
@@ -41,7 +47,9 @@ export function modelsFor(env: Env): Models {
       if (!ai) throw new ModelError("AI is not bound");
       let res: Record<string, unknown>;
       try {
-        res = (await ai.run(chatModel, { messages, max_tokens: maxTokens, temperature: 0.1 }, { gateway })) as Record<string, unknown>;
+        // Reasoning off by default: a short answer from given sources needs none, and it is several times faster.
+        const thinking = env.AI_CHAT_THINKING === "on";
+        res = (await ai.run(chatModel, { messages, max_tokens: maxTokens, temperature: 0.1, chat_template_kwargs: { enable_thinking: thinking } }, { gateway })) as Record<string, unknown>;
       } catch {
         throw new ModelError("The answer model is unavailable");
       }

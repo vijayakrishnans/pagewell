@@ -123,5 +123,5 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
 /** The daily sweep: index rows for versions no longer current, or documents deleted, go. */
 export async function housekeeping(env: Env): Promise<{ removed: number }> {
   if (!env.PLATFORM_DB) return { removed: 0 };
-  return { removed: await createAiRepository(createSqlExecutor(env.PLATFORM_DB as never)).sweepStale() };
+  return { removed: await createAiRepository(createSqlExecutor(env.PLATFORM_DB as never)).sweepStale(modelsFor(env).indexKey) };
 }

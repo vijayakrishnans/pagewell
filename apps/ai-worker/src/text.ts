@@ -50,6 +50,7 @@ export function chunkPages(pages: PageText[], max = Infinity): { chunks: Chunk[]
       while (j + 1 < spans.length && spans[j + 1]![1] - start <= TARGET) j++;
       const text = p.text.slice(start, spans[j]![1]).trim();
       if (text.length >= 3) chunks.push({ page: p.page, text });
+      if (j === spans.length - 1) break;
       if (chunks.length >= max) return { chunks, truncated: true };
       // Overlap one sentence, unless the chunk was a single sentence.
       i = j > i ? j : j + 1;
