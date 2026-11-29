@@ -1,0 +1,25 @@
+# Task PW-47 (milestone PW10), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-47
+spec:
+  goal: "The visitor's space page in the editor (with a bridge replace() to switch documents) and the console's Spaces page (create, prompt, summary, links, views); the editor bundle rebuilt and pinned."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/rust
+    - crates/**
+    - apps/editor-web/**
+    - apps/web-console-next/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-46]
+  doneWhen:
+    - the mocked visitor test switches documents and shows a cited page highlighted
+    - the console's Spaces page creates a space, shares a link and lists what visitors did
+  gates: []

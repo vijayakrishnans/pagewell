@@ -118,7 +118,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
-| The visitor's page and the console's Spaces page | open | Built next | Using spaces without the API | The API and the SDK | PW-47 |
+| The visitor's page and the console's Spaces page | closed | — | — | `/space/<token>` in the editor and Spaces in the console (D35) | Done in PW-47 |
 | Visitors proving who they are | differently | A space is meant to be opened by anyone with the link | Knowing a visitor's real email | A name they type, and a random id per browser | Later, if owners ask (an email code like signing's) |
 | Admins seeing every space in the org | open | A list across creators needs its own rule | An admin finding and closing anyone's space | Creators list theirs; deleting the creator's access to a document removes it from the space | Later |
 

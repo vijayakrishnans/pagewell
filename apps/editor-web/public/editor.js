@@ -39,7 +39,8 @@ function say(text, isError = false) {
 const linkToken = location.pathname.match(/^\/l\/([A-Za-z0-9_-]{20,128})\/?$/)?.[1] ?? null;
 // A signing link (PW6): the signer's page, view only.
 const signToken = location.pathname.match(/^\/s\/([A-Za-z0-9_-]{20,100})\/?$/)?.[1] ?? null;
-const docId = linkToken ? "link" : signToken ? "sign" : location.pathname.replace(/^\/edit\/?/, "").replace(/\/$/, "") || "local";
+const spaceToken = location.pathname.match(/^\/space\/([A-Za-z0-9_-]{32,100})\/?$/)?.[1] ?? null;
+const docId = linkToken ? "link" : signToken ? "sign" : spaceToken ? "space" : location.pathname.replace(/^\/edit\/?/, "").replace(/\/$/, "") || "local";
 
 // The editor draws with WebGL2. Without it eframe never starts, so say why instead of waiting.
 const probe = document.createElement("canvas").getContext("webgl2");
@@ -80,9 +81,10 @@ async function store(bytes, name) {
   return writeOut(bytes, name);
 }
 
-function openBytes(bytes, name) {
+function openBytes(bytes, name, { replace = false } = {}) {
   fileName = name || "document.pdf";
-  editor.open(bytes, fileName);
+  if (replace) editor.replace(bytes, fileName);
+  else editor.open(bytes, fileName);
   saveButton.disabled = viewOnly || Boolean(review && !review.canSave);
   undoButton.disabled = true;
   say(fileName);
@@ -153,7 +155,13 @@ function leave(href) {
   location.assign(href);
 }
 
-if (signToken) {
+if (spaceToken) {
+  viewOnly = true;
+  for (const el of [saveButton, undoButton, $("open-label")]) el.hidden = true;
+  $("open").disabled = true;
+  const { startSpace } = await import("/space.js");
+  window.pagewell.space = await startSpace({ token: spaceToken, say, openBytes, automation });
+} else if (signToken) {
   viewOnly = true;
   for (const el of [saveButton, undoButton, $("open-label")]) el.hidden = true;
   $("open").disabled = true;

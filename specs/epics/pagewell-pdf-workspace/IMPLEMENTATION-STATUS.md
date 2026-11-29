@@ -15,7 +15,7 @@ the code departed from `design.md`.
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
 | PW9 — edit by chat | built 2026-11-29, ⛔ the MCP half of the scenarios on stage waits on W4: the agent step and catalog with version provenance (PW-42), the editor's assistant (PW-43), the live scenarios with the real model (PW-44, 18/18 over three runs), reorder / fill / redact-by-term as runner jobs for MCP (PW-45). See "PW9 status" | #52–#56 |
-| PW10 — Spaces-lite | in progress: spaces, links, guest Ask with citations, views (PW-46) | #56 |
+| PW10 — Spaces-lite | in progress: spaces, links, guest Ask with citations, views (PW-46, live); the visitor's page and the console's Spaces page (PW-47) | #56, #57 |
 | PW11 — prod, docs, launch | | |
 
 ## Departures from the design
@@ -572,6 +572,20 @@ Every done-when of PW5, on the deployed stage:
   did: opened the space, viewed a document, asked — with the pages the answer cited, **never the
   question's text**.
 - **The summary** is written on request from the start of each document (indexed as Ask does).
+
+### D35 — the space pages as built (PW-47)
+- **The visitor's page is the editor's `/space/<token>`**: the space's name, who shared it, the
+  summary and its documents beside the canvas; documents open read-only and **switch in place**
+  through a new bridge call, `replace()` (closes the open document's tab, shows the next one; the
+  bridge used to add a tab per open, and the engine kept working on the first). Questions go to
+  the space; a citation opens its document and shows the cited page, rendered by the engine, with
+  the sentence highlighted. The visitor's id is random and kept in the browser; a name is optional.
+- **The console's Spaces page** (nav "Spaces"): make a space from up to 20 drive documents with an
+  optional assistant prompt; a space's page writes the summary, edits the prompt, makes and turns
+  off links (the link shows once, to copy), and lists visitors — name, opens, asks, documents
+  read, pages cited.
+- **The editor bundle was rebuilt** for the bridge change (the Rust lane, dispatched on the branch)
+  and re-pinned.
 
 ### PW9 status (2026-11-29)
 - **The scripted scenarios pass in the editor**: done. Mocked, on the real engine in Chromium

@@ -1,0 +1,21 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { OrgScope } from "@/components/shell/org-scope";
+import { Spaces } from "@/components/spaces/spaces";
+
+/** Spaces (PW10): shared collections of documents. */
+export default function SpacesPage() {
+  const params = useParams<{ orgSlug: string }>();
+  const slug = params?.orgSlug ?? "";
+  return (
+    <OrgScope slug={slug}>
+      {(org) => (
+        <div className="mx-auto w-full max-w-3xl space-y-4 p-4">
+          <h1 className="text-xl font-semibold">Spaces</h1>
+          <Spaces orgId={org.id} orgSlug={org.slug} />
+        </div>
+      )}
+    </OrgScope>
+  );
+}

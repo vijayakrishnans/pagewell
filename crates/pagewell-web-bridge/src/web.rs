@@ -161,6 +161,19 @@ impl PagewellEditor {
         Ok(())
     }
 
+    /// Show another document in place of the open one, closing its tab first (PW10: a space's
+    /// visitor switches between its documents, read-only). Undo history starts again.
+    pub fn replace(&self, bytes: js_sys::Uint8Array, name: String) -> Result<(), JsValue> {
+        if bytes.length() as usize > MAX_OPEN_BYTES {
+            return Err(JsValue::from_str("the file is over the 512 MiB open limit"));
+        }
+        let name = if name.trim().is_empty() { "document.pdf".to_string() } else { name };
+        *self.inner.name.borrow_mut() = name.clone();
+        self.inner.executor.borrow_mut().clear();
+        self.inner.show(&name, bytes.to_vec(), true);
+        Ok(())
+    }
+
     /// The open document's bytes, as a `Uint8Array` (the editor saves to produce them).
     pub fn save(&self) -> js_sys::Promise {
         self.inner.snapshot()

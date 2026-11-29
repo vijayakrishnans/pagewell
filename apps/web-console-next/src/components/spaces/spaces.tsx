@@ -1,0 +1,298 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Library, Link2, Sparkles, Trash2 } from "lucide-react";
+import type { PublicSpace } from "@saas/contracts/spaces";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { useSession } from "@/lib/session";
+import { useApiQuery, qk } from "@/lib/query";
+import { wrap } from "@/lib/api";
+import { appConfig } from "@/lib/app-config";
+import { editorOrigin } from "@/lib/drive";
+import { spaceUrl, summarizeVisitors } from "@/lib/spaces";
+
+/** Spaces (PW10): the person's spaces, and a new one from their documents. */
+export function Spaces({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
+  const { client } = useSession();
+  const spaces = useApiQuery(qk.spaces(orgId), () => wrap(async () => (await client.spaces.list(orgId)).spaces));
+  const [creating, setCreating] = React.useState(false);
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Share a set of documents by link. People with the link read them and ask questions answered only from them; you see what they opened.</p>
+        <Button onClick={() => setCreating(true)}>New space</Button>
+      </div>
+      {spaces.loading ? (
+        <Skeleton className="h-24 w-full" />
+      ) : (spaces.data ?? []).length === 0 ? (
+        <EmptyState icon={Library} title="No spaces yet" description="Make one from documents in your drive." />
+      ) : (
+        <ul className="divide-y rounded-xl border bg-card" aria-label="Spaces">
+          {(spaces.data ?? []).map((s) => (
+            <li key={s.id} className="px-4 py-3 text-sm">
+              <Link className="font-medium hover:underline" href={`/orgs/${orgSlug}/spaces/${s.id}`}>
+                {s.name}
+              </Link>
+              <div className="text-xs text-muted-foreground">
+                {s.documents.length} document{s.documents.length === 1 ? "" : "s"} · updated {new Date(s.updatedAt).toLocaleDateString()}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {creating && <CreateSpaceDialog orgId={orgId} orgSlug={orgSlug} onClose={() => setCreating(false)} onCreated={() => spaces.reload()} />}
+    </div>
+  );
+}
+
+function CreateSpaceDialog({ orgId, orgSlug, onClose, onCreated }: { orgId: string; orgSlug: string; onClose: () => void; onCreated: () => void }) {
+  const { client } = useSession();
+  const docs = useApiQuery(qk.recentDocuments(orgId), () => wrap(async () => (await client.files.listDocuments(orgId, { limit: 100 })).documents));
+  const [name, setName] = React.useState("");
+  const [prompt, setPrompt] = React.useState("");
+  const [picked, setPicked] = React.useState<string[]>([]);
+  const [error, setError] = React.useState<string | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const toggle = (id: string, on: boolean) => setPicked((cur) => (on ? [...cur, id].slice(0, 20) : cur.filter((x) => x !== id)));
+  const create = async () => {
+    setBusy(true);
+    const r = await wrap(() => client.spaces.create(orgId, { name: name.trim(), assistantPrompt: prompt.trim() || null, documentIds: picked }));
+    setBusy(false);
+    if (!r.ok) {
+      setError(r.error.code === "not_found" ? "You need to be able to share every document you put in a space." : r.error.message);
+      return;
+    }
+    onCreated();
+    window.location.assign(`/orgs/${orgSlug}/spaces/${r.data.space.id}`);
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>New space</DialogTitle>
+          <DialogDescription>Up to 20 documents. Anyone with a link to the space can read them.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <Label htmlFor="space-name">Name</Label>
+            <Input id="space-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Acme deal room" />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="space-prompt">How the assistant should answer (optional)</Label>
+            <textarea id="space-prompt" className="w-full rounded-md border bg-background px-3 py-2 text-sm" rows={2} maxLength={2000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Answer briefly, for a prospective customer." />
+          </div>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">Documents ({picked.length})</legend>
+            {docs.loading ? (
+              <Skeleton className="h-20 w-full" />
+            ) : (
+              <ul className="max-h-60 space-y-1 overflow-y-auto rounded-md border p-2 text-sm" aria-label="Documents to include">
+                {(docs.data ?? []).map((d) => (
+                  <li key={d.id}>
+                    <label className="flex items-center gap-2">
+                      <Checkbox checked={picked.includes(d.id)} onCheckedChange={(v) => toggle(d.id, v === true)} aria-label={d.name} />
+                      <span className="truncate">{d.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </fieldset>
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={busy || !name.trim() || picked.length === 0} onClick={() => void create()}>
+            {busy ? "Making…" : "Make the space"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One space: its documents and prompt, the summary, links, and what visitors did. */
+export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlug: string; spaceId: string }) {
+  const { client, target } = useSession();
+  const { toast } = useToast();
+  const space = useApiQuery(qk.space(orgId, spaceId), () => wrap(async () => (await client.spaces.get(orgId, spaceId)).space));
+  const links = useApiQuery(qk.spaceLinks(orgId, spaceId), () => wrap(async () => (await client.spaces.links(orgId, spaceId)).links));
+  const views = useApiQuery(qk.spaceViews(orgId, spaceId), () => wrap(async () => (await client.spaces.views(orgId, spaceId)).views));
+  const [newLink, setNewLink] = React.useState<string | null>(null);
+  const [summarizing, setSummarizing] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [prompt, setPrompt] = React.useState<string | null>(null);
+
+  if (space.loading) return <Skeleton className="h-40 w-full" />;
+  if (!space.data) return <p className="text-sm text-destructive">{space.error?.code === "not_found" ? "This space doesn't exist, or it isn't yours." : (space.error?.message ?? "Couldn't load the space.")}</p>;
+  const s: PublicSpace = space.data;
+  const docNames = Object.fromEntries(s.documents.map((d) => [d.id, d.name]));
+  const visitors = summarizeVisitors(views.data ?? [], docNames);
+
+  const summarize = async () => {
+    setSummarizing(true);
+    const r = await wrap(() => client.spaces.summarize(orgId, spaceId));
+    setSummarizing(false);
+    if (!r.ok) toast({ kind: "error", title: "Couldn't write the summary", description: r.error.message });
+    space.reload();
+  };
+  const share = async () => {
+    const r = await wrap(() => client.spaces.createLink(orgId, spaceId));
+    if (!r.ok) {
+      toast({ kind: "error", title: "Couldn't make a link", description: r.error.message });
+      return;
+    }
+    setNewLink(spaceUrl(editorOrigin(appConfig(), target.name), r.data.token));
+    links.reload();
+  };
+  const savePrompt = async () => {
+    const r = await wrap(() => client.spaces.update(orgId, spaceId, { assistantPrompt: (prompt ?? "").trim() || null }));
+    if (!r.ok) toast({ kind: "error", title: "Couldn't save", description: r.error.message });
+    else toast({ kind: "success", title: "Saved" });
+    setPrompt(null);
+    space.reload();
+  };
+
+  return (
+    <div className="space-y-4">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold" data-testid="space-title">
+            {s.name}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {s.documents.length} document{s.documents.length === 1 ? "" : "s"}: {s.documents.map((d) => d.name).join(", ")}
+          </p>
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Delete the space" onClick={() => setDeleting(true)}>
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Summary</CardTitle>
+          <CardDescription>What visitors read first.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p className="whitespace-pre-wrap">{s.summary ?? <span className="text-muted-foreground">No summary yet.</span>}</p>
+          <Button variant="outline" size="sm" disabled={summarizing} onClick={() => void summarize()}>
+            <Sparkles className="mr-1 h-4 w-4" /> {summarizing ? "Writing…" : s.summary ? "Write it again" : "Write a summary"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">How the assistant answers</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <textarea className="w-full rounded-md border bg-background px-3 py-2 text-sm" rows={2} maxLength={2000} aria-label="How the assistant answers" value={prompt ?? s.assistantPrompt ?? ""} onChange={(e) => setPrompt(e.target.value)} placeholder="Answer briefly, for a prospective customer." />
+          {prompt !== null && (
+            <Button size="sm" onClick={() => void savePrompt()}>
+              Save
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Links</CardTitle>
+          <CardDescription>Anyone with a link can read these documents and ask about them. Turn a link off to stop it.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          {newLink && (
+            <div className="flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-md border bg-muted/40 px-3 py-2 text-xs" data-testid="space-link">
+                {newLink}
+              </code>
+              <CopyButton value={newLink} label="Copy link" />
+            </div>
+          )}
+          <ul className="divide-y rounded-md border" aria-label="Links">
+            {(links.data ?? []).map((l) => (
+              <li key={l.id} className="flex items-center gap-3 px-3 py-2">
+                <Link2 className="h-4 w-4 text-muted-foreground" />
+                <span className="flex-1 text-xs text-muted-foreground">
+                  made {new Date(l.createdAt).toLocaleString()}
+                  {l.revokedAt ? " · turned off" : l.expiresAt ? ` · until ${new Date(l.expiresAt).toLocaleDateString()}` : ""}
+                </span>
+                {!l.revokedAt && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      await wrap(() => client.spaces.revokeLink(orgId, spaceId, l.id));
+                      links.reload();
+                    }}
+                  >
+                    Turn off
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <Button variant="outline" size="sm" onClick={() => void share()}>
+            Make a link
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Visitors</CardTitle>
+          <CardDescription>What people with a link opened, and the pages answers to them cited. Their questions are not kept.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {visitors.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No visitors yet.</p>
+          ) : (
+            <ul className="space-y-3 text-sm" aria-label="Visitors">
+              {visitors.map((v) => (
+                <li key={v.visitorId} data-testid="space-visitor">
+                  <div className="font-medium">{v.name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    opened {v.opened}× · asked {v.asked}× · last {new Date(v.lastAt).toLocaleString()}
+                  </div>
+                  {v.viewed.length > 0 && <div className="text-xs">Read: {v.viewed.join(", ")}</div>}
+                  {v.cited.length > 0 && <div className="text-xs">Answers cited: {v.cited.join(", ")}</div>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={(o) => !o && setDeleting(false)}
+        title="Delete this space?"
+        description="Every link to it stops working at once. The documents stay in your drive."
+        resourceName={s.name}
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          await wrap(() => client.spaces.remove(orgId, spaceId));
+          window.location.assign(`/orgs/${orgSlug}/spaces`);
+        }}
+      />
+    </div>
+  );
+}

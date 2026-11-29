@@ -668,3 +668,55 @@ test("assistant: requesting a signature asks first, then sends the saved documen
   expect(agent.envelopes[0].fields.map((f) => [f.kind, f.page])).toEqual([["signature", 5], ["date", 5]]);
   expect(agent.sent).toEqual([`${base}/envelopes/env_1/send`]);
 });
+
+// ---- Spaces (PW10): a visitor's page, no account ----
+
+test("space: a visitor sees the documents, asks, and a citation opens the cited document at its page, highlighted", async ({ context, page }) => {
+  const SPACE_TOKEN = "S".repeat(43);
+  const sbase = `${API}/v1/spaces/${SPACE_TOKEN}`;
+  const D1 = "doc_" + "1".repeat(32);
+  const D2 = "doc_" + "2".repeat(32);
+  const seen = { headers: [], asks: [], opened: [] };
+  const spaceCors = (req) => ({ ...cors(req), "access-control-allow-headers": "content-type, x-pagewell-visitor, x-pagewell-visitor-name" });
+  await context.route(`${sbase}**`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: spaceCors(req) });
+    seen.headers.push(req.headers());
+    const path = new URL(req.url()).pathname.replace(`/v1/spaces/${SPACE_TOKEN}`, "");
+    if (path === "") return route.fulfill({ status: 200, contentType: "application/json", headers: spaceCors(req), body: JSON.stringify({ data: { name: "Generated deal room", summary: "Two generated documents.", from: "owner@example.com", documents: [{ id: D1, name: "Pricing.pdf", pageCount: 2 }, { id: D2, name: "Security.pdf", pageCount: 3 }] } }) });
+    if (path.endsWith("/content")) {
+      seen.opened.push(path.split("/")[2]);
+      return route.fulfill({ status: 200, contentType: "application/pdf", headers: spaceCors(req), body: fixturePdf(path.includes(D1) ? 2 : 3) });
+    }
+    if (path === "/ask") {
+      seen.asks.push(JSON.parse(req.postData() ?? "{}"));
+      return route.fulfill({ status: 200, contentType: "application/json", headers: spaceCors(req), body: JSON.stringify({ data: { answer: "It is on page two of the security document [1].", citations: [{ n: 1, documentId: D2, documentName: "Security.pdf", version: 1, page: 2, quote: "Page 2 of 3" }] } }) });
+    }
+    return route.fulfill({ status: 404, headers: spaceCors(req), body: "{}" });
+  });
+  await page.goto(`/space/${SPACE_TOKEN}`);
+  await page.waitForFunction(() => window.pagewell?.space, null, { timeout: 150_000 });
+  await expect(page.locator("#space-name")).toHaveText("Generated deal room");
+  await expect(page.locator("#space-from")).toHaveText("Shared by owner@example.com");
+  await expect(page.locator("#space-summary")).toHaveText("Two generated documents.");
+  await expect(page.locator("#space-docs button")).toHaveText(["Pricing.pdf", "Security.pdf"]);
+  await expect(page.locator('#space-docs button[data-doc="' + D1 + '"]')).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("#save")).toBeHidden();
+
+  await page.locator("#space-visitor").fill("Gina");
+  await page.locator("#space-question").fill("Where is the security page?");
+  await page.locator("#space-form button[type=submit]").click();
+  await expect(page.locator("#space-log .ask-a")).toContainText("It is on page two of the security document");
+  // The citation opened the other document and shows its page 2 highlighted.
+  await expect(page.locator('#space-docs button[data-doc="' + D2 + '"]')).toHaveAttribute("aria-current", "true");
+  const frame = page.locator('#space-preview .ask-page[data-page="2"]');
+  await expect(frame.locator(".ask-mark").first()).toBeVisible();
+  expect(seen.asks).toEqual([{ question: "Where is the security page?" }]);
+  expect(seen.opened).toEqual([D1, D2]);
+  // The visitor's id and name go with each request; no session or token ever does.
+  const visitors = new Set(seen.headers.map((h) => h["x-pagewell-visitor"]));
+  expect(visitors.size).toBe(1);
+  expect([...visitors][0]).toMatch(/^v_[0-9a-f]{32}$/);
+  expect(seen.headers.at(-1)["x-pagewell-visitor-name"]).toBe("Gina");
+  expect(seen.headers.every((h) => !h.authorization && !h.cookie)).toBe(true);
+});
