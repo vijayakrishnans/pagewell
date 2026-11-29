@@ -211,7 +211,9 @@ const paramsOf = (url: URL) => entriesOf(url.searchParams);
 export async function authorize(repo: McpOAuthRepository, env: Env, request: Request): Promise<Response> {
   const url = new URL(request.url);
   const checked = await checkAuthorize(repo, env, request, paramsOf(url));
-  if (!checked.ok) return checked.redirect ? Response.redirect(checked.to, 302) : errorPage(checked.message);
+  // Before the person is involved, an error is a page, never a redirect: otherwise any registered
+  // client could use this address to bounce people to its own site (RFC 9700 §4.11.2; PW-60).
+  if (!checked.ok) return errorPage(checked.redirect ? "The app sent a request Pagewell cannot accept. Ask the app's maker to fix it." : checked.message);
   if (!env.CONSOLE_URL) return errorPage("Sign-in is not set up here.", 503);
   // The person signs in (if they are not) and consents in the console, which carries these params back.
   return Response.redirect(`${env.CONSOLE_URL.replace(/\/$/, "")}/mcp/authorize${url.search}`, 302);
@@ -339,10 +341,14 @@ export async function token(repo: McpOAuthRepository, request: Request, now: Dat
   if (f.grant_type === "authorization_code") {
     if (!f.code || !f.code_verifier || !CHALLENGE.test(f.code_verifier)) return oauthError("invalid_request", "code and code_verifier (43 to 128 characters) are required");
     const redirectUri = f.redirect_uri ?? (client.redirectUris.length === 1 ? client.redirectUris[0]! : "");
-    const code = await repo.takeCode(await hashOf(f.code), client.id, redirectUri, now);
-    if (!code) return oauthError("invalid_grant", "The code is unknown, used, expired, or for another client or redirect");
+    const codeHash = await hashOf(f.code);
+    const code = await repo.takeCode(codeHash, client.id, redirectUri, now);
+    // A code used twice: whoever has it now may have stolen it, so the grant it made ends (PW-60).
+    if (!code) return (await repo.revokeCodeGrant(codeHash, now), oauthError("invalid_grant", "The code is unknown, used, expired, or for another client or redirect"));
     if ((await s256(f.code_verifier)) !== code.codeChallenge) return oauthError("invalid_grant", "code_verifier does not match the code_challenge");
-    return issue(repo, { clientId: client.id, orgId: code.orgId, userId: code.userId, userEmail: code.userEmail, scope: code.scope, familyId: crypto.randomUUID() }, now);
+    const familyId = crypto.randomUUID();
+    await repo.bindCode(codeHash, familyId);
+    return issue(repo, { clientId: client.id, orgId: code.orgId, userId: code.userId, userEmail: code.userEmail, scope: code.scope, familyId }, now);
   }
   if (f.grant_type === "refresh_token") {
     if (!f.refresh_token) return oauthError("invalid_request", "refresh_token is required");

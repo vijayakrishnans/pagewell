@@ -83,7 +83,7 @@ describe("mcp-worker OAuth: metadata and registration", () => {
 });
 
 describe("mcp-worker OAuth: authorize and consent", () => {
-  it("sends a good request to the console; shows (never redirects) an unknown client or redirect; redirects other errors back", async () => {
+  it("sends a good request to the console; shows (never redirects) any bad request before consent", async () => {
     const w = setup();
     const c = await registerClient(w);
     const { challenge } = pkce();
@@ -98,11 +98,12 @@ describe("mcp-worker OAuth: authorize and consent", () => {
     expect([otherRedirect.status, otherRedirect.headers.get("location")]).toEqual([400, null]);
     expect(await otherRedirect.text()).not.toContain("<script");
 
-    const noPkce = await w.raw("GET", `/oauth/authorize?${new URLSearchParams({ ...good, code_challenge_method: "plain" })}`);
-    const back = new URL(noPkce.headers.get("location")!);
-    expect([noPkce.status, back.origin + back.pathname, back.searchParams.get("error"), back.searchParams.get("state"), back.searchParams.get("iss")]).toEqual([302, REDIRECT, "invalid_request", "s1", "https://api.example.com"]);
-    const scope = new URL((await w.raw("GET", `/oauth/authorize?${new URLSearchParams({ ...good, scope: "admin" })}`)).headers.get("location")!);
-    expect(scope.searchParams.get("error")).toBe("invalid_scope");
+    // PW-60: a registered client's bad request is a page too, never a redirect to its address, so
+    // this endpoint cannot bounce people to any site that registered a client (RFC 9700 §4.11.2).
+    for (const bad of [{ code_challenge_method: "plain" }, { scope: "admin" }, { response_type: "token" }]) {
+      const r = await w.raw("GET", `/oauth/authorize?${new URLSearchParams({ ...good, ...bad })}`);
+      expect([r.status, r.headers.get("location")]).toEqual([400, null]);
+    }
   });
 
   it("the consent routes: the client's name, deny, approve only for an org the person can use", async () => {
@@ -150,11 +151,19 @@ describe("mcp-worker OAuth: tokens", () => {
     const tok = await w.raw("POST", "/oauth/token", form({ grant_type: "authorization_code", code: c3, redirect_uri: REDIRECT, client_id: c.client_id, code_verifier: verifier }));
     expect(tok.status).toBe(200);
     expect(tok.headers.get("cache-control")).toBe("no-store");
-    const t = (await tok.json()) as Json;
-    expect(t).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "pagewell" });
-    expect(t.access_token).toMatch(/^pwo_at_/);
-    expect(t.refresh_token).toMatch(/^pwo_rt_/);
+    const first = (await tok.json()) as Json;
+    expect(first).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "pagewell" });
+    expect(first.access_token).toMatch(/^pwo_at_/);
+    expect(first.refresh_token).toMatch(/^pwo_rt_/);
+    expect((await w.post(first.access_token, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(200);
+    // The same code again: refused, and the grant it made ends — whoever holds it now may have
+    // stolen it (OAuth 2.1 §4.1.3; PW-60).
     expect((await w.raw("POST", "/oauth/token", form({ grant_type: "authorization_code", code: c3, redirect_uri: REDIRECT, client_id: c.client_id, code_verifier: verifier }))).status).toBe(400);
+    expect((await w.post(first.access_token, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
+    expect((await w.raw("POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: c.client_id }))).status).toBe(400);
+    // A fresh grant for the rest.
+    const t = (await (await w.raw("POST", "/oauth/token", form({ grant_type: "authorization_code", code: await code(), redirect_uri: REDIRECT, client_id: c.client_id, code_verifier: verifier }))).json()) as Json;
+    expect(t.access_token).toMatch(/^pwo_at_/);
 
     // A code expires after five minutes.
     const c4 = await code();

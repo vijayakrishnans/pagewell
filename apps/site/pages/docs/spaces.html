@@ -11,10 +11,10 @@ description: Spaces in Pagewell: group documents, share them by link, let visito
 <ol>
   <li>In the console, open <strong>Spaces → New space</strong> and choose up to 20 documents you are allowed to share.</li>
   <li>Optionally tell the assistant how to answer ("briefly, for a prospective customer"), and have it write a summary.</li>
-  <li>Create a link. It can expire, and you can turn any link off.</li>
+  <li>Create a link. It lasts {{SPACE_LINK_DAYS}} days unless you choose otherwise, and you can turn any link off.</li>
 </ol>
 <h2>What visitors see</h2>
-<p>The documents, read-only, and a question box. Answers cite only the space's documents — never anything else in your organization. Visitors' questions count against your organization's daily questions.</p>
+<p>The documents, read-only, and a question box. Answers cite only the space's documents — never anything else in your organization. Visitors' questions count against your organization's daily questions, and each space answers at most {{SPACE_ASKS_DAILY}} a day, so one link cannot use them all up.</p>
 <h2>What you see</h2>
 <p>Each visit: the visitor's name if they gave one, the documents they opened, and which pages answers cited. The questions themselves are never stored.</p>
 <p>A space shows documents through your own access: if you lose access to a document or it is trashed, it leaves the space at once.</p>

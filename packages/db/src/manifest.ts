@@ -327,5 +327,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell MCP (PW11, PW-58) — confirmations approved by a person in the console: approval id, the call's arguments, the decision",
     },
+    {
+      id: "303_mcp_oauth_code_family",
+      context: "mcp",
+      path: "303_mcp_oauth_code_family/up.sql",
+      checksum:
+        "ca4a4bcc33d8060eef4c9d6d8a963cc0416cefb8ea6b95b2e70da7fb81f8d48b",
+      description:
+        "Pagewell MCP OAuth (PW11, PW-60) — a code remembers its grant, so reusing it ends the grant",
+    },
   ],
 };

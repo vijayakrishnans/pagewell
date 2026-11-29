@@ -137,7 +137,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | Signer code brute force | closed (PW-57) | The per-code count reset with each code | — | Atomic tries; 10 wrong and 10 sent per link | Done |
 | MCP self-confirmation | closed (PW-58) | The token went back to the agent | — | A person approves in the console; the agent's token waits until then. MCP elicitation, when clients support it, could show the same in the app | Done |
-| Lower findings 3–10 | open | Found in the review | See IMPLEMENTATION-STATUS, "OWASP review of PW5–PW10" | — | BACKLOG |
+| Lower findings 3–10 | partial (PW-60) | Found in the review | #4 idempotency scope, #5 room sockets after revocation, #8 share re-check, #10 log settings | #3, #6, #7, #8 (expiry), #9 fixed in PW-60 | BACKLOG |
 
 ## Outside the code
 

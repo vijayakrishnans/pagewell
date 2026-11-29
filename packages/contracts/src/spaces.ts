@@ -7,8 +7,12 @@ export const SPACE_LIMITS = {
   name: 120,
   prompt: 2000,
   documents: 20,
-  /** Longest a link can live, in days (default: no expiry). */
+  /** Longest a link can live, in days. */
   linkDays: 365,
+  /** A new link's life when none is given (PW-60); an explicit null means no expiry. */
+  defaultLinkDays: 30,
+  /** Visitor questions one space answers a day, so a link holder cannot spend the org's (PW-60). */
+  asksDaily: 25,
 } as const;
 
 export interface SpaceInput {

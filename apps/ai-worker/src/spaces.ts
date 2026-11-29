@@ -240,7 +240,7 @@ export async function spacesRoute(request: Request, env: Env, executor: SqlExecu
         return fail("validation_failed", "Validation failed", 422, requestId, { fields: { expiresInDays: [`1 to ${SPACE_LIMITS.linkDays}`] } });
       }
       const token = newToken();
-      const link = await repo.createLink({ id: crypto.randomUUID(), orgId, spaceId: space.id, tokenHash: await hashToken(token), createdBy: subjectId, now, expiresAt: typeof days === "number" ? new Date(now.getTime() + days * DAY) : null });
+      const link = await repo.createLink({ id: crypto.randomUUID(), orgId, spaceId: space.id, tokenHash: await hashToken(token), createdBy: subjectId, now, expiresAt: typeof days === "number" ? new Date(now.getTime() + days * DAY) : days === null ? null : new Date(now.getTime() + SPACE_LIMITS.defaultLinkDays * DAY) });
       await audit(executor, space, actor, "space.link_created", `Shared the space "${space.name}" by link`, { linkId: toPublic("sln", link.id) }, requestId, now);
       return ok({ link: publicLink(link), token }, requestId, 201);
     }
@@ -310,8 +310,10 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
   const body = (await readBody(request)) as { question?: unknown } | undefined;
   const question = typeof body?.question === "string" ? body.question.trim() : "";
   if (!question || question.length > AI_LIMITS.questionChars) return fail("validation_failed", "Validation failed", 422, requestId, { fields: { question: [`1 to ${AI_LIMITS.questionChars} characters`] } });
-  const [limit, used] = await Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now)]);
-  if (limit !== null && used >= limit) return fail("quota_exceeded", "This space has answered all the questions it can today; try again tomorrow", 402, requestId);
+  // The org's daily questions, and this space's own share of them (PW-60: a link holder cannot use up the org's).
+  const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const [limit, used, spaceUsed] = await Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now), repo.askedSince(space.orgId, space.id, midnight)]);
+  if ((limit !== null && used >= limit) || spaceUsed >= SPACE_LIMITS.asksDaily) return fail("quota_exceeded", "This space has answered all the questions it can today; try again tomorrow", 402, requestId);
   const models = modelsFor(env);
   try {
     // Only the space's documents the creator can still read.
