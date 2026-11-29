@@ -15,6 +15,9 @@ export const qk = {
   members: (orgId: string) => ["members", orgId] as const,
   invitations: (orgId: string) => ["invitations", orgId] as const,
   apiKeys: (orgId: string) => ["apiKeys", orgId] as const,
+  mcpTools: (orgId: string) => ["mcpTools", orgId] as const,
+  mcpConnections: (orgId: string) => ["mcpConnections", orgId] as const,
+  mcpTrustedKeys: (orgId: string) => ["mcpTrustedKeys", orgId] as const,
   webhooks: (orgId: string) => ["webhooks", orgId] as const,
   webhookEndpoint: (orgId: string, endpointId: string) =>
     ["webhookEndpoint", orgId, endpointId] as const,

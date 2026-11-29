@@ -28,6 +28,7 @@ import {
   GitBranch,
   Share2,
   UserRoundPlus,
+  Bot,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -60,6 +61,7 @@ const ICONS: Record<string, LucideIcon> = {
   GitBranch,
   Share2,
   UserRoundPlus,
+  Bot,
 };
 
 /**

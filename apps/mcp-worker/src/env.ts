@@ -7,6 +7,9 @@ export interface Env {
   REVIEW_WORKER?: Fetcher;
   SIGN_WORKER?: Fetcher;
   JOBS_WORKER?: Fetcher;
+  /** Who may trust an API key (skip confirmations): the API-key rules, asked of policy-worker. */
+  MEMBERSHIP_WORKER?: Fetcher;
+  POLICY_WORKER?: Fetcher;
   /** The public origin MCP is served on (api-edge's), for the resource metadata URL. */
   PUBLIC_URL?: string;
   /** The console's origin: OAuth's consent page is <CONSOLE_URL>/mcp/authorize. */

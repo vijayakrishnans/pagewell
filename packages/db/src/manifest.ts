@@ -264,5 +264,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell remote MCP (PW7) — OAuth 2.1 for MCP clients: registered public clients, single-use PKCE codes, access and rotating refresh tokens by family (all hashed)",
     },
+    {
+      id: "262_mcp_key_settings",
+      context: "mcp",
+      path: "262_mcp_key_settings/up.sql",
+      checksum:
+        "f14ff4837733d1246dd2a886079571dbd92a769b2af772ab44af61cacd9721d3",
+      description:
+        "Pagewell remote MCP (PW7) — per-API-key settings: whether a key's destructive tools ask for a confirmation (on by default)",
+    },
   ],
 };

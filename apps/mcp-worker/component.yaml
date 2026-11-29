@@ -19,6 +19,8 @@ spec:
     - component: review-worker
     - component: sign-worker
     - component: pdf-jobs-worker
+    - component: membership-worker
+    - component: policy-worker
     - component: cloudflare-d1
       mode: enforced
       modeRules:

@@ -20,6 +20,11 @@ export interface McpRepository {
   takeConfirmation(input: Omit<ConfirmationInput, "expiresAt">): Promise<boolean>;
   /** Drop confirmations that expired before `before`. */
   sweepConfirmations(before: Date): Promise<number>;
+  /** Whether an API key's destructive tools confirm first (true unless an admin turned it off). */
+  keyConfirms(orgId: string, subjectId: string): Promise<boolean>;
+  /** Keys whose confirmations an admin turned off, in this org. */
+  listTrustedKeys(orgId: string): Promise<Array<{ subjectId: string; updatedBy: string; updatedAt: Date }>>;
+  setKeyConfirms(orgId: string, subjectId: string, confirms: boolean, by: string, now: Date): Promise<void>;
 }
 
 export function createMcpRepository(executor: SqlExecutor): McpRepository {
@@ -43,6 +48,21 @@ export function createMcpRepository(executor: SqlExecutor): McpRepository {
     async sweepConfirmations(before) {
       const { rows } = await executor.execute(`DELETE FROM mcp_confirmations WHERE expires_at < $1 RETURNING id`, [before.toISOString()]);
       return rows.length;
+    },
+    async keyConfirms(orgId, subjectId) {
+      const { rows } = await executor.execute(`SELECT confirmations FROM mcp_key_settings WHERE org_id = $1 AND subject_id = $2`, [orgId, subjectId]);
+      return rows.length === 0 || Number(rows[0]!.confirmations) !== 0;
+    },
+    async listTrustedKeys(orgId) {
+      const { rows } = await executor.execute(`SELECT subject_id, updated_by, updated_at FROM mcp_key_settings WHERE org_id = $1 AND confirmations = 0 ORDER BY updated_at DESC`, [orgId]);
+      return rows.map((r) => ({ subjectId: String(r.subject_id), updatedBy: String(r.updated_by), updatedAt: new Date(String(r.updated_at)) }));
+    },
+    async setKeyConfirms(orgId, subjectId, confirms, by, now) {
+      await executor.execute(
+        `INSERT INTO mcp_key_settings (org_id, subject_id, confirmations, updated_by, updated_at) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (org_id, subject_id) DO UPDATE SET confirmations = excluded.confirmations, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+        [orgId, subjectId, confirms ? 1 : 0, by, now.toISOString()],
+      );
     },
   };
 }

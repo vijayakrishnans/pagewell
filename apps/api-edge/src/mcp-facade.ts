@@ -5,6 +5,8 @@
 //   POST /oauth/register|token|revoke, GET /oauth/authorize    OAuth 2.1 for MCP clients
 //   GET  /v1/mcp/oauth/request, POST /v1/mcp/oauth/approve|deny   the console's consent page
 //                                               (signed in: the edge resolves the person)
+//   /v1/organizations/{org}/mcp/(tools|connections[/{mcg}]|keys[/{sp}])   the console's MCP page
+//                                               (signed in)
 // mcp-worker authenticates /mcp and OAuth itself, so the edge only rate-limits (families "mcp"
 // per bearer, "mcp_oauth" per address) and forwards. The public paths answer any origin (no
 // cookies are involved: the bearer is never ambient). No idempotency replay: JSON-RPC ids and
@@ -27,6 +29,8 @@ const PUBLIC_OAUTH = new Set([
   "/oauth/revoke",
 ]);
 const CONSOLE_OAUTH = new Set(["/v1/mcp/oauth/request", "/v1/mcp/oauth/approve", "/v1/mcp/oauth/deny"]);
+const ORG_MCP = /^\/v1\/organizations\/[^/]+\/mcp\/(?:tools|connections(?:\/mcg_[0-9a-f]{32})?|keys(?:\/sp_[0-9a-f]{32})?)$/;
+const ORG_MCP_METHODS = new Set(["GET", "PUT", "DELETE"]);
 
 /** Paths any origin may call (no credentials): MCP and its OAuth endpoints. */
 export const OPEN_CORS_HEADERS = {
@@ -38,7 +42,7 @@ export const OPEN_CORS_HEADERS = {
 };
 
 export function isMcpRoute(pathname: string): boolean {
-  return pathname === "/mcp" || PUBLIC_OAUTH.has(pathname) || CONSOLE_OAUTH.has(pathname);
+  return pathname === "/mcp" || PUBLIC_OAUTH.has(pathname) || CONSOLE_OAUTH.has(pathname) || ORG_MCP.test(pathname);
 }
 
 export function isOpenCorsPath(pathname: string): boolean {
@@ -58,7 +62,7 @@ async function forward(env: Env, requestId: string, request: Request, pathname: 
     if (v) headers.set(name, v);
   }
   const init: RequestInit = { method: request.method, headers, redirect: "manual" };
-  if (request.method === "POST" && request.body) init.body = request.body;
+  if ((request.method === "POST" || request.method === "PUT") && request.body) init.body = request.body;
   const res = await env.MCP_WORKER!.fetch(new URL(pathname + new URL(request.url).search, "https://mcp.internal").toString(), init);
   return new Response(res.body, { status: res.status, headers: res.headers });
 }
@@ -67,6 +71,16 @@ export async function handleMcpRoute(request: Request, env: Env, requestId: stri
   if (!env.MCP_WORKER) return errorResponse("internal_error", "MCP is not available", 503, requestId);
   if (Number(request.headers.get("content-length") ?? 0) > BODY_MAX) return errorResponse("bad_request", "The request is too large", 413, requestId);
   try {
+    if (ORG_MCP.test(pathname)) {
+      if (!ORG_MCP_METHODS.has(request.method)) return errorResponse("unsupported", "Method not allowed", 405, requestId);
+      const rate = await enforceRateLimit(request, requestId, env, "mcp");
+      if (rate.kind === "denied") return rate.response;
+      const session = await resolveActor(request, env, requestId);
+      if ("error" in session) return session.error;
+      const extra: Record<string, string> = { "x-actor-subject-id": session.subjectId, "x-actor-subject-type": session.subjectType };
+      if (session.email) extra["x-actor-email"] = session.email;
+      return mergeRateLimitHeaders(await forward(env, requestId, request, pathname, ["content-type", "content-length", "traceparent"], extra), rate.headers);
+    }
     if (CONSOLE_OAUTH.has(pathname)) {
       if (request.method !== (pathname === "/v1/mcp/oauth/request" ? "GET" : "POST")) return errorResponse("unsupported", "Method not allowed", 405, requestId);
       const rate = await enforceRateLimit(request, requestId, env, "mcp_oauth");
