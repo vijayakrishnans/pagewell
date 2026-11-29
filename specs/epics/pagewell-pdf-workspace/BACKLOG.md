@@ -61,7 +61,6 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Office → PDF: LibreOffice container behind a flag, or deferred with a reason (PW11 plan; needs W4) (N)
 - [ ] Prod hardening pass: the OWASP review across PW5–PW10 surfaces (spaces, MCP OAuth, assistant) (N)
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
-- [ ] Console page title says "pagewell Console": brand it "Pagewell" (N)
 
 ## Platform and security
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
@@ -82,3 +81,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Public site: landing, pricing (quotas from the contracts), help docs, MCP page, comparison (PW-53)
 - [x] Load test on stage: 10/10, numbers in the ledger (PW-54)
 - [x] Comments and the threads list run their independent calls together (PW-55)
+- [x] The console says "Pagewell" (PW-56)

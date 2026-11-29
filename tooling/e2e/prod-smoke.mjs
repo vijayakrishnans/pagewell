@@ -90,7 +90,7 @@ await check("console: / and /login render, with security headers", async () => {
   for (const p of ["/", "/login"]) {
     const { res, text } = await get(CONSOLE + p);
     expect(res.ok, `${p}: status ${res.status}`);
-    expect(/<title>[^<]*Console<\/title>/i.test(text), `${p}: no console title`);
+    expect(/<title>Pagewell Console<\/title>/.test(text), `${p}: the title is not "Pagewell Console"`);
   }
   const { res } = await get(`${CONSOLE}/login`);
   expect(/max-age=\d{7,}/.test(res.headers.get("strict-transport-security") ?? ""), "no HSTS");
