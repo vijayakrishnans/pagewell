@@ -13,12 +13,18 @@ spec:
       - { path: docs/runbook.md, role: runbook, title: Runbook }
   domain: pagewell-editor
   path: apps/editor-web
-  # PW1 ships the editor to stage only; prod joins in PW11 (prod, docs, launch).
+  # Stage and prod deploy on merges to main (prod after stage converges, intent.yaml); PRs verify.
   subscribe:
     environments:
       - name: dev
         profile: verify
       - name: stage
+        profile: verify
+        profileRules:
+          - profile: deploy
+            when:
+              triggerRef: github-push-main
+      - name: prod
         profile: verify
         profileRules:
           - profile: deploy
@@ -48,9 +54,9 @@ spec:
     # deploy never compiles Rust.
     buildCommand: node scripts/editor-artifact.mjs build
 
-    # The page, the health route, and the wasm served pre-compressed. Each body is buffered
-    # before grep (no SIGPIPE under pipefail).
-    smokeCommand: "page=$(curl -sfL \"${DEPLOYED_URL}/edit/local\") && echo \"${page}\" | grep -q '<title>Pagewell editor</title>' && health=$(curl -sf \"${DEPLOYED_URL}/health\") && echo \"${health}\" | grep -q '\"ok\":true' && pkg=$(echo \"${page}\" | grep -o 'data-pkg=\"[0-9a-f]*\"' | cut -d'\"' -f2) && hdrs=$(curl -sfI -H 'Accept-Encoding: br' \"${DEPLOYED_URL}/pkg/${pkg}/pagewell_web_bridge_bg.wasm\") && echo \"${hdrs}\" | grep -qi '^content-type: application/wasm'"
+    # The page, the health route, and the wasm served pre-compressed. Bodies are buffered and
+    # matched with here-strings: `echo | grep -q` dies of SIGPIPE under pipefail on big pages.
+    smokeCommand: "page=$(curl -sfL \"${DEPLOYED_URL}/edit/local\") && grep -q '<title>Pagewell editor</title>' <<< \"${page}\" && health=$(curl -sf \"${DEPLOYED_URL}/health\") && grep -q '\"ok\":true' <<< \"${health}\" && pkg=$(grep -o 'data-pkg=\"[0-9a-f]*\"' <<< \"${page}\" | head -1 | cut -d'\"' -f2) && hdrs=$(curl -sfI -H 'Accept-Encoding: br' \"${DEPLOYED_URL}/pkg/${pkg}/pagewell_web_bridge_bg.wasm\") && grep -qi '^content-type: application/wasm' <<< \"${hdrs}\""
   labels:
     team: platform
     layer: delivery
