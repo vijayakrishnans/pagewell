@@ -1,0 +1,22 @@
+# Task PW-38 (milestone PW7), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-38
+spec:
+  goal: "PW7 close-out: the Inspector CLI and MCP conformance suite against stage, the live browser test of the consent page and Settings → MCP, primary reads in mcp-worker so revocations apply at once, and PW7's status."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/editor-e2e
+    - apps/mcp-worker/**
+    - tests/**
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-37]
+  doneWhen:
+    - mcp-conformance.mjs passes on stage (Inspector CLI and conformance scenarios)
+    - mcp-live passes on stage after this deploys (consent, tools as the person, Disconnect stops the app at once)
+  gates: []
