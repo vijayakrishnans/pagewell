@@ -64,8 +64,6 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Console page title says "pagewell Console": brand it "Pagewell" (N)
 
 ## Platform and security
-- [ ] Comments: a new comment takes ~2.3 s (five serial calls in review-worker) — parallelize (PW-55) (N)
-- [ ] Threads list ~0.9 s p50: the document lookup and the thread query run one after another (N)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
@@ -83,3 +81,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Risk PW-N: the editor gets a document-scoped `pwe_` token, not the console's session (PW-51)
 - [x] Public site: landing, pricing (quotas from the contracts), help docs, MCP page, comparison (PW-53)
 - [x] Load test on stage: 10/10, numbers in the ledger (PW-54)
+- [x] Comments and the threads list run their independent calls together (PW-55)

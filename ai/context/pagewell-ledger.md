@@ -123,7 +123,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-51 | PW11 | #61 (5abb781) | done: on stage a pwe_ token reads its document (200) and gets 404 on another document, the list, trash, members, the org, minting and the session; 401 after logout; cloud-live 4/4 through the console's Open |
 | PW-52 | PW11 | #62 (35cbf9a) | done: ask-live + assistant-live inject a pwe_ token, 7/7 on stage |
 | PW-53 | PW11 | #63 (b5db893) | done: site live on stage and prod; prod-smoke 13/13 on both |
-| PW-54 | PW11 | (this PR) | load-stage.mjs 10/10 on stage; numbers in Measured budgets |
+| PW-54 | PW11 | #64 (892632c) | done: load-stage.mjs 10/10 on stage; numbers in Measured budgets |
+| PW-55 | PW11 | (this PR) | review-worker: access+document, and audit+broadcast+mentions, run together; threads list with the document; measured after deploy (next PR's ledger) |
 
 ## Measured budgets
 
