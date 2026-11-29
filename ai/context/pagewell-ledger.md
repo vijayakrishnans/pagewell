@@ -57,7 +57,8 @@ PW0 ✅, PW1 ✅, PW2 ✅ (#11–#18), PW3 ✅ (#19–#25, gaps register #26). P
 - api-edge: https://pagewell-api-edge-stage.vijayakrishnan12994.workers.dev/health · https://pagewell-api-edge-prod.vijayakrishnan12994.workers.dev/health
 - console: https://pagewell-web-console-next-stage.vijayakrishnan12994.workers.dev · https://pagewell-web-console-next-prod.vijayakrishnan12994.workers.dev
 - repo: https://github.com/vijayakrishnans/pagewell (public)
-- editor (stage): https://pagewell-editor-web-stage.vijayakrishnan12994.workers.dev/edit/local · /edit/fixture
+- editor: https://pagewell-editor-web-stage.vijayakrishnan12994.workers.dev/edit/local · https://pagewell-editor-web-prod.vijayakrishnan12994.workers.dev/edit/local (prod from PW-49)
+- prod smoke: `node tooling/e2e/prod-smoke.mjs` (12 checks, no account; `PW_ENV=stage` for stage); daily in `.github/workflows/prod-smoke.yml`
 
 ## Milestones (Orunbase ids)
 
@@ -116,6 +117,7 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-46 | PW10 | #56 (5a63aff) | done: spaces API live on stage/prod |
 | PW-47 | PW10 | #57 (e642708) | done: visitor page + console Spaces live; bundle 513e8684 |
 | PW-48 | PW10 | #58 | done on merge: spaces-live 3× green on stage; PW10 ✅ |
+| PW-49 | PW11 | (this PR) | editor-web joins prod; prod-smoke.mjs 12/12 on stage, 9/12 on prod before the merge (the 3 = the editor not yet in prod) |
 
 ## Measured budgets
 

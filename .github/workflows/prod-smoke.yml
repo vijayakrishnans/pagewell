@@ -1,0 +1,30 @@
+# Prod smoke (PW11): every public surface of prod, checked without an account, once a day and on
+# demand (pick stage to compare). No secrets: the script only reads public routes.
+name: prod-smoke
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to check
+        type: choice
+        options: [prod, stage]
+        default: prod
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tooling/e2e/prod-smoke.mjs
+        env:
+          PW_ENV: ${{ inputs.environment || 'prod' }}

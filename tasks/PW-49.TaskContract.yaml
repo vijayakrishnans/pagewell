@@ -1,0 +1,21 @@
+# Task PW-49 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-49
+spec:
+  goal: "The editor deploys to prod with the rest of the fleet, and a prod smoke script checks every public surface of prod without an account."
+  affects:
+    - default/pagewell/editor-web
+    - apps/editor-web/**
+    - tooling/e2e/**
+    - .github/workflows/prod-smoke.yml
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-48]
+  doneWhen:
+    - editor-web subscribes to prod and deploys there on merge to main
+    - tooling/e2e/prod-smoke.mjs checks api-edge, every public downstream worker, MCP OAuth metadata, the console and the editor on prod
+    - the prod smoke passes against prod after the merge's deploy
+  gates: []
