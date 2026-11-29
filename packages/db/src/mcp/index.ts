@@ -2,6 +2,8 @@ import type { SqlExecutor } from "../d1/executor.js";
 
 // Remote MCP (PW7): single-use confirmations for destructive tools. The token itself is never
 // stored, only its hash; taking one is a single UPDATE, so two racing calls cannot both use it.
+// Since PW-58 a person approves each one in the console first (the agent cannot approve itself):
+// the approval id in the link is public, the token is not, and the token works only once approved.
 
 export interface ConfirmationInput {
   tokenHash: string;
@@ -14,10 +16,40 @@ export interface ConfirmationInput {
   expiresAt: Date;
 }
 
+export interface NewConfirmation extends ConfirmationInput {
+  /** The public id in the approval link: `mca_<32 hex>`. */
+  approvalId: string;
+  /** The call's arguments without the token, as JSON, for the person to read. */
+  argsJson: string;
+  via: "oauth" | "api_key";
+}
+
+export type ConfirmationState = "approved" | "pending" | "declined" | "invalid";
+
+export interface Approval {
+  approvalId: string;
+  orgId: string;
+  subjectType: string;
+  subjectId: string;
+  via: "oauth" | "api_key";
+  tool: string;
+  args: Record<string, unknown>;
+  createdAt: Date;
+  expiresAt: Date;
+  status: "pending" | "approved" | "declined" | "used" | "expired";
+}
+
 export interface McpRepository {
-  createConfirmation(input: ConfirmationInput): Promise<void>;
-  /** Spend a confirmation: true only if it exists for exactly this principal, tool and arguments, unspent and unexpired. */
-  takeConfirmation(input: Omit<ConfirmationInput, "expiresAt">): Promise<boolean>;
+  createConfirmation(input: NewConfirmation): Promise<void>;
+  /**
+   * Spend a confirmation: "approved" (spent now) only if it exists for exactly this principal,
+   * tool and arguments, was approved by a person, and is unspent and unexpired; otherwise why not.
+   */
+  takeConfirmation(input: Omit<ConfirmationInput, "expiresAt">): Promise<ConfirmationState>;
+  /** An approval in this org by its public id (any state), or null. */
+  getApproval(orgId: string, approvalId: string, now: Date): Promise<Approval | null>;
+  /** Approve or decline a pending, unexpired approval; false if it was not pending. */
+  decideApproval(orgId: string, approvalId: string, approve: boolean, by: string, now: Date): Promise<boolean>;
   /** Drop confirmations that expired before `before`. */
   sweepConfirmations(before: Date): Promise<number>;
   /** Whether an API key's destructive tools confirm first (true unless an admin turned it off). */
@@ -31,17 +63,66 @@ export function createMcpRepository(executor: SqlExecutor): McpRepository {
   return {
     async createConfirmation(i) {
       await executor.execute(
-        `INSERT INTO mcp_confirmations (id, org_id, subject_type, subject_id, tool, args_hash, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [i.tokenHash, i.orgId, i.subjectType, i.subjectId, i.tool, i.argsHash, i.now.toISOString(), i.expiresAt.toISOString()],
+        `INSERT INTO mcp_confirmations (id, org_id, subject_type, subject_id, tool, args_hash, created_at, expires_at, approval_id, args_json, via)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [i.tokenHash, i.orgId, i.subjectType, i.subjectId, i.tool, i.argsHash, i.now.toISOString(), i.expiresAt.toISOString(), i.approvalId, i.argsJson, i.via],
       );
     },
     async takeConfirmation(i) {
       const { rows } = await executor.execute(
         `UPDATE mcp_confirmations SET used_at = $1
           WHERE id = $2 AND org_id = $3 AND subject_type = $4 AND subject_id = $5 AND tool = $6 AND args_hash = $7
-            AND used_at IS NULL AND expires_at > $1
+            AND used_at IS NULL AND expires_at > $1 AND approved_at IS NOT NULL AND declined_at IS NULL
           RETURNING id`,
         [i.now.toISOString(), i.tokenHash, i.orgId, i.subjectType, i.subjectId, i.tool, i.argsHash],
+      );
+      if (rows.length === 1) return "approved";
+      // Why not: only told for this very call (same principal, tool and arguments).
+      const { rows: why } = await executor.execute<Record<string, unknown>>(
+        `SELECT approved_at, declined_at FROM mcp_confirmations
+          WHERE id = $2 AND org_id = $3 AND subject_type = $4 AND subject_id = $5 AND tool = $6 AND args_hash = $7
+            AND used_at IS NULL AND expires_at > $1`,
+        [i.now.toISOString(), i.tokenHash, i.orgId, i.subjectType, i.subjectId, i.tool, i.argsHash],
+      );
+      const r = why[0];
+      if (!r) return "invalid";
+      return r.declined_at ? "declined" : "pending";
+    },
+    async getApproval(orgId, approvalId, now) {
+      const { rows } = await executor.execute<Record<string, unknown>>(
+        `SELECT org_id, subject_type, subject_id, via, tool, args_json, created_at, expires_at, approved_at, declined_at, used_at
+           FROM mcp_confirmations WHERE org_id = $1 AND approval_id = $2`,
+        [orgId, approvalId],
+      );
+      const r = rows[0];
+      if (!r) return null;
+      let args: Record<string, unknown> = {};
+      try {
+        args = JSON.parse(String(r.args_json ?? "{}")) as Record<string, unknown>;
+      } catch {
+        args = {};
+      }
+      const expiresAt = new Date(String(r.expires_at));
+      const status = r.used_at ? "used" : r.declined_at ? "declined" : expiresAt <= now ? "expired" : r.approved_at ? "approved" : "pending";
+      return {
+        approvalId,
+        orgId: String(r.org_id),
+        subjectType: String(r.subject_type),
+        subjectId: String(r.subject_id),
+        via: r.via === "api_key" ? "api_key" : "oauth",
+        tool: String(r.tool),
+        args,
+        createdAt: new Date(String(r.created_at)),
+        expiresAt,
+        status,
+      };
+    },
+    async decideApproval(orgId, approvalId, approve, by, now) {
+      const { rows } = await executor.execute(
+        `UPDATE mcp_confirmations SET ${approve ? "approved_at" : "declined_at"} = $3, decided_by = $4
+          WHERE org_id = $1 AND approval_id = $2 AND approved_at IS NULL AND declined_at IS NULL AND used_at IS NULL AND expires_at > $3
+          RETURNING id`,
+        [orgId, approvalId, now.toISOString(), by],
       );
       return rows.length === 1;
     },

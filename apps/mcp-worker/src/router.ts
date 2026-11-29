@@ -23,7 +23,9 @@ const SERVER_INFO = { name: "pagewell", title: "Pagewell", version: "0.7.0" };
 const INSTRUCTIONS =
   "Pagewell is a PDF workspace. Find documents with drive_search or drive_list, read them with doc_get (includeText for their text), comment with comment_add, run PDF operations (extract pages, merge, rotate, OCR, …) with pdf_run and poll job_status. doc_share and sign_request need a confirmation: ask the user, then repeat the same call with the confirmation token. Ids look like doc_<32 hex>.";
 const BODY_MAX = 1024 * 1024;
-const CONFIRM_MS = 5 * 60_000;
+// Long enough for a person to open the link and decide (PW-58); still single use.
+const CONFIRM_MS = 10 * 60_000;
+const ARGS_JSON_MAX = 8_000;
 const REQUEST_ID = /^[\w-]{1,128}$/;
 
 type RpcId = string | number;
@@ -88,6 +90,8 @@ const toolError = (code: string, message: string, extra: Record<string, unknown>
   return { result: { content: [{ type: "text", text: `${code}: ${message}` }], structuredContent: data, isError: true }, ok: false, code };
 };
 
+const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 async function argsHash(args: Record<string, unknown>): Promise<string> {
   const rest = { ...args };
   delete rest.confirmation;
@@ -107,16 +111,29 @@ async function callTool(env: Env, executor: SqlExecutor | null, principal: Princ
     const who = { orgId: principal.orgId, subjectType: principal.subjectType, subjectId: principal.subjectId, tool: tool.name, argsHash: hash, now };
     const given = args.confirmation;
     if (given === undefined || given === null) {
+      // A person approves it in the console (PW-58): the agent gets a link to show them, and its
+      // token only works once they have. The agent cannot approve its own call.
+      if (!env.CONSOLE_URL) return toolError("unavailable", "Confirmations need the console, which is not set up here");
       const token = newToken();
-      await repo.createConfirmation({ ...who, tokenHash: await sha256Hex(`mcp-confirm:${token}`), expiresAt: new Date(now.getTime() + CONFIRM_MS) });
-      return toolError("confirmation_required", `${tool.title} needs the user's go-ahead. Show them what will happen, and if they agree call ${tool.name} again with the same arguments and "confirmation": "${token}" (valid 5 minutes, once).`, {
-        confirmation: token,
-        expiresAt: new Date(now.getTime() + CONFIRM_MS).toISOString(),
-      });
+      const approvalId = `mca_${hex(16)}`;
+      const rest = { ...args };
+      delete rest.confirmation;
+      const argsJson = canonical(rest).slice(0, ARGS_JSON_MAX);
+      const expiresAt = new Date(now.getTime() + CONFIRM_MS);
+      await repo.createConfirmation({ ...who, tokenHash: await sha256Hex(`mcp-confirm:${token}`), expiresAt, approvalId, argsJson, via: principal.via });
+      const approvalUrl = `${env.CONSOLE_URL.replace(/\/$/, "")}/mcp/approve/${approvalId}?org=${principal.orgPublic}`;
+      const who2 = principal.via === "api_key" ? "an admin of the organization" : "the person you act for";
+      return toolError(
+        "confirmation_required",
+        `${tool.title} needs ${who2} to approve it. Show them this link and wait until they say they approved: ${approvalUrl} — then call ${tool.name} again with the same arguments and "confirmation": "${token}" (valid 10 minutes, once). Do not call it again before they have approved.`,
+        { confirmation: token, approvalUrl, expiresAt: expiresAt.toISOString() },
+      );
     }
-    if (typeof given !== "string" || !(await repo.takeConfirmation({ ...who, tokenHash: await sha256Hex(`mcp-confirm:${given}`) }))) {
-      return toolError("confirmation_invalid", "That confirmation is unknown, used, expired, or for a different call. Call again without it to get a new one.");
-    }
+    if (typeof given !== "string") return toolError("confirmation_invalid", "That confirmation is unknown, used, expired, or for a different call. Call again without it to get a new one.");
+    const state = await repo.takeConfirmation({ ...who, tokenHash: await sha256Hex(`mcp-confirm:${given}`) });
+    if (state === "pending") return toolError("confirmation_pending", "Not approved yet. Ask the person to open the approval link and approve, then call again with the same confirmation.");
+    if (state === "declined") return toolError("confirmation_declined", "The person declined this call. Do not retry it; ask them what to do instead.");
+    if (state !== "approved") return toolError("confirmation_invalid", "That confirmation is unknown, used, expired, or for a different call. Call again without it to get a new one.");
   }
   try {
     return success(await tool.run({ principal, platform: platformFor(env, principal, requestId) }, args));

@@ -29,8 +29,13 @@ const PUBLIC_OAUTH = new Set([
   "/oauth/revoke",
 ]);
 const CONSOLE_OAUTH = new Set(["/v1/mcp/oauth/request", "/v1/mcp/oauth/approve", "/v1/mcp/oauth/deny"]);
-const ORG_MCP = /^\/v1\/organizations\/[^/]+\/mcp\/(?:tools|connections(?:\/mcg_[0-9a-f]{32})?|keys(?:\/sp_[0-9a-f]{32})?)$/;
+// approvals/{mca}: a person approves or declines what an agent asks to do (PW-58). Only a
+// signed-in person reaches it: MCP's own OAuth tokens do not resolve here, and mcp-worker
+// refuses service principals.
+const ORG_MCP = /^\/v1\/organizations\/[^/]+\/mcp\/(?:tools|connections(?:\/mcg_[0-9a-f]{32})?|keys(?:\/sp_[0-9a-f]{32})?|approvals\/mca_[0-9a-f]{32})$/;
 const ORG_MCP_METHODS = new Set(["GET", "PUT", "DELETE"]);
+const APPROVAL_PATH = /\/mcp\/approvals\/mca_[0-9a-f]{32}$/;
+const APPROVAL_METHODS = new Set(["GET", "POST"]);
 
 /** Paths any origin may call (no credentials): MCP and its OAuth endpoints. */
 export const OPEN_CORS_HEADERS = {
@@ -72,7 +77,7 @@ export async function handleMcpRoute(request: Request, env: Env, requestId: stri
   if (Number(request.headers.get("content-length") ?? 0) > BODY_MAX) return errorResponse("bad_request", "The request is too large", 413, requestId);
   try {
     if (ORG_MCP.test(pathname)) {
-      if (!ORG_MCP_METHODS.has(request.method)) return errorResponse("unsupported", "Method not allowed", 405, requestId);
+      if (!(APPROVAL_PATH.test(pathname) ? APPROVAL_METHODS : ORG_MCP_METHODS).has(request.method)) return errorResponse("unsupported", "Method not allowed", 405, requestId);
       const rate = await enforceRateLimit(request, requestId, env, "mcp");
       if (rate.kind === "denied") return rate.response;
       const session = await resolveActor(request, env, requestId);
