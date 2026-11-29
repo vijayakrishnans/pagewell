@@ -23,7 +23,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | Edit lease (`DocRoom`) | open | Not needed to prove versions; a Durable Object of its own | One editor at a time, read-only for the rest, admin break | Concurrent saves are caught by `baseVersion`: `409` → Save as copy / Reload (D11) | PW5 (presence, comments) |
 | Thumbnails in the console's listing | open | An `<img>` cannot carry the bearer token | Thumbnails in the drive list | The editor stores a page-1 PNG per version; the API serves it | With a fetch-to-blob path or signed URLs |
-| Editor session | differently | Console and editor are separate origins, no shared cookie domain (D3) | A narrow, short-lived editor token | The console's token is handed by `postMessage` to the editor origin only, kept per tab (D11, risk PW-N) | PW11 (product domain or editor token) |
+| Editor session | closed (PW-51) | Console and editor are separate origins, no shared cookie domain (D3) | — | The console hands the editor a `pwe_` token for one document (8 h max, dies with the session, edge-scoped to the editor's routes; risk PW-N closed). Ask/agent/print bodies naming other documents still rely on downstream permissions | A product domain with an `HttpOnly` cookie, later |
 | Quotas from metering | differently | Storage is a level, not a sum of events | Metering rollups as the source | Billing entitlements with a free tier; usage computed from `files_*` (D10) | Closed as built |
 | API paths `/v1/orgs/{org}` | differently | The baseline's edge serves `/v1/organizations/{org}` | The design's shorter path | Same routes under the baseline path (D10) | Closed as built |
 

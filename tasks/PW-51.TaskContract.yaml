@@ -1,0 +1,32 @@
+# Task PW-51 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-51
+spec:
+  goal: "The console hands the editor a short-lived token scoped to one org and one document instead of its session token; the edge refuses that token on every other route."
+  affects:
+    - default/pagewell/identity-worker
+    - default/pagewell/api-edge
+    - default/pagewell/web-console-next
+    - default/pagewell/editor-web
+    - default/pagewell/db-migrate
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/api-edge-tests
+    - default/pagewell/identity-worker-tests
+    - default/pagewell/web-console-next-tests
+    - apps/identity-worker/**
+    - apps/api-edge/**
+    - apps/web-console-next/**
+    - packages/db/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-50]
+  doneWhen:
+    - "identity mints pwe_ tokens from a session only: one org and document, hashed, at most 8 h and never past the session, dead when the session is revoked"
+    - "api-edge answers 404 to a pwe_ token on any route outside the editor's list (its document, save-as, threads, ask, agent, envelopes, jobs)"
+    - "the console's Open hands the editor a pwe_ token; the editor works on stage with it (cloud-live green)"
+  gates: []

@@ -8,6 +8,8 @@ export type {
   CreateAuthIdentityInput,
   CreateLoginChallengeInput,
   CreateSessionInput,
+  EditorToken,
+  CreateEditorTokenInput,
   CreateSecurityEventInput,
   SecurityEventCursorPosition,
   SecurityEventPageQueryParams,

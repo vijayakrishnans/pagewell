@@ -12,7 +12,11 @@ const AUTH_ROUTES: Record<string, string> = {
   "/v1/auth/resolve": "GET",
   "/v1/auth/logout": "POST",
   "/v1/auth/security-events": "GET",
+  // PW11 (risk PW-N): a document-scoped token for the editor tab, minted from a session.
+  "/v1/auth/editor-tokens": "POST",
 };
+
+const EDITOR_TOKENS_PATH = "/v1/auth/editor-tokens";
 
 const AUTH_MULTI_METHOD_ROUTES: Record<string, Set<string>> = {
   "/v1/auth/profile": new Set(["GET", "PATCH"]),
@@ -70,6 +74,13 @@ export async function handleAuthRoute(
     return errorResponse("unsupported", "Method not allowed", 405, requestId);
   } else if (allowedMethods && !allowedMethods.has(request.method)) {
     return errorResponse("unsupported", "Method not allowed", 405, requestId);
+  }
+
+  // An editor token is a secret: never let an Idempotency-Key store its response for replay.
+  if (pathname === EDITOR_TOKENS_PATH && request.headers.has("idempotency-key")) {
+    const headers = new Headers(request.headers);
+    headers.delete("idempotency-key");
+    request = new Request(request, { headers });
   }
 
   return replayOrExecute(request, requestId, env, "auth", async () => {

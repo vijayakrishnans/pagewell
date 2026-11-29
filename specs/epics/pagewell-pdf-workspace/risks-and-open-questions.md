@@ -121,7 +121,7 @@ rustc/cargo 1.100.0 with `wasm32-unknown-unknown`) and no Docker in its
 WSL distro. The `pdf-runner` image (PW4) is built in CI; local runs of it
 need Docker Desktop's WSL integration turned on.
 
-## PW-N — The editor holds the console's session token (open, 2026-11-28)
+## PW-N — The editor holds the console's session token (CLOSED 2026-11-29, PW-51)
 Open in the console hands the editor tab the console's bearer token by postMessage (D11),
 because the two are separate origins with no shared cookie domain. Exposure: a script running
 on the editor origin could use it for the token's lifetime. Mitigations in place: the editor's
@@ -129,6 +129,17 @@ CSP is `default-src 'self'` with no third-party script; the token goes to the ed
 the opened window only, never into a URL; the editor keeps it in sessionStorage (that tab only).
 Fix: a product domain with a shared `HttpOnly` cookie, or a short-lived, document-scoped editor
 token from identity-worker. Decide by PW11 (prod).
+**Closed (PW-51):** the console's Open now mints an editor token (`pwe_`, 256-bit) for that one
+document from its session (`POST /v1/auth/editor-tokens`) and hands the tab that instead. The
+token is stored as a SHA-256 hash, lives at most 8 hours and never past its session, dies when the
+session signs out, and cannot mint another token. api-edge accepts it only on the editor's routes
+for that document (open, save a version, thumbnails and text, comments, the room ticket, save a
+copy, Ask, the assistant, its signature request, print jobs) and answers 404 to everything else,
+including the org, its members, keys, settings and every other document. A script on the editor
+origin can now reach one document for a few hours instead of the whole account. Left: Ask, the
+assistant and print take document ids in their bodies; the edge does not read bodies, so those
+still rely on the user's own permissions downstream (as every route does). The product domain
+with an `HttpOnly` cookie stays the long-term shape (G, PW11).
 
 
 ## PW-O — Link-password guessing is limited per colo, not globally (CLOSED 2026-11-28, PW-26)

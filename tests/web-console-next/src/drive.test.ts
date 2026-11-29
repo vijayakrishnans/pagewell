@@ -6,6 +6,8 @@ import {
   editorUrl,
   formatBytes,
   handoffReply,
+  isEditorHello,
+  mintEditorToken,
   pdfFiles,
   purgeIn,
   uploadMode,
@@ -95,5 +97,45 @@ describe("drive helpers", () => {
     expect(purgeIn("2026-11-30T00:00:00Z", now)).toBe("in 29 days");
     expect(purgeIn("2026-11-01T12:00:00Z", now)).toBe("in 1 day");
     expect(purgeIn("2026-10-30T00:00:00Z", now)).toBe("today");
+  });
+});
+
+describe("the editor token handoff (PW11, risk PW-N)", () => {
+  const tab = { name: "the editor tab" };
+  const editorToken = `pwe_${"a".repeat(64)}`;
+
+  it("recognises only the opened tab's hello from the editor's origin", () => {
+    expect(isEditorHello({ origin: EDITOR, source: tab, data: { type: HELLO } }, { origin: EDITOR, window: tab })).toBe(true);
+    expect(isEditorHello({ origin: "https://evil.example", source: tab, data: { type: HELLO } }, { origin: EDITOR, window: tab })).toBe(false);
+    expect(isEditorHello({ origin: EDITOR, source: {}, data: { type: HELLO } }, { origin: EDITOR, window: tab })).toBe(false);
+    expect(isEditorHello({ origin: EDITOR, source: tab, data: { type: "other" } }, { origin: EDITOR, window: tab })).toBe(false);
+  });
+
+  it("mints a token for one document with the session, and hands over that token, not the session", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return Response.json({ data: { token: editorToken, expiresAt: "2026-01-01T08:00:00Z" } }, { status: 201 });
+    }) as unknown as typeof fetch;
+    const token = await mintEditorToken("https://api.example/", "sps_ses_generated.token", ORG, DOC, fetchImpl);
+    expect(token).toBe(editorToken);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("https://api.example/v1/auth/editor-tokens");
+    expect(new Headers(calls[0]!.init.headers).get("authorization")).toBe("Bearer sps_ses_generated.token");
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ orgId: ORG, documentId: DOC });
+    const reply = handoffReply({ origin: EDITOR, source: tab, data: { type: HELLO } }, { origin: EDITOR, window: tab, token: token!, apiBase: "https://api.example", orgId: ORG });
+    expect(reply?.token).toBe(editorToken);
+    expect(JSON.stringify(reply)).not.toContain("sps_ses_");
+  });
+
+  it("gives nothing when the token cannot be minted (never falls back to the session)", async () => {
+    const refused = (async () => Response.json({ error: { code: "unauthenticated" } }, { status: 401 })) as unknown as typeof fetch;
+    const wrongShape = (async () => Response.json({ data: { token: "sps_ses_generated.token" } }, { status: 201 })) as unknown as typeof fetch;
+    const down = (async () => {
+      throw new Error("network");
+    }) as unknown as typeof fetch;
+    for (const f of [refused, wrongShape, down]) {
+      expect(await mintEditorToken("https://api.example", "sps_ses_generated.token", ORG, DOC, f)).toBeNull();
+    }
   });
 });

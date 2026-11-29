@@ -691,7 +691,7 @@ Asked for by the user for every build from now on; each PR states the areas it t
 - **A04 Insecure design / A07 Authentication.** Link-password guessing was limited per colo only
   (risk PW-O). **Fixed:** 10 wrong passwords in a row lock a link for 15 minutes, whoever guesses
   (migration `230_files_link_lockout`, `link.locked` audited). Open: the editor holds the console's
-  token (risk PW-N, decide by PW11).
+  token (risk PW-N, decide by PW11). **Closed in PW-51:** a document-scoped editor token.
 - **A05 Security misconfiguration.** **Found:** the console sent no security headers; API
   responses had no CSP or nosniff. **Fixed:** every api-edge response gets
   `default-src 'none'; frame-ancestors 'none'; sandbox`, nosniff, DENY framing, HSTS and

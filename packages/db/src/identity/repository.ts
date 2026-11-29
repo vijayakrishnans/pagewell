@@ -19,6 +19,8 @@ import type {
   SecurityEventPageQueryParams,
   ServicePrincipal,
   Session,
+  EditorToken,
+  CreateEditorTokenInput,
   UpdateUserProfileInput,
   User,
 } from "./types.js";
@@ -69,6 +71,18 @@ function mapSession(row: Record<string, unknown>): Session {
     revokedAt: row.revoked_at ? new Date(row.revoked_at as string) : null,
     createdAt: new Date(row.created_at as string),
     lastSeenAt: new Date(row.last_seen_at as string),
+  };
+}
+
+function mapEditorToken(row: Record<string, unknown>): EditorToken {
+  return {
+    id: row.id as string,
+    sessionId: row.session_id as string,
+    userId: row.user_id as string,
+    orgId: row.org_id as string,
+    documentId: row.document_id as string,
+    expiresAt: new Date(row.expires_at as string),
+    createdAt: new Date(row.created_at as string),
   };
 }
 
@@ -386,6 +400,72 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
         return { ok: true, value: { session, user: mapUser(row) } };
       } catch {
         return safeError("Failed to get session");
+      }
+    },
+
+    async createEditorToken(input: CreateEditorTokenInput): Promise<IdentityResult<EditorToken>> {
+      try {
+        const result = await executor.execute<Record<string, unknown>>(
+          `INSERT INTO identity_editor_tokens (id, session_id, user_id, token_hash, org_id, document_id, expires_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           RETURNING id, session_id, user_id, org_id, document_id, expires_at, created_at`,
+          [input.id, input.sessionId, input.userId, input.tokenHash, input.orgId, input.documentId, input.expiresAt.toISOString(), input.createdAt.toISOString()],
+        );
+        return { ok: true, value: mapEditorToken(result.rows[0]!) };
+      } catch (err: unknown) {
+        if (isUniqueViolation(err)) {
+          return { ok: false, error: { kind: "conflict", entity: "editor_token" } };
+        }
+        return safeError("Failed to create editor token");
+      }
+    },
+
+    async getEditorTokenWithUserByTokenHash(
+      tokenHash: string,
+    ): Promise<IdentityResult<{ token: EditorToken; session: Session; user: User }>> {
+      try {
+        const result = await executor.execute<Record<string, unknown>>(
+          `SELECT
+             t.id AS token_id, t.session_id AS token_session_id, t.user_id AS token_user_id,
+             t.org_id AS token_org_id, t.document_id AS token_document_id,
+             t.expires_at AS token_expires_at, t.created_at AS token_created_at,
+             s.expires_at AS session_expires_at, s.revoked_at AS session_revoked_at,
+             s.created_at AS session_created_at, s.last_seen_at AS session_last_seen_at,
+             u.*
+           FROM identity_editor_tokens t
+           JOIN identity_sessions s ON s.id = t.session_id
+           JOIN identity_users u ON u.id = t.user_id
+           WHERE t.token_hash = $1 AND s.revoked_at IS NULL`,
+          [tokenHash],
+        );
+        if (result.rowCount === 0) {
+          return { ok: false, error: { kind: "not_found" } };
+        }
+        const row = result.rows[0]!;
+        const token = mapEditorToken({
+          id: row.token_id,
+          session_id: row.token_session_id,
+          user_id: row.token_user_id,
+          org_id: row.token_org_id,
+          document_id: row.token_document_id,
+          expires_at: row.token_expires_at,
+          created_at: row.token_created_at,
+        });
+        const session = mapSession({
+          id: row.token_session_id,
+          user_id: row.token_user_id,
+          expires_at: row.session_expires_at,
+          revoked_at: row.session_revoked_at,
+          created_at: row.session_created_at,
+          last_seen_at: row.session_last_seen_at,
+        });
+        const at = new Date();
+        if (token.expiresAt < at || session.expiresAt < at) {
+          return { ok: false, error: { kind: "expired" } };
+        }
+        return { ok: true, value: { token, session, user: mapUser(row) } };
+      } catch {
+        return safeError("Failed to get editor token");
       }
     },
 
