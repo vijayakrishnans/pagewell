@@ -287,3 +287,35 @@ describe("the e-sign completion route (PW6)", () => {
     expect(seen).toEqual([{ url: "http://runner.test/run", header: JSON.stringify({ operation: "sign_complete", options: {}, inputs: [3] }), body: "abc" }]);
   });
 });
+
+describe("pdf-jobs-worker: edits by chat outside the editor (PW9)", () => {
+  it("runs move, fill and redact with terms as new versions, and a finished job keeps no terms or values", async () => {
+    const w = setup();
+    const doc = await upload(w, "Form.pdf");
+    const jobs = [
+      { operation: "move", documentIds: [doc.id], options: { pages: [2], to: 1 } },
+      { operation: "fill", documentIds: [doc.id], options: { values: { "Full name": "Ann Example" } } },
+      { operation: "redact", documentIds: [doc.id], options: { terms: ["Secret Codename"] } },
+    ];
+    const stored = () => JSON.stringify(w.files.db.prepare("SELECT options_json FROM jobs_jobs ORDER BY rowid").all());
+    // Two at a time (the org's concurrency); the term is kept only while the job waits to run.
+    for (const batch of [jobs.slice(0, 2), jobs.slice(2)]) {
+      for (const body of batch) {
+        const res = await create(w, body);
+        expect(res.status).toBe(202);
+        expect((await json(res)).data.job.output).toBe("version");
+      }
+      if (batch[0]!.operation === "redact") expect(stored()).toContain("Secret Codename");
+      await w.runQueued();
+    }
+    expect(w.runner.calls.map((c) => [c.operation, c.options])).toEqual([
+      ["move", { pages: [2], to: 1 }],
+      ["fill", { values: { "Full name": "Ann Example" } }],
+      ["redact", { terms: ["Secret Codename"] }],
+    ]);
+    expect(stored()).not.toContain("Secret Codename");
+    expect(stored()).not.toContain("Ann Example");
+    const rows = (w.files.db.prepare("SELECT options_json FROM jobs_jobs ORDER BY rowid").all() as Array<{ options_json: string }>).map((r) => JSON.parse(r.options_json));
+    expect(rows).toEqual([{ pages: [2], to: 1 }, {}, {}]);
+  });
+});

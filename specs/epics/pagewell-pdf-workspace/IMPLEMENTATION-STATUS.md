@@ -14,7 +14,7 @@ the code departed from `design.md`.
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
-| PW9 — edit by chat | in progress: the agent step and tool catalog, agent provenance on versions (PW-42, live); the editor's assistant with tool cards, undo, confirm cards and provenance on save, and provenance in the console's versions (PW-43) | #52, #53 |
+| PW9 — edit by chat | built 2026-11-29, ⛔ the MCP half of the scenarios on stage waits on W4: the agent step and catalog with version provenance (PW-42), the editor's assistant (PW-43), the live scenarios with the real model (PW-44, 18/18 over three runs), reorder / fill / redact-by-term as runner jobs for MCP (PW-45). See "PW9 status" | #52–#56 |
 | PW10 — Spaces-lite | | |
 | PW11 — prod, docs, launch | | |
 
@@ -556,6 +556,25 @@ Every done-when of PW5, on the deployed stage:
 - **Saving after assistant changes** sends the provenance (the conversation id and the edits not
   undone); the record starts again after the save. The console's versions list shows it ("Made
   with the assistant: rotated page 2 by 90°; filled 2 fields (Full name, Company)").
+
+### PW9 status (2026-11-29)
+- **The scripted scenarios pass in the editor**: done. Mocked, on the real engine in Chromium
+  (`cloud.spec` › assistant: reorder and rotate with undo, form fill, comment, redact with No then
+  Yes, signature with confirmation), and **with the real model on stage**
+  (`assistant-live`: reorder, rotate, fill a form, comment on page 3, redact a term with
+  confirmation then save, request a signature with confirmation): **6/6 in each of three runs**.
+  The first live run found the model quoting form field names; the editor now strips the quotes.
+- **…and via MCP**: partly. Through MCP an agent can comment (`comment_add`) and request a
+  signature with a confirmation (`sign_request`, people over OAuth), both verified on stage
+  (`mcp-stage.mjs`). Reorder, rotate, fill and redact-by-term are `pdf_run` jobs in the
+  pdf-runner: built and tested on the runner (unit tests; the image tests run in CI, and against a
+  local runner: move, fill and redact by term pass), reachable from `pdf_run` (`tests/mcp-worker`),
+  with redaction terms and form values scrubbed from a job when it ends. They run on stage once
+  **W4** clears.
+- **Every agent-made version shows its provenance**: done. A save after assistant changes is
+  recorded as the agent's with its tools (no document content); the console's versions list says
+  what the assistant did; the live redact scenario checks the saved version on stage.
+- PW9 gets its ✅ when the MCP job scenarios pass on stage after W4.
 
 ### PW8 status (2026-11-29)
 - **The golden eval scores ≥ 90% citation correctness**: done. `tooling/e2e/ai-eval.mjs` on

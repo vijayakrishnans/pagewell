@@ -78,7 +78,7 @@ async function createJob(ctx: Ctx, request: Request): Promise<Response> {
   if (!options || typeof options !== "object" || Array.isArray(options) || JSON.stringify(options).length > OPTIONS_MAX_BYTES) fields.options = ["an object"];
   let output: JobOutputMode | "files" = operation && FILE_OPERATIONS.includes(operation) ? "files" : operation && VERSIONING_OPERATIONS.includes(operation) ? "version" : "document";
   if (body?.output !== undefined) {
-    if (!operation || !VERSIONING_OPERATIONS.includes(operation) || (body.output !== "version" && body.output !== "document")) fields.output = ["version or document, for ocr, compress, rotate, flatten, redact and sanitize"];
+    if (!operation || !VERSIONING_OPERATIONS.includes(operation) || (body.output !== "version" && body.output !== "document")) fields.output = ["version or document, for ocr, compress, rotate, move, fill, flatten, redact and sanitize"];
     else output = body.output as JobOutputMode;
   }
   if (Object.keys(fields).length || !operation || !docIds) return invalid(ctx.requestId, fields);

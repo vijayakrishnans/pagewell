@@ -282,5 +282,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell chat with documents (PW8) — the search index: per document version and model, page chunks with 8-bit quantized embeddings, and each version's index state",
     },
+    {
+      id: "280_jobs_edit_ops",
+      context: "jobs",
+      path: "280_jobs_edit_ops/up.sql",
+      checksum:
+        "b82e746523b9b5d93267996ccc7e81b51cc89858b233b9a5219b604359dd9b0e",
+      description:
+        "Pagewell edit by chat (PW9) — job operations move and fill: the jobs table rebuilt with the wider operation check, rows copied",
+    },
   ],
 };
