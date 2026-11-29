@@ -111,7 +111,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | The editor's assistant panel (tool cards, undo, confirm cards) | closed | — | — | Assistant ▸ Edit (D33) | Done in PW-43 |
 | Undo of any step, not only the latest | differently | The editor's history is a stack | Undoing an earlier step while keeping later ones | Undo the latest, in order | Closed as built |
-| Edits by chat outside the editor (container executor) | blocked | The pdf-runner is not on stage (W4) | Reorder, fill and redact on stored documents from MCP or the API | MCP has `pdf_run` for the job operations | PW-44, after W4 |
+| Edits by chat outside the editor (container executor) | blocked | The pdf-runner is not on stage (W4) | Running reorder, fill and redact-by-term on stored documents on stage | Built as runner jobs (move, fill, redact terms), reachable from MCP `pdf_run`, tested on the runner (PW-45) | When W4 clears |
 | A conversation history kept on the server | differently | Nothing needs it yet, and it would hold document text | Resuming a conversation on another device | The editor keeps the conversation for the session | Later |
 
 ## Security (OWASP review, PW-26)

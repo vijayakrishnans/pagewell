@@ -3,7 +3,7 @@
 // container on stored versions; its result becomes a new version of the document, a new
 // document, or (render, text) files the job keeps for a day.
 
-export const JOB_OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "flatten", "redact", "sanitize", "render", "text", "print"] as const;
+export const JOB_OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "move", "fill", "flatten", "redact", "sanitize", "render", "text", "print"] as const;
 export type JobOperation = (typeof JOB_OPERATIONS)[number];
 
 export const JOB_STATUSES = ["queued", "running", "succeeded", "failed", "canceled"] as const;
@@ -13,7 +13,7 @@ export type JobStatus = (typeof JOB_STATUSES)[number];
 export type JobOutputMode = "version" | "document";
 
 /** Operations whose result replaces the document's content when `output` is "version". */
-export const VERSIONING_OPERATIONS: readonly JobOperation[] = ["ocr", "compress", "rotate", "flatten", "redact", "sanitize"];
+export const VERSIONING_OPERATIONS: readonly JobOperation[] = ["ocr", "compress", "rotate", "move", "fill", "flatten", "redact", "sanitize"];
 /** Operations that make new documents (merge, split, extract) or files (render, text, print). */
 export const FILE_OPERATIONS: readonly JobOperation[] = ["render", "text", "print"];
 
@@ -23,7 +23,7 @@ export interface CreateJobRequest {
   documentIds: string[];
   /** The version of the (single) input to run on; default its current version. */
   version?: number | null;
-  /** Operation options: pages, degrees, every, before, preset, dpi, force, grayscale, layout. */
+  /** Operation options: pages, degrees, every, before, preset, dpi, force, grayscale, layout; to (move), values (fill), terms (redact). */
   options?: Record<string, unknown>;
   /** Default "version" for the versioning operations, "document" for merge, split and extract. */
   output?: JobOutputMode;

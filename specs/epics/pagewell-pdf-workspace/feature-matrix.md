@@ -23,6 +23,6 @@ reason; `⛔ Blocked` is added beside the status when a row waits on
 | Heavy jobs off-device | Yes (cloud) | No | PW4 | in_progress: runner verified in CI; jobs API live on stage without a runner ⛔ Blocked (W4) | `containers/pdf-runner` (19 checks); `tests/pdf-jobs-worker`; `tooling/e2e/jobs-stage.mjs` |
 | Remote MCP for agents | Partial | Local stdio MCP | PW7 | shipped ⛔ Blocked (W4 for `pdf_run`) | API keys and OAuth 2.1, ten tools, confirmations, Settings → MCP; Inspector + conformance and the live consent test green on stage |
 | Chat with documents, citations | Yes (AI Assistant) | No | PW8 | verified on stage | Golden eval 30/30 on stage (`tooling/e2e/ai-eval.mjs`); `tests/ai-worker` (isolation, quota, metering); `tests/editor-e2e` › ask-live |
-| Edit by chat | Yes | No | PW9 | planned | |
+| Edit by chat | Yes | No | PW9 | shipped ⛔ Blocked (W4 for the MCP job operations) | Editor assistant verified on stage with the real model (`assistant-live`, 18/18); provenance on versions; MCP reorder/fill/redact-by-term built as runner jobs |
 | Shared AI spaces | Yes (PDF Spaces) | No | PW10 (Spaces-lite) | planned | |
 | Printing on the web | Yes | Missing | PW4 (server-rendered print PDF) | in_progress: Print in the editor built and tested against a faked API ⛔ Blocked (W4) | `tests/editor-e2e` › cloud (Print); `containers/pdf-runner` › print |

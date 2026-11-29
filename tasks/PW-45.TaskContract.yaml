@@ -1,0 +1,30 @@
+# Task PW-45 (milestone PW9), minted in Orunbase; contract revised from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-45
+spec:
+  goal: "Runner operations move, fill and redact-by-terms, reachable through pdf-jobs-worker and MCP pdf_run, with redaction terms and form values scrubbed from jobs when they end."
+  affects:
+    - default/pagewell/pdf-runner
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/pdf-jobs-worker-tests
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/contracts
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - containers/pdf-runner/**
+    - apps/pdf-jobs-worker/**
+    - apps/mcp-worker/**
+    - packages/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-44]
+  doneWhen:
+    - the runner image tests in CI run move, fill and redact-by-terms and check the results
+    - jobs and MCP tests reach them, and finished jobs keep no terms or values
+  gates: []

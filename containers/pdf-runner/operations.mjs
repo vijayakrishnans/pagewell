@@ -3,7 +3,7 @@
 // are validated into numbers, booleans and enums, and every path below is a literal. The CLI then
 // runs with --root <jobdir>, which refuses any path outside the job's directory as well.
 
-export const OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "flatten", "redact", "sanitize", "render", "text", "print", "sign_complete"];
+export const OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "move", "fill", "flatten", "redact", "sanitize", "render", "text", "print", "sign_complete"];
 
 export class OptionError extends Error {
   constructor(field, message) {
@@ -88,16 +88,45 @@ export function plan(operation, options = {}, inputs = 1, pageCounts = [1], extr
       if (p) args.pages = p;
       return { steps: [open(0), { tool: "page_rotate", args }, save], outputs: RESULT };
     }
+    case "move": {
+      // Reorder (PW9): the pages land so the first of them is at position `to` (counted before the move).
+      const p = pages(options.pages, n);
+      if (!p) throw new OptionError("pages", "the pages to move");
+      const to = intIn(options.to, 1, n, "to", undefined);
+      if (to === undefined) throw new OptionError("to", `a position from 1 to ${n}`);
+      return { steps: [open(0), { tool: "page_move", args: { doc: 1, pages: p, to } }, save], outputs: RESULT };
+    }
+    case "fill": {
+      // Form values (PW9): field name → text (or true/false for checkboxes).
+      const values = options.values;
+      if (!values || typeof values !== "object" || Array.isArray(values)) throw new OptionError("values", "field name → value");
+      const entries = Object.entries(values);
+      if (entries.length < 1 || entries.length > 200) throw new OptionError("values", "1 to 200 fields");
+      for (const [k, v] of entries) {
+        if (typeof k !== "string" || k.length < 1 || k.length > 200) throw new OptionError("values", "field names of 1 to 200 characters");
+        if (!(typeof v === "boolean" || (typeof v === "string" && v.length <= 2000))) throw new OptionError("values", "text of at most 2000 characters, or true/false");
+      }
+      return { steps: [open(0), { tool: "form_fill", args: { doc: 1, values: Object.fromEntries(entries) } }, save], outputs: RESULT };
+    }
     case "flatten":
       return {
         steps: [open(0), { tool: "doc_flatten", args: { doc: 1, comments: bool(options.comments, "comments", true), fields: bool(options.fields, "fields", true) } }, save],
         outputs: RESULT,
       };
     case "redact": {
+      // The marks already on the pages, and (PW9) every occurrence of each term, marked first.
       const args = { doc: 1 };
       const p = pages(options.pages, n);
       if (p) args.pages = p;
-      return { steps: [open(0), { tool: "redact_apply", args }, save], outputs: RESULT };
+      let marks = [];
+      if (options.terms !== undefined && options.terms !== null) {
+        const terms = options.terms;
+        if (!Array.isArray(terms) || terms.length < 1 || terms.length > 20 || !terms.every((t) => typeof t === "string" && t.trim().length >= 1 && t.length <= 200)) {
+          throw new OptionError("terms", "1 to 20 words or phrases of at most 200 characters");
+        }
+        marks = terms.map((find) => ({ tool: "redact_mark", args: { doc: 1, find, ...(p ? { pages: p } : {}) } }));
+      }
+      return { steps: [open(0), ...marks, { tool: "redact_apply", args }, save], outputs: RESULT };
     }
     case "sanitize":
       return { steps: [open(0), { tool: "doc_remove_hidden", args: { doc: 1 } }, save], outputs: RESULT };

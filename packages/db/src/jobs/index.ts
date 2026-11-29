@@ -177,14 +177,14 @@ export function createJobsRepository(executor: SqlExecutor): JobsRepository {
       ),
     succeed: (orgId, jobId, result, pages, now, expiresAt) =>
       update(
-        `UPDATE jobs_jobs SET status = 'succeeded', result_json = $3, pages = $4, finished_at = $5, expires_at = $6, error_code = NULL, error_message = NULL
+        `UPDATE jobs_jobs SET status = 'succeeded', options_json = json_remove(options_json, '$.terms', '$.values'), result_json = $3, pages = $4, finished_at = $5, expires_at = $6, error_code = NULL, error_message = NULL
           WHERE org_id = $1 AND id = $2 AND status = 'running' RETURNING *`,
         [orgId, jobId, JSON.stringify(result), pages, iso(now), expiresAt ? iso(expiresAt) : null],
         "finish job",
       ),
     fail: (orgId, jobId, code, message, now) =>
       update(
-        `UPDATE jobs_jobs SET status = 'failed', error_code = $3, error_message = $4, finished_at = $5
+        `UPDATE jobs_jobs SET status = 'failed', options_json = json_remove(options_json, '$.terms', '$.values'), error_code = $3, error_message = $4, finished_at = $5
           WHERE org_id = $1 AND id = $2 AND status IN ('queued', 'running') RETURNING *`,
         [orgId, jobId, code.slice(0, 64), message.slice(0, 500), iso(now)],
         "fail job",
@@ -193,7 +193,7 @@ export function createJobsRepository(executor: SqlExecutor): JobsRepository {
       update(`UPDATE jobs_jobs SET status = 'queued' WHERE org_id = $1 AND id = $2 AND status = 'running' RETURNING *`, [orgId, jobId], "requeue job"),
     cancel: (orgId, jobId, now) =>
       update(
-        `UPDATE jobs_jobs SET status = 'canceled', finished_at = $3 WHERE org_id = $1 AND id = $2 AND status = 'queued' RETURNING *`,
+        `UPDATE jobs_jobs SET status = 'canceled', options_json = json_remove(options_json, '$.terms', '$.values'), finished_at = $3 WHERE org_id = $1 AND id = $2 AND status = 'queued' RETURNING *`,
         [orgId, jobId, iso(now)],
         "cancel job",
       ),

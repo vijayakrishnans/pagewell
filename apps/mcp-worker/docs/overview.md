@@ -13,7 +13,7 @@ comment on, share, sign and transform an organization's documents.
   Another org's ids, missing ones and ones the principal cannot see are the same `not_found`.
 - **Tools** (compact): `drive_search`, `drive_list`, `doc_get` (with text), `doc_versions`,
   `doc_share`, `comment_list`, `comment_add`, `sign_request` (people only), `pdf_run` (the
-  heavy-job operations: extract, merge, split, rotate, OCR, …) and `job_status`.
+  heavy-job operations: extract, merge, split, rotate, move, fill, redact by term, OCR, …) and `job_status`.
 - **Confirmations.** `doc_share`, `sign_request` and `pdf_run` with `redact` first answer
   `confirmation_required` with a token; the same call repeated with `confirmation` goes ahead.
   Single use, five minutes, bound to the principal, tool and arguments; only its hash is stored.

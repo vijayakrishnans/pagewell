@@ -292,7 +292,7 @@ export const TOOLS: Tool[] = [
     name: "pdf_run",
     title: "Run a PDF operation",
     description:
-      "Run a PDF operation on stored documents as a job: ocr, compress, merge, split, extract, rotate, flatten, redact, sanitize, render, text, print. Options by operation: pages (e.g. [2,3] for extract, render or redact), degrees (rotate: 90, 180, 270), every or before (split), preset (compress: standard or mobile), dpi (render). redact applies the redaction marks already on the pages. Merge (2 to 50 documents), split and extract make new documents; the rest take one document and make a new version (the old one is kept). Returns a job; poll job_status. redact needs a confirmation.",
+      "Run a PDF operation on stored documents as a job: ocr, compress, merge, split, extract, rotate, move, fill, flatten, redact, sanitize, render, text, print. Options by operation: pages (e.g. [2,3] for extract, render, rotate, move or redact), degrees (rotate: 90, 180, 270), to (move: the position the first page lands at), values (fill: field name → text, or true/false for a checkbox), terms (redact: words or phrases to remove everywhere; without terms, redact applies the marks already on the pages), every or before (split), preset (compress: standard or mobile), dpi (render). Merge (2 to 50 documents), split and extract make new documents; the rest take one document and make a new version (the old one is kept). Returns a job; poll job_status. redact needs a confirmation.",
     inputSchema: object(
       {
         operation: { type: "string", enum: [...JOB_OPERATIONS] },

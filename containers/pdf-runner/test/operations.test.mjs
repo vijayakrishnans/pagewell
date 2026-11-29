@@ -8,7 +8,7 @@ import { completionOptions } from "./fixtures.mjs";
 const PATHS = (steps) => JSON.stringify(steps).match(/"(path|out|out_dir)":"[^"]*"|"paths":\[[^\]]*\]/g) ?? [];
 
 test("every operation has a plan, and every path in it is the runner's own", () => {
-  const options = { split: { every: 1 }, extract: { pages: [1] }, rotate: { degrees: 90 }, sign_complete: completionOptions() };
+  const options = { split: { every: 1 }, extract: { pages: [1] }, rotate: { degrees: 90 }, move: { pages: [2], to: 1 }, fill: { values: { name: "x" } }, sign_complete: completionOptions() };
   for (const op of OPERATIONS) {
     const multi = op === "merge" || op === "sign_complete";
     const p = plan(op, options[op] ?? {}, multi ? 2 : 1, multi ? [2, 1] : [3], { images: 1, imageNames: ["sig-0.png"], signPassword: "test-only" });
@@ -85,4 +85,19 @@ test("sign_complete refuses what it cannot place, and needs the runner's ID", ()
   // Text is reduced to what the standard fonts draw.
   assert.equal(winAnsi("Zoë 名前\u0007 ok", "f", 100), "Zoë ?? ok");
   assert.throws(() => winAnsi("\u0001", "f", 10), OptionError);
+});
+
+test("move, fill and redact terms are validated (PW9)", () => {
+  assert.deepEqual(plan("move", { pages: [3], to: 1 }, 1, [3]).steps[1], { tool: "page_move", args: { doc: 1, pages: [3], to: 1 } });
+  assert.throws(() => plan("move", { pages: [4], to: 1 }, 1, [3]), OptionError);
+  assert.throws(() => plan("move", { pages: [1], to: 9 }, 1, [3]), OptionError);
+  assert.throws(() => plan("move", { pages: [1] }, 1, [3]), OptionError);
+  assert.deepEqual(plan("fill", { values: { Name: "Ann", Agree: true } }, 1, [1]).steps[1], { tool: "form_fill", args: { doc: 1, values: { Name: "Ann", Agree: true } } });
+  for (const values of [undefined, [], {}, { Name: 5 }, { Name: "x".repeat(2001) }, { ["x".repeat(201)]: "a" }]) assert.throws(() => plan("fill", { values }, 1, [1]), OptionError);
+  const r = plan("redact", { terms: ["Secret", "Codename"], pages: [2] }, 1, [3]);
+  assert.deepEqual(r.steps.map((s) => s.tool), ["doc_open", "redact_mark", "redact_mark", "redact_apply", "doc_save"]);
+  assert.deepEqual(r.steps[1].args, { doc: 1, find: "Secret", pages: [2] });
+  for (const terms of [[], [""], ["x".repeat(201)], Array.from({ length: 21 }, () => "a"), "Secret", [5]]) assert.throws(() => plan("redact", { terms }, 1, [3]), OptionError);
+  // A term never becomes a path or a tool.
+  assert.ok(plan("redact", { terms: ["../etc/passwd"] }, 1, [1]).steps.every((s) => !("path" in s.args) || s.args.path.startsWith("in-") || s.args.path.startsWith("out/")));
 });

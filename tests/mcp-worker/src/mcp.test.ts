@@ -216,6 +216,15 @@ describe("mcp-worker: review, sign and jobs", () => {
     expect(w.jobs.runner.calls.at(-1)).toMatchObject({ operation: "extract", options: { pages: [2, 3] } });
     expect((await w.call(KEY_A, "pdf_run", { operation: "redact", documentIds: [doc] })).structuredContent.error.code).toBe("confirmation_required");
     expect((await w.call(KEY_A, "pdf_run", { operation: "teleport", documentIds: [doc] })).structuredContent.error.code).toBe("invalid_arguments");
+    // PW9: reorder and fill as jobs; redacting terms still asks first.
+    await w.jobs.runQueued();
+    const mv = await w.call(KEY_A, "pdf_run", { operation: "move", documentIds: [doc], options: { pages: [4], to: 1 } });
+    expect(mv.structuredContent.job).toMatchObject({ operation: "move", status: "queued", output: "version" });
+    await w.jobs.runQueued();
+    const fill = await w.call(KEY_A, "pdf_run", { operation: "fill", documentIds: [doc], options: { values: { "Full name": "Ann Example" } } });
+    expect(fill.structuredContent.job.operation).toBe("fill");
+    const ask = await w.call(KEY_A, "pdf_run", { operation: "redact", documentIds: [doc], options: { terms: ["Acme"] } });
+    expect(ask.structuredContent.error.code).toBe("confirmation_required");
   });
 });
 

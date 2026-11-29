@@ -75,7 +75,7 @@ const two = textPdf(2, "beta");
 
 await test("health lists every operation", async () => {
   const h = await (await fetch(`${URL_}/health`)).json();
-  assert(h.ok && h.operations.length === 13, JSON.stringify(h));
+  assert(h.ok && h.operations.length === 15, JSON.stringify(h));
 });
 
 await test("merge: 3 + 2 pages make one valid 5-page PDF", async () => {
@@ -130,6 +130,33 @@ await test("redact: the marked words are gone for good, the rest stays", async (
   const text = await textOf(r.outputs[0].bytes);
   assert(!text.includes("Hidden generated"), "redacted text is still there");
   assert(text.includes("Visible generated"), "unmarked text was lost");
+});
+
+await test("move (PW9): page 3 lands first", async () => {
+  const r = await run("move", [three], { pages: [3], to: 1 });
+  assert(r.status === 200, JSON.stringify(r.error));
+  assert(qpdf(r.outputs[0].bytes) === 3, "page count");
+  const pages = JSON.parse(await textOf(r.outputs[0].bytes)).pages ?? JSON.parse(await textOf(r.outputs[0].bytes))[0]?.pages;
+  assert(String(pages[0].text).includes("Generated page 3") && String(pages[1].text).includes("Generated page 1"), JSON.stringify(pages).slice(0, 300));
+});
+
+await test("fill (PW9): the form field holds the new value", async () => {
+  const r = await run("fill", [formPdf()], { values: { name: "Ann Example" } });
+  assert(r.status === 200, JSON.stringify(r.error));
+  assert(qpdf(r.outputs[0].bytes) === 1, "page count");
+  const json = execFileSync("qpdf", ["--json", "--json-key=acroform", onDisk(r.outputs[0].bytes)], { encoding: "utf8" });
+  assert(json.includes("Ann Example"), "the value is not in the form");
+  const bad = await run("fill", [formPdf()], { values: { name: { nested: 1 } } });
+  assert(bad.status === 422, `nested value: ${bad.status}`);
+});
+
+await test("redact with terms (PW9): every occurrence of the term is gone, the rest stays", async () => {
+  const r = await run("redact", [three], { terms: ["Generated page 2"] });
+  assert(r.status === 200, JSON.stringify(r.error));
+  assert(qpdf(r.outputs[0].bytes) === 3, "page count");
+  const text = await textOf(r.outputs[0].bytes);
+  assert(!text.includes("Generated page 2"), "the term is still there");
+  assert(text.includes("Generated page 1") && text.includes("Generated page 3"), "other text was lost");
 });
 
 await test("sanitize: a valid PDF with the same pages", async () => {
