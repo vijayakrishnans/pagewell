@@ -1,5 +1,6 @@
 import { toPublic } from "@ai-worker/ids";
 import { systemPrompt, SYSTEM_PROMPT } from "@ai-worker/ask";
+import { SPACE_LIMITS } from "@saas/contracts/spaces";
 import { aiWorld, fixturePdf, type AiWorld } from "./harness.js";
 
 // Spaces-lite (PW10) through ai-worker's router against the real files-worker: an owner makes a
@@ -133,6 +134,24 @@ describe("spaces: a visitor with the link", () => {
     expect((await w.guest("GET", `/v1/spaces/${t2}`)).status).toBe(404);
     // Only the token's hash is stored.
     expect(JSON.stringify(w.files.db.prepare("SELECT token_hash FROM spaces_links").all())).not.toContain(token);
+  });
+
+  it("a link lasts 30 days unless the owner says otherwise; a space answers at most its own share of questions a day (PW-60)", async () => {
+    const w = setup({ "ai.asks_daily": null });
+    const { space } = await spaceWithLink(w);
+    const plain = (await json(await w.owner("POST", `/v1/organizations/${A}/spaces/${space.id}/links`, ALICE, {}))).data;
+    expect(new Date(plain.link.expiresAt).getTime() - w.files.now.getTime()).toBe(SPACE_LIMITS.defaultLinkDays * 86_400_000);
+    const never = (await json(await w.owner("POST", `/v1/organizations/${A}/spaces/${space.id}/links`, ALICE, { expiresInDays: null }))).data;
+    expect(never.link.expiresAt).toBeNull();
+    // Even with an unlimited org, one space stops at its daily share; others are not affected.
+    for (let i = 0; i < SPACE_LIMITS.asksDaily; i++) {
+      expect((await w.guest("POST", `/v1/spaces/${plain.token}/ask`, { visitor: VISITOR, body: { question: `Pro plan price ${i}?` } })).status).toBe(200);
+    }
+    const over = await w.guest("POST", `/v1/spaces/${plain.token}/ask`, { visitor: VISITOR, body: { question: "One more?" } });
+    expect([over.status, (await json(over)).error.code]).toEqual([402, "quota_exceeded"]);
+    // The next day it answers again.
+    w.files.now = new Date(w.files.now.getTime() + 86_400_000);
+    expect((await w.guest("POST", `/v1/spaces/${plain.token}/ask`, { visitor: VISITOR, body: { question: "Tomorrow?" } })).status).toBe(200);
   });
 
   it("the owner sees what the visitor did, never the question", async () => {

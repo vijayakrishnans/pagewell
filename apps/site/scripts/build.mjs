@@ -46,6 +46,8 @@ export function quotas() {
     SIGN_SIGNERS: String(quota("sign.ts", "SIGN_LIMITS", "signers")),
     SIGN_LINK_DAYS: String(quota("sign.ts", "SIGN_LIMITS", "linkTtlDays")),
     TRASH_DAYS: String(constant("files.ts", "TRASH_RETENTION_DAYS")),
+    SPACE_LINK_DAYS: String(quota("spaces.ts", "SPACE_LIMITS", "defaultLinkDays")),
+    SPACE_ASKS_DAILY: String(quota("spaces.ts", "SPACE_LIMITS", "asksDaily")),
   };
 }
 

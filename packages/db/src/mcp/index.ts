@@ -196,6 +196,10 @@ export interface McpOAuthRepository {
   createCode(c: CodeInput): Promise<void>;
   /** Spend a code: only once, before it expires, by the client and redirect it was issued for. */
   takeCode(codeHash: string, clientId: string, redirectUri: string, now: Date): Promise<(Omit<CodeInput, "codeHash" | "now" | "expiresAt">) | null>;
+  /** Remember the grant a code made, so reusing the code can end it (PW-60). */
+  bindCode(codeHash: string, familyId: string): Promise<void>;
+  /** A code that was already used: end the grant it made, if any. */
+  revokeCodeGrant(codeHash: string, now: Date): Promise<void>;
   createTokenPair(t: TokenPairInput): Promise<void>;
   /** A live access token's grant, with its client's name. */
   findAccess(accessHash: string, now: Date): Promise<Grant | null>;
@@ -233,6 +237,13 @@ export function createMcpOAuthRepository(executor: SqlExecutor): McpOAuthReposit
         `INSERT INTO mcp_oauth_codes (id, client_id, org_id, user_id, user_email, redirect_uri, code_challenge, scope, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [c.codeHash, c.clientId, c.orgId, c.userId, c.userEmail, c.redirectUri, c.codeChallenge, c.scope, c.now.toISOString(), c.expiresAt.toISOString()],
       );
+    },
+    async bindCode(codeHash, familyId) {
+      await rows(`UPDATE mcp_oauth_codes SET family_id = $2 WHERE id = $1`, [codeHash, familyId]);
+    },
+    async revokeCodeGrant(codeHash, now) {
+      const r = (await rows(`SELECT family_id FROM mcp_oauth_codes WHERE id = $1 AND used_at IS NOT NULL AND family_id IS NOT NULL`, [codeHash]))[0];
+      if (r?.family_id) await repo.revokeFamily(String(r.family_id), now);
     },
     async takeCode(codeHash, clientId, redirectUri, now) {
       const r = (

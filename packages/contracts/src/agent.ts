@@ -30,7 +30,7 @@ export const AGENT_TOOLS: readonly AgentToolDef[] = [
   { name: "fill_form", kind: "edit", confirm: false, engine: "form_fill", description: "Set form fields: field name → value (a string for text and choices, true/false for checkboxes). Use names from list_form_fields.", parameters: object({ values: { type: "object", description: "field name → value" } }, ["values"]) },
   { name: "mark_redaction", kind: "edit", confirm: false, engine: "redact_mark", description: "Mark every occurrence of a word or phrase for redaction (nothing is removed until apply_redactions).", parameters: object({ find: { type: "string", minLength: 1, maxLength: 500 }, pages }, ["find"]) },
   { name: "apply_redactions", kind: "edit", confirm: true, engine: "redact_apply", description: "Remove everything under the redaction marks for good. Asks the person first.", parameters: object({}) },
-  { name: "add_comment", kind: "server", confirm: false, description: "Add a comment on a page of the document (everyone it is shared with sees it).", parameters: object({ page: { type: "integer", minimum: 1 }, text: { type: "string", minLength: 1, maxLength: 4000 }, quote: { type: "string", maxLength: 500, description: "The words the comment is about" } }, ["page", "text"]) },
+  { name: "add_comment", kind: "server", confirm: true, description: "Add a comment on a page of the document (everyone it is shared with sees it; asks first).", parameters: object({ page: { type: "integer", minimum: 1 }, text: { type: "string", minLength: 1, maxLength: 4000 }, quote: { type: "string", maxLength: 500, description: "The words the comment is about" } }, ["page", "text"]) },
   {
     name: "request_signature",
     kind: "server",

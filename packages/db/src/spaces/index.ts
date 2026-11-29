@@ -49,6 +49,8 @@ export interface SpacesRepository {
   byToken(tokenHash: string, now: Date): Promise<{ link: SpaceLink; space: Space } | null>;
   addView(v: Omit<SpaceView, "at"> & { orgId: string; spaceId: string; at: Date }): Promise<void>;
   views(orgId: string, spaceId: string, limit: number): Promise<SpaceView[]>;
+  /** Visitor questions this space answered since `since`. */
+  askedSince(orgId: string, spaceId: string, since: Date): Promise<number>;
 }
 
 type Row = Record<string, unknown>;
@@ -164,6 +166,10 @@ export function createSpacesRepository(executor: SqlExecutor): SpacesRepository 
         v.detail ? JSON.stringify(v.detail) : null,
         v.at.toISOString(),
       ]);
+    },
+    async askedSince(orgId, spaceId, since) {
+      const r = await rows(`SELECT COUNT(*) AS n FROM spaces_views WHERE org_id = $1 AND space_id = $2 AND kind = 'asked' AND at >= $3`, [orgId, spaceId, since.toISOString()]);
+      return Number(r[0]?.n ?? 0);
     },
     async views(orgId, spaceId, limit) {
       return (await rows(`SELECT * FROM spaces_views WHERE org_id = $1 AND space_id = $2 ORDER BY at DESC, id DESC LIMIT $3`, [orgId, spaceId, limit])).map((r) => ({

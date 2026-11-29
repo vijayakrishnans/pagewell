@@ -63,13 +63,9 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## Platform and security
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
-- [ ] Spaces: a daily question cap per space, below the org's (review #3) (N)
 - [ ] Idempotency replay keyed by actor or link-token hash, not route shape (review #4) (N)
 - [ ] Live rooms: drop sockets whose access was revoked (review #5) (N)
-- [ ] OAuth authorize: an error page, never a redirect, before consent (review #6) (N)
-- [ ] Assistant `add_comment`: confirm, or no mentions from the agent (review #7) (N)
-- [ ] Space links: 30-day default expiry; re-check the creator's share right on open (review #8) (N)
-- [ ] OAuth: a reused code revokes its grant's tokens (review #9) (N)
+- [ ] Spaces: re-check the creator's share right when a visitor opens the space (review #8) (N)
 - [ ] Workers logs: confirm observability settings; redact tokens in paths (review #10) (N)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
@@ -92,3 +88,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] The console says "Pagewell" (PW-56)
 - [x] OWASP review of PW5–PW10; signer codes cannot be brute-forced (PW-57)
 - [x] MCP confirmations approved by a person in the console, not the agent (PW-58)
+- [x] Review #3, #6, #7, #8 (expiry), #9 (PW-60)

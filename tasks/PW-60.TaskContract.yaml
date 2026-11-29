@@ -1,0 +1,31 @@
+# Task PW-60 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-60
+spec:
+  goal: "Review findings 3, 6, 7, 8 and 9 are closed: a per-space daily question cap, 30-day default space links, no redirect before consent, a reused OAuth code ends its grant, and the assistant asks before commenting."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/mcp-worker
+    - default/pagewell/contracts
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/site
+    - default/pagewell/editor-web
+    - default/pagewell/web-console-next
+    - apps/**
+    - packages/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-59]
+  doneWhen:
+    - a space answers at most SPACE_LIMITS.asksDaily visitor questions a day; links default to 30 days
+    - /oauth/authorize shows an error page for any bad request before consent; a reused code revokes the tokens it issued
+    - add_comment from the assistant needs a confirmation; tests cover each
+  gates: []

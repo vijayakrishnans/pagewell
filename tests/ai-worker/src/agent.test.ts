@@ -125,3 +125,10 @@ describe("ai-worker: an agent step", () => {
     expect(argumentsFit("nope", {})).toBe(false);
   });
 });
+
+describe("the assistant asks first before it comments (PW-60)", () => {
+  it("add_comment, like deleting pages, redacting and asking for signatures, needs the person's yes", () => {
+    const confirms = AGENT_TOOLS.filter((t) => t.confirm).map((t) => t.name).sort();
+    expect(confirms).toEqual(["add_comment", "apply_redactions", "delete_pages", "request_signature"]);
+  });
+});

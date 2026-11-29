@@ -36,6 +36,8 @@ spec:
       - packages/contracts/src/ai.ts
       - packages/contracts/src/agent.ts
       - packages/contracts/src/jobs.ts
+      - packages/contracts/src/sign.ts
+      - packages/contracts/src/spaces.ts
   parameters:
     nodeVersion: "22"
     pnpmVersion: "10.12.1"
