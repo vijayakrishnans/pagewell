@@ -1,0 +1,18 @@
+# Task PW-59 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-59
+spec:
+  goal: "The console's deploy smoke matches the PW-56 title, so the console deploys to stage and prod again (prod gets the MCP approval page)."
+  affects:
+    - default/pagewell/web-console-next
+    - apps/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-58]
+  doneWhen:
+    - web-console-next deploys to stage and prod with a green smoke
+    - prod's /mcp/approve page loads and prod-smoke passes
+  gates: []

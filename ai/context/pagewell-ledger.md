@@ -127,7 +127,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-55 | PW11 | #65 (d532ae1) | done: on stage after deploy (load-stage 10/10, 891 req at 14.7 req/s, 0 errors): threads p50 888→484 ms, comment under load p50 2,343→1,876 ms, comment alone p50 1,974→1,427 ms; the rest is the D1 write |
 | PW-56 | PW11 | #66 (c1c5354) | done: console says Pagewell |
 | PW-57 | PW11 | #67 (465dbb3) | done: OWASP review recorded; signer OTP limits live (migration 301) |
-| PW-58 | PW11 | (this PR) | MCP approvals: migration 302, /mcp/approve page, pending/declined states, mcp-stage + mcp-live updated |
+| PW-58 | PW11 | #68 (1dec2df) | merged; mcp-worker live; the console deploy failed its smoke (see PW-59) |
+| PW-59 | PW11 | (this PR) | console smoke expected "pagewell Console": every console deploy since PW-56 failed its smoke and prod's console stayed at PW-55. Fixed; lesson: watch main's run after every merge |
 
 ## Measured budgets
 
