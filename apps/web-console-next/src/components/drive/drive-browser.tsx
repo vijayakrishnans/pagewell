@@ -41,6 +41,7 @@ import { ActivityDialog } from "./activity-dialog";
 import { JobsTray, RunToolDialog } from "./run-tool";
 import { RequestSignaturesDialog } from "./request-signatures";
 import type { PublicJob } from "@saas/contracts/jobs";
+import { provenanceSummary } from "@/lib/provenance";
 
 type Item = { kind: "folder"; folder: PublicFolder } | { kind: "document"; doc: PublicDocument };
 
@@ -525,7 +526,12 @@ function VersionsDialog({
                 <span className="min-w-0 flex-1 text-muted-foreground">
                   {new Date(v.createdAt).toLocaleString()} · {formatBytes(v.size)}
                   {v.restoredFrom ? ` · restored from v${v.restoredFrom}` : ""}
-                  {v.actorKind !== "user" ? ` · by ${v.actorKind}` : ""}
+                  {v.actorKind !== "user" && v.actorKind !== "agent" ? ` · by ${v.actorKind}` : ""}
+                  {provenanceSummary(v.provenance) && (
+                    <span className="mt-0.5 block text-xs" data-testid="version-provenance">
+                      {provenanceSummary(v.provenance)}
+                    </span>
+                  )}
                 </span>
                 <Button variant="ghost" size="icon" aria-label={`Download version ${v.version}`} onClick={() => onDownload(v.version)}>
                   <Download className="h-4 w-4" />

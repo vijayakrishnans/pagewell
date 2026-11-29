@@ -60,6 +60,21 @@ dialog input[type="password"] { width: 100%; box-sizing: border-box; margin: 0 0
 .ask-page img { display: block; width: 100%; height: auto; }
 .ask-mark { position: absolute; background: rgba(255, 213, 0, 0.45); outline: 2px solid rgba(230, 160, 0, 0.9); pointer-events: none; }
 .error { color: #c0392b; margin: 0; }
+/* Edit by chat (PW9) */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 10px; color: inherit; cursor: pointer; }
+.tabs button[aria-selected="true"] { border-bottom-color: currentColor; font-weight: 600; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.steps li { overflow-wrap: anywhere; white-space: pre-wrap; }
+.steps .you { font-weight: 600; }
+.steps .assistant { line-height: 1.5; }
+.step { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: grid; gap: 4px; }
+.step p { margin: 0; }
+.step.confirm { border-color: #e6a000; }
+.step.undone p { text-decoration: line-through; opacity: 0.7; }
+.step.failed { border-color: #c0392b; }
+.step-actions { display: flex; gap: 6px; align-items: center; }
+.undo-step { justify-self: start; }
 @media (max-width: 720px) { .work { flex-direction: column; } .side { width: auto; max-width: none; border-left: 0; border-top: 1px solid var(--line); max-height: 45vh; } }
 
 /* Signing page (PW6) */

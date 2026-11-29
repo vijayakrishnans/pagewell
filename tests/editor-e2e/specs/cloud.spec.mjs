@@ -23,13 +23,13 @@ const doc = (id, name, currentVersion) => ({ id, orgId: ORG, folderId: null, nam
 const cors = (req) => ({
   "access-control-allow-origin": req.headers()["origin"] ?? "*",
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-  "access-control-allow-headers": "authorization, content-type, x-pagewell-base-version, x-pagewell-page-count",
+  "access-control-allow-headers": "authorization, content-type, x-pagewell-base-version, x-pagewell-page-count, x-pagewell-provenance",
   "access-control-expose-headers": "x-pagewell-version, etag",
 });
 const json = (req, data, status = 200) => ({ status, contentType: "application/json", headers: cors(req), body: JSON.stringify(data) });
 
 /** A fake drive: one document, versions counted here; `conflictNext` makes the next save stale. */
-async function fakeDrive(context) {
+async function fakeDrive(context, { form = false } = {}) {
   const drive = { version: 1, saves: [], thumbnails: [], texts: [], copies: [], conflictNext: false, auth: new Set() };
   await context.route(`${base}/**`, async (route) => {
     const req = route.request();
@@ -37,7 +37,7 @@ async function fakeDrive(context) {
     drive.auth.add(req.headers()["authorization"]);
     const url = new URL(req.url());
     const path = url.pathname.replace(`/v1/organizations/${ORG}`, "");
-    const pdf = fixturePdf(5);
+    const pdf = fixturePdf(5, { form });
     if (req.method() === "GET" && (path === `/documents/${DOC}` || path === `/documents/${COPY}`)) {
       const id = path.endsWith(COPY) ? COPY : DOC;
       return route.fulfill(json(req, { data: { document: doc(id, id === COPY ? "Generated (copy).pdf" : "Generated.pdf", drive.version) } }));
@@ -52,7 +52,8 @@ async function fakeDrive(context) {
         drive.version += 1;
         return route.fulfill(json(req, { error: { code: "version_conflict", message: "Someone saved a newer version.", details: { currentVersion: drive.version } } }, 409));
       }
-      drive.saves.push({ baseVersion, pages: req.headers()["x-pagewell-page-count"], head: req.postDataBuffer()?.subarray(0, 5).toString("latin1") });
+      const prov = req.headers()["x-pagewell-provenance"];
+      drive.saves.push({ baseVersion, pages: req.headers()["x-pagewell-page-count"], head: req.postDataBuffer()?.subarray(0, 5).toString("latin1"), ...(prov ? { provenance: JSON.parse(Buffer.from(prov, "base64url").toString("utf8")) } : {}) });
       drive.version += 1;
       return route.fulfill(json(req, { data: { document: doc(DOC, "Generated.pdf", drive.version), version: { version: drive.version } } }, 201));
     }
@@ -515,4 +516,154 @@ test("ask: missing text is stored first, the answer shows as text with citations
   await page.locator("#ask-preview").evaluate((n) => n.replaceChildren());
   await item.locator("button.cite").click();
   await expect(frame.locator(".ask-mark").first()).toBeVisible();
+});
+
+// ---- Edit by chat (PW9): the assistant's scripted scenarios on the real engine ----
+
+/** A scripted assistant: each /agent call takes the next reply (a function of the request, or a message). */
+async function fakeAgent(context, replies) {
+  const seen = { steps: [], threads: [], envelopes: [], sent: [] };
+  const next = [...replies];
+  await context.route(`${base}/agent`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    const body = JSON.parse(req.postData() ?? "{}");
+    seen.steps.push(body);
+    const r = next.shift() ?? { content: "Done.", tool_calls: [] };
+    const message = typeof r === "function" ? r(body) : r;
+    const tool_calls = (message.tool_calls ?? []).map((c, i) => ({ id: `call_${seen.steps.length}_${i}`, kind: ["add_comment", "request_signature"].includes(c.name) ? "server" : ["get_document_info", "read_pages", "find_text", "list_form_fields"].includes(c.name) ? "read" : "edit", confirm: ["delete_pages", "apply_redactions", "request_signature"].includes(c.name), ...c }));
+    return route.fulfill(json(req, { data: { message: { role: "assistant", content: message.content ?? "", tool_calls }, usage: { stepsToday: seen.steps.length, stepsDailyLimit: 200 } } }));
+  });
+  await context.route(`${base}/documents/${DOC}/threads`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    if (req.method() === "GET") return route.fulfill(json(req, { data: { threads: [] } }));
+    seen.threads.push(JSON.parse(req.postData() ?? "{}"));
+    return route.fulfill(json(req, { data: { thread: { id: "thr_agent" } } }, 201));
+  });
+  await context.route(`${base}/envelopes**`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    if (req.url().endsWith("/send")) {
+      seen.sent.push(req.url());
+      return route.fulfill(json(req, { data: { envelope: { id: "env_1", status: "sent" } } }));
+    }
+    seen.envelopes.push(JSON.parse(req.postData() ?? "{}"));
+    return route.fulfill(json(req, { data: { envelope: { id: "env_1", status: "draft" } } }, 201));
+  });
+  return seen;
+}
+
+async function openAssistant(page) {
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.assistant, null, { timeout: 150_000 });
+  await page.locator("#ask-toggle").click();
+  await page.locator("#tab-edit").click();
+}
+
+async function tell(page, text) {
+  await page.locator("#edit-request").fill(text);
+  await page.locator("#edit-form button[type=submit]").click();
+}
+
+const pageText = (page, n) => page.evaluate(async (p) => (await window.pagewell.automation({ tool: "text_extract", args: { pages: [p] } })).result[0].pages[0].text, n);
+const toolResults = (step) => step.messages.filter((m) => m.role === "tool").map((m) => [m.name, JSON.parse(m.content)]);
+
+test("assistant: reorder and rotate run on the document, each step can be undone, and the save records the assistant's tools", async ({ context, page }) => {
+  const drive = await fakeDrive(context);
+  const agent = await fakeAgent(context, [{ content: "", tool_calls: [{ name: "move_pages", arguments: { pages: [4], to: 1 } }, { name: "rotate_pages", arguments: { pages: [2], degrees: 90 } }] }, { content: "Moved page 4 to the front and rotated page 2." }]);
+  await openAssistant(page);
+  await tell(page, "Move page 4 to the front and rotate page 2");
+  await expect(page.locator("#edit-log .assistant")).toHaveText("Moved page 4 to the front and rotated page 2.");
+  const steps = page.locator("#edit-log .step");
+  await expect(steps).toHaveCount(2);
+  await expect(steps.nth(0)).toContainText("Move page 4 to position 1");
+  await expect(steps.nth(1)).toContainText("Rotate page 2 by 90°");
+  await expect(steps.nth(0).locator(".step-state")).toHaveText("Changed");
+  // Only the latest change can be undone.
+  await expect(steps.nth(0).locator("button.undo-step")).toBeDisabled();
+  await expect(steps.nth(1).locator("button.undo-step")).toBeEnabled();
+  expect(await pageText(page, 1)).toContain("Page 4 of 5");
+  // The second step got both results, and the page count.
+  expect(toolResults(agent.steps[1]).map(([n, r]) => [n, r.ok, r.changed])).toEqual([["move_pages", true, true], ["rotate_pages", true, true]]);
+  expect(agent.steps[0].context.pageCount).toBe(5);
+  expect(agent.steps[0].documentId).toBe(DOC);
+
+  await steps.nth(1).locator("button.undo-step").click();
+  await expect(steps.nth(1)).toHaveClass(/undone/);
+  await expect(steps.nth(0).locator("button.undo-step")).toBeEnabled();
+  await page.locator("#save").click();
+  await expect.poll(() => drive.saves.length).toBe(1);
+  expect(drive.saves[0].provenance).toEqual({ agent: "assistant", conversation: expect.stringMatching(/^conv_[0-9a-f]{24}$/), tools: [{ name: "move_pages", args: { pages: [4], to: 1 } }] });
+  // After the save the record starts again: a plain save carries none.
+  await expect(steps.nth(0).locator("button.undo-step")).toBeDisabled();
+});
+
+test("assistant: fills a form after reading its fields", async ({ context, page }) => {
+  await fakeDrive(context, { form: true });
+  const agent = await fakeAgent(context, [
+    { content: "", tool_calls: [{ name: "list_form_fields", arguments: {} }] },
+    (body) => {
+      const fields = toolResults(body)[0][1].result[0].fields.map((f) => f.name);
+      return { content: "", tool_calls: [{ name: "fill_form", arguments: { values: { [fields[0]]: "Ann Example", [fields[1]]: "Example Ltd" } } }] };
+    },
+    { content: "Filled in Full name and Company." },
+  ]);
+  await openAssistant(page);
+  await tell(page, "Fill in my name, Ann Example, and company, Example Ltd");
+  await expect(page.locator("#edit-log .assistant")).toHaveText("Filled in Full name and Company.");
+  await expect(page.locator('#edit-log .step[data-tool="fill_form"]')).toContainText("Full name = Ann Example; Company = Example Ltd");
+  const values = await page.evaluate(async () => (await window.pagewell.automation({ tool: "form_fields", args: {} })).result[0].fields.map((f) => [f.name, f.value]));
+  expect(values).toEqual([["Full name", "Ann Example"], ["Company", "Example Ltd"]]);
+  expect(agent.steps).toHaveLength(3);
+});
+
+test("assistant: adds a comment through the review API", async ({ context, page }) => {
+  await fakeDrive(context);
+  const agent = await fakeAgent(context, [{ content: "", tool_calls: [{ name: "add_comment", arguments: { page: 2, text: "Check the totals here.", quote: "placeholder line 1" } }] }, { content: "Added a comment on page 2." }]);
+  await openAssistant(page);
+  await tell(page, "Leave a note on page 2 to check the totals");
+  await expect(page.locator("#edit-log .assistant")).toHaveText("Added a comment on page 2.");
+  expect(agent.threads).toEqual([{ anchor: { page: 2, rect: [0, 0, 0, 0], quote: "placeholder line 1" }, body: "Check the totals here." }]);
+  await expect(page.locator('#edit-log .step[data-tool="add_comment"] .step-state')).toHaveText("Done");
+});
+
+test("assistant: redacting a term asks first; no leaves it, yes removes it", async ({ context, page }) => {
+  await fakeDrive(context);
+  const agent = await fakeAgent(context, [
+    { content: "", tool_calls: [{ name: "mark_redaction", arguments: { find: "placeholder line 3" } }, { name: "apply_redactions", arguments: {} }] },
+    { content: "OK, I left the marks but did not apply them." },
+    { content: "", tool_calls: [{ name: "apply_redactions", arguments: {} }] },
+    { content: "Redacted it." },
+  ]);
+  await openAssistant(page);
+  await tell(page, "Redact 'placeholder line 3' everywhere");
+  const confirm = page.locator('#edit-log .step.confirm[data-tool="apply_redactions"]').first();
+  await expect(confirm).toContainText("removed for good");
+  await confirm.getByRole("button", { name: "No" }).click();
+  await expect(page.locator("#edit-log .assistant").first()).toHaveText("OK, I left the marks but did not apply them.");
+  expect(toolResults(agent.steps[1]).find(([n]) => n === "apply_redactions")[1]).toMatchObject({ ok: false, declined: true });
+  expect(await pageText(page, 1)).toContain("placeholder line 3");
+
+  await tell(page, "Yes, apply it");
+  await page.locator('#edit-log .step.confirm[data-tool="apply_redactions"]').nth(1).getByRole("button", { name: "Yes, do it" }).click();
+  await expect(page.locator("#edit-log .assistant").nth(1)).toHaveText("Redacted it.");
+  expect(await pageText(page, 1)).not.toContain("placeholder line 3");
+  expect(await pageText(page, 1)).toContain("placeholder line 4");
+});
+
+test("assistant: requesting a signature asks first, then sends the saved document", async ({ context, page }) => {
+  await fakeDrive(context);
+  const agent = await fakeAgent(context, [{ content: "", tool_calls: [{ name: "request_signature", arguments: { signers: [{ name: "Ann Example", email: "ann@example.com" }], message: "Please sign" } }] }, { content: "Sent it to Ann for signature." }]);
+  await openAssistant(page);
+  await tell(page, "Send this to Ann Example, ann@example.com, to sign");
+  const confirm = page.locator('#edit-log .step.confirm[data-tool="request_signature"]');
+  await expect(confirm).toContainText("Send this document for signature to Ann Example <ann@example.com>");
+  expect(agent.envelopes).toHaveLength(0);
+  await confirm.getByRole("button", { name: "Yes, do it" }).click();
+  await expect(page.locator("#edit-log .assistant")).toHaveText("Sent it to Ann for signature.");
+  expect(agent.envelopes[0]).toMatchObject({ message: "Please sign", documents: [{ documentId: DOC }], signers: [{ name: "Ann Example", email: "ann@example.com", order: 1 }] });
+  expect(agent.envelopes[0].fields.map((f) => [f.kind, f.page])).toEqual([["signature", 5], ["date", 5]]);
+  expect(agent.sent).toEqual([`${base}/envelopes/env_1/send`]);
 });

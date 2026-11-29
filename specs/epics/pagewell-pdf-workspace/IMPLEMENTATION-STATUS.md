@@ -14,7 +14,7 @@ the code departed from `design.md`.
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
-| PW9 — edit by chat | in progress: the agent step and tool catalog, agent provenance on versions (PW-42) | #52 |
+| PW9 — edit by chat | in progress: the agent step and tool catalog, agent provenance on versions (PW-42, live); the editor's assistant with tool cards, undo, confirm cards and provenance on save, and provenance in the console's versions (PW-43) | #52, #53 |
 | PW10 — Spaces-lite | | |
 | PW11 — prod, docs, launch | | |
 
@@ -540,6 +540,22 @@ Every done-when of PW5, on the deployed stage:
   not values.
 - **Quota**: `ai.agent_steps_daily` per org (free tier 200), metered as `ai_agent_steps` (and
   `ai_tokens`); audit records the proposed tool names, never the conversation.
+
+### D33 — the assistant in the editor as built (PW-43)
+- **The panel is "Assistant", with two tabs: Ask (PW8) and Edit.** Edit runs the loop in the tab:
+  the person's request → `/agent` → each tool call runs → results go back → until the assistant
+  answers without tools (at most eight steps per request). The conversation lives in the tab.
+- **Each change is a card**: what it does in words, its state, and **Undo** on the latest change
+  only (the editor's history is a stack; the toolbar's Undo and the card's are the same step).
+  Read tools show as done; failures show the engine's message and go back to the model.
+- **Confirm cards** for `delete_pages`, `apply_redactions` and `request_signature`: the step waits
+  for Yes/No; No goes back to the model as declined.
+- **Engine tools run on the open document** through the bridge (the same executor as before);
+  comments go to the review API, signature requests make and send an envelope (refused while the
+  document has unsaved changes, so signers get what was saved).
+- **Saving after assistant changes** sends the provenance (the conversation id and the edits not
+  undone); the record starts again after the save. The console's versions list shows it ("Made
+  with the assistant: rotated page 2 by 90°; filled 2 fields (Full name, Company)").
 
 ### PW8 status (2026-11-29)
 - **The golden eval scores ≥ 90% citation correctness**: done. `tooling/e2e/ai-eval.mjs` on

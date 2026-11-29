@@ -25,7 +25,7 @@
       <button class="button" id="download" type="button" hidden>Download</button>
       <button class="button" id="print" type="button" hidden title="A print-ready PDF, made on the server, opens in a new tab">Print</button>
       <button class="button" id="comments-toggle" type="button" hidden aria-controls="side" aria-expanded="true">Comments</button>
-      <button class="button" id="ask-toggle" type="button" hidden aria-controls="ask" aria-expanded="false">Ask</button>
+      <button class="button" id="ask-toggle" type="button" hidden aria-controls="ask" aria-expanded="false">Assistant</button>
     </div>
     <output id="status" role="status" aria-live="polite">Loading the editor…</output>
   </header>
@@ -40,7 +40,21 @@
       <div id="sign-body"></div>
       <p class="muted">A simple electronic signature with an audit trail. Pagewell records each step, and seals the finished PDF with a digital signature.</p>
     </aside>
-    <aside id="ask" class="side" hidden aria-label="Ask">
+    <aside id="ask" class="side" hidden aria-label="Assistant">
+      <div class="tabs" role="tablist" aria-label="Assistant">
+        <button type="button" role="tab" id="tab-ask" aria-selected="true" aria-controls="ask-pane">Ask</button>
+        <button type="button" role="tab" id="tab-edit" aria-selected="false" aria-controls="edit-pane">Edit</button>
+      </div>
+      <section id="edit-pane" role="tabpanel" aria-labelledby="tab-edit" hidden>
+        <form id="edit-form" class="comment-form">
+          <label for="edit-request">Tell the assistant what to change</label>
+          <textarea id="edit-request" rows="2" maxlength="2000" placeholder="Rotate page 2, then move page 4 to the front" required></textarea>
+          <button class="button primary" type="submit">Go</button>
+        </form>
+        <p class="muted small">Each change can be undone. Deleting pages, applying redactions and sending for signature ask you first. Nothing is saved until you save.</p>
+        <ul id="edit-log" class="steps" aria-label="Assistant steps" aria-live="polite"></ul>
+      </section>
+      <section id="ask-pane" role="tabpanel" aria-labelledby="tab-ask">
       <form id="ask-form" class="comment-form">
         <label for="ask-question">Ask about this document</label>
         <textarea id="ask-question" rows="2" maxlength="2000" placeholder="What is the total due?" required></textarea>
@@ -49,6 +63,7 @@
       <p class="muted small">Answers come only from this document's text, with the pages they used. Check what matters.</p>
       <div id="ask-preview" class="ask-preview" hidden aria-live="polite"></div>
       <ul id="ask-log" class="threads" aria-label="Answers"></ul>
+      </section>
     </aside>
     <aside id="side" class="side" hidden aria-label="Review">
       <p id="presence" class="muted"></p>

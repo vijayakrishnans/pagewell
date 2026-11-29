@@ -127,9 +127,14 @@ saveButton.addEventListener("click", async () => {
   }
 });
 
-undoButton.addEventListener("click", () => {
-  editor.undo();
+function undoLast() {
+  const undone = editor.undo();
   undoButton.disabled = !editor.canUndo();
+  return undone;
+}
+undoButton.addEventListener("click", () => {
+  undoLast();
+  window.pagewell.assistant?.undone();
 });
 // Tool calls (the assistant, from PW5) go through here so Undo follows them.
 async function automation(call) {
@@ -191,6 +196,8 @@ if (signToken) {
     });
     const { startAsk } = await import("/ask.js");
     window.pagewell.ask = startAsk({ cloud, automation });
+    const { startAssistant } = await import("/assistant.js");
+    window.pagewell.assistant = startAssistant({ cloud, automation, undo: undoLast });
     const printButton = $("print");
     printButton.hidden = false;
     printButton.addEventListener("click", () => {

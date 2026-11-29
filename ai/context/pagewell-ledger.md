@@ -109,7 +109,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-39 | PW8 | #49 | done: ai-worker live on stage/prod; a real ask cites the right page |
 | PW-40 | PW8 | #50 | done: editor Ask panel live; golden eval 30/30 (median 7.3 s) |
 | PW-41 | PW8 | #51 | done on merge: ask-live green on stage; PW8 ✅ |
-| PW-42 | PW9 | #52 | in review: agent step, tool catalog, version provenance |
+| PW-42 | PW9 | #52 (e9a7e05) | done: agent step live on stage/prod |
+| PW-43 | PW9 | #53 | in review: editor assistant (cards, undo, confirm), provenance on save and in the console |
 
 ## Measured budgets
 
