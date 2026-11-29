@@ -122,7 +122,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-50 | PW11 | #60 (d31deb3) | done: engine.spec 9/9 in Chromium, Firefox, WebKit; view/search/organize and forms verified |
 | PW-51 | PW11 | #61 (5abb781) | done: on stage a pwe_ token reads its document (200) and gets 404 on another document, the list, trash, members, the org, minting and the session; 401 after logout; cloud-live 4/4 through the console's Open |
 | PW-52 | PW11 | #62 (35cbf9a) | done: ask-live + assistant-live inject a pwe_ token, 7/7 on stage |
-| PW-53 | PW11 | (this PR) | apps/site: landing, pricing, 8 help pages, MCP, compare; no script, CSP default-src 'none'; prod-smoke checks it |
+| PW-53 | PW11 | #63 (b5db893) | done: site live on stage and prod; prod-smoke 13/13 on both |
+| PW-54 | PW11 | (this PR) | load-stage.mjs 10/10 on stage; numbers in Measured budgets |
 
 ## Measured budgets
 
@@ -161,6 +162,20 @@ connection adds the download time of ~10.8 MB. Risk PW-C keeps the remaining opt
 
 Build times: wasm release build 30m34s at `-j 2` on the factory box, ~10 min on GitHub's runner
 (release), ~15 min (`profile.web`); pdfcraft-cli v0.22.0 cold release build 85m38s user time.
+
+**Load test on stage (PW-54, 2026-11-29, `tooling/e2e/load-stage.mjs`).** From one client
+machine (WSL; 9 connect retries on the client side, none on the server):
+
+| Part | Load | Result |
+|---|---|---|
+| A. Mixed drive load | 4 people × 4 paced lanes, 60 s: 839 requests, 13.6 req/s | 0 errors, 0 × 429. p50/p95/p99 ms — list 482/1,064/2,334 · get 481/1,431/2,127 · threads 888/1,340/2,314 · content (1–100 pages) 1,003/1,494/3,008 · **comment 2,343/2,929/2,982** |
+| B. Write burst | 200 room-ticket POSTs, 30 in flight, one person | 130 × 201, 70 × 429, every 429 with Retry-After, no 5xx (durable DO limiter, review family 120/min) |
+| C. Live comments | 15 sockets, 10 comments | every socket got every comment; after the comment's POST answers: p50 195 ms, p95 440 ms. The POST itself p50 1,974 ms |
+| D. Ask | 8 questions at once, one 20-page document | 8/8 answered, 8/8 cite it; p50 6.8 s, p95 10.5 s |
+
+Findings: a comment takes ~2.3 s because review-worker makes five calls one after another (access,
+document, write, audit, broadcast) — fixed in PW-55. A read burst is not throttled: reads are
+limited per isolate by design (PERF5), only writes are limited exactly.
 
 ## Upstream patches
 

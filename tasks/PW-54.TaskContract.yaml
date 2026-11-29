@@ -1,0 +1,17 @@
+# Task PW-54 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-54
+spec:
+  goal: "A repeatable load test on stage measures the drive under mixed concurrent load, the rate limiter under a burst, live-comment fan-out to many sockets, and concurrent Ask, and records the numbers."
+  affects:
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-53]
+  doneWhen:
+    - tooling/e2e/load-stage.mjs runs on stage with no 5xx, 429 only from the burst, and reports p50/p95/p99 per route
+    - the ledger's measured budgets record the run's numbers
+  gates: []
