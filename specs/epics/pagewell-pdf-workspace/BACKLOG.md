@@ -15,6 +15,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] The `orun/compliance` check on PRs (G, user side)
 
 ## Editor
+- [ ] Merge and split in the editor UI as runner jobs (the browser has no files; W4) (N)
 - [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
 - [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;
       comments and signature fields placed by clicking on the page (G, upstream)
@@ -53,6 +54,9 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
 ## Launch (PW11)
+- [ ] Risk PW-N: a short-lived, document-scoped editor token instead of the console's session token (decide in PW11) (N)
+- [ ] Load test on stage (PW11 plan) (N)
+- [ ] Office → PDF: LibreOffice container behind a flag, or deferred with a reason (PW11 plan; needs W4) (N)
 - [ ] Prod hardening pass: the OWASP review across PW5–PW10 surfaces (spaces, MCP OAuth, assistant) (N)
 - [ ] Public docs site and the marketing pages (landing, pricing, MCP page, factual comparison) (PW11)
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
@@ -67,3 +71,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Edit by chat in the editor with confirmations and provenance (PW-43, PW-44)
 - [x] Spaces: visitor page and console page (PW-47); PW10 ✅ (PW-48)
 - [x] Editor in prod; public-surface prod smoke, daily (PW-49)
+- [x] Engine rows verified in three browsers: view, search, organize, forms (PW-50)

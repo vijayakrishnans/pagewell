@@ -1,0 +1,19 @@
+# Task PW-50 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-50
+spec:
+  goal: "The feature-matrix rows for view/search/organize and forms fill and author are verified by an editor test in Chromium, Firefox and WebKit."
+  affects:
+    - default/pagewell/editor-web
+    - tests/editor-e2e/**
+    - apps/editor-web/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-49]
+  doneWhen:
+    - tests/editor-e2e engine.spec covers view, search, organize and forms and passes in Chromium, Firefox and WebKit in CI
+    - the feature matrix marks those rows verified; merge and split point at the runner (W4)
+  gates: []

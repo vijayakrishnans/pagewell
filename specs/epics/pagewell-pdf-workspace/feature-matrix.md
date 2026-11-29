@@ -8,8 +8,9 @@ reason; `⛔ Blocked` is added beside the status when a row waits on
 | Capability | Acrobat has it | PdfCraft engine has it | Pagewell milestone | Status | Test id |
 |---|---|---|---|---|---|
 | Edit a PDF in the browser: open a local file, edit, save to disk, undo tool edits | Yes | Yes (desktop, web build) | PW1 | verified (Chromium, Firefox, WebKit) | `tests/editor-e2e` › a local file opens, is edited, undone and saved to disk |
-| View, search, organize, merge, split | Yes | Yes | PW1 (engine) | shipped (the editor UI on stage; organize verified through tools, the rest not yet tested) | `tests/editor-e2e` (organize) |
-| Forms fill and author | Yes | Yes | PW1 (engine) | shipped (in the editor UI; no Pagewell test yet) | |
+| View, search, organize | Yes | Yes | PW1 (engine) | verified (Chromium, Firefox, WebKit) | `tests/editor-e2e` › engine: view and search; organize |
+| Merge, split | Yes | Yes | PW4 (runner jobs: the browser has no files to merge or split into) | shipped: runner `merge`/`split` verified in its image in CI, not deployed ⛔ Blocked (W4) | `containers/pdf-runner` › merge, split |
+| Forms fill and author | Yes | Yes | PW1 (engine) | verified (Chromium, Firefox, WebKit; values survive a save) | `tests/editor-e2e` › engine: forms |
 | Encryption, redaction, sanitize | Yes | Yes | PW1 (engine); server-side apply PW4 | shipped in the editor UI (PW1); server-side apply built, not deployed (PW4) ⛔ Blocked (W4) | `containers/pdf-runner` › redact, sanitize (CI, in the image) |
 | OCR | Yes | Latin script | PW4 (browser and container, Latin) | in_progress: container OCR verified in its image in CI, not deployed ⛔ Blocked (W4) | `containers/pdf-runner` › ocr |
 | OCR, non-Latin scripts | Yes | No | upstream | deferred: engine limit, tracked upstream | |
