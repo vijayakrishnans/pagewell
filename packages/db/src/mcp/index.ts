@@ -46,3 +46,170 @@ export function createMcpRepository(executor: SqlExecutor): McpRepository {
     },
   };
 }
+
+// ── OAuth 2.1 for MCP clients ────────────────────────────────────────────────
+
+export interface OAuthClient {
+  id: string;
+  name: string;
+  redirectUris: string[];
+  createdAt: Date;
+}
+
+export interface CodeInput {
+  codeHash: string;
+  clientId: string;
+  orgId: string;
+  userId: string;
+  userEmail: string | null;
+  redirectUri: string;
+  codeChallenge: string;
+  scope: string;
+  now: Date;
+  expiresAt: Date;
+}
+
+export interface Grant {
+  clientId: string;
+  clientName: string;
+  orgId: string;
+  userId: string;
+  userEmail: string | null;
+  scope: string;
+  familyId: string;
+}
+
+export interface TokenPairInput extends Omit<Grant, "clientName"> {
+  accessHash: string;
+  refreshHash: string;
+  now: Date;
+  accessExpiresAt: Date;
+  refreshExpiresAt: Date;
+}
+
+export type RefreshOutcome = { kind: "ok"; grant: Grant } | { kind: "reused" } | { kind: "invalid" };
+
+export interface McpOAuthRepository {
+  createClient(c: OAuthClient): Promise<void>;
+  getClient(id: string): Promise<OAuthClient | null>;
+  createCode(c: CodeInput): Promise<void>;
+  /** Spend a code: only once, before it expires, by the client and redirect it was issued for. */
+  takeCode(codeHash: string, clientId: string, redirectUri: string, now: Date): Promise<(Omit<CodeInput, "codeHash" | "now" | "expiresAt">) | null>;
+  createTokenPair(t: TokenPairInput): Promise<void>;
+  /** A live access token's grant, with its client's name. */
+  findAccess(accessHash: string, now: Date): Promise<Grant | null>;
+  /** Exchange a refresh token. A token that was already exchanged revokes its whole family. */
+  takeRefresh(refreshHash: string, clientId: string, now: Date): Promise<RefreshOutcome>;
+  /** Revoke the family a token belongs to (by the client it was issued to). */
+  revokeByToken(tokenHash: string, clientId: string | null, now: Date): Promise<void>;
+  revokeFamily(familyId: string, now: Date): Promise<void>;
+  /** A person's live grants in an org: one per family that still has a live refresh token. */
+  listGrants(orgId: string, userId: string, now: Date): Promise<Array<Grant & { createdAt: Date; lastRefreshAt: Date }>>;
+}
+
+const mapGrant = (r: Record<string, unknown>): Grant => ({
+  clientId: String(r.client_id),
+  clientName: String(r.client_name ?? ""),
+  orgId: String(r.org_id),
+  userId: String(r.user_id),
+  userEmail: r.user_email === null || r.user_email === undefined ? null : String(r.user_email),
+  scope: String(r.scope),
+  familyId: String(r.family_id),
+});
+
+export function createMcpOAuthRepository(executor: SqlExecutor): McpOAuthRepository {
+  const rows = async (text: string, params: unknown[]) => (await executor.execute(text, params)).rows as Array<Record<string, unknown>>;
+  const repo: McpOAuthRepository = {
+    async createClient(c) {
+      await rows(`INSERT INTO mcp_oauth_clients (id, name, redirect_uris, created_at) VALUES ($1, $2, $3, $4)`, [c.id, c.name, JSON.stringify(c.redirectUris), c.createdAt.toISOString()]);
+    },
+    async getClient(id) {
+      const r = (await rows(`SELECT * FROM mcp_oauth_clients WHERE id = $1`, [id]))[0];
+      return r ? { id: String(r.id), name: String(r.name), redirectUris: JSON.parse(String(r.redirect_uris)) as string[], createdAt: new Date(String(r.created_at)) } : null;
+    },
+    async createCode(c) {
+      await rows(
+        `INSERT INTO mcp_oauth_codes (id, client_id, org_id, user_id, user_email, redirect_uri, code_challenge, scope, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [c.codeHash, c.clientId, c.orgId, c.userId, c.userEmail, c.redirectUri, c.codeChallenge, c.scope, c.now.toISOString(), c.expiresAt.toISOString()],
+      );
+    },
+    async takeCode(codeHash, clientId, redirectUri, now) {
+      const r = (
+        await rows(
+          `UPDATE mcp_oauth_codes SET used_at = $1 WHERE id = $2 AND client_id = $3 AND redirect_uri = $4 AND used_at IS NULL AND expires_at > $1 RETURNING *`,
+          [now.toISOString(), codeHash, clientId, redirectUri],
+        )
+      )[0];
+      if (!r) return null;
+      return {
+        clientId: String(r.client_id),
+        orgId: String(r.org_id),
+        userId: String(r.user_id),
+        userEmail: r.user_email === null ? null : String(r.user_email),
+        redirectUri: String(r.redirect_uri),
+        codeChallenge: String(r.code_challenge),
+        scope: String(r.scope),
+      };
+    },
+    async createTokenPair(t) {
+      const insert = `INSERT INTO mcp_oauth_tokens (id, kind, family_id, client_id, org_id, user_id, user_email, scope, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`;
+      const common = [t.familyId, t.clientId, t.orgId, t.userId, t.userEmail, t.scope, t.now.toISOString()];
+      await rows(insert, [t.accessHash, "access", ...common, t.accessExpiresAt.toISOString()]);
+      await rows(insert, [t.refreshHash, "refresh", ...common, t.refreshExpiresAt.toISOString()]);
+    },
+    async findAccess(accessHash, now) {
+      const r = (
+        await rows(
+          `SELECT t.*, c.name AS client_name FROM mcp_oauth_tokens t JOIN mcp_oauth_clients c ON c.id = t.client_id
+            WHERE t.id = $1 AND t.kind = 'access' AND t.revoked_at IS NULL AND t.expires_at > $2`,
+          [accessHash, now.toISOString()],
+        )
+      )[0];
+      return r ? mapGrant(r) : null;
+    },
+    async takeRefresh(refreshHash, clientId, now) {
+      const r = (
+        await rows(
+          `UPDATE mcp_oauth_tokens SET used_at = $1
+            WHERE id = $2 AND kind = 'refresh' AND client_id = $3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $1
+            RETURNING *`,
+          [now.toISOString(), refreshHash, clientId],
+        )
+      )[0];
+      if (r) {
+        const client = await repo.getClient(clientId);
+        return { kind: "ok", grant: { ...mapGrant(r), clientName: client?.name ?? "" } };
+      }
+      // An already-exchanged refresh token coming back means it leaked: end the whole grant.
+      const seen = (await rows(`SELECT family_id, used_at FROM mcp_oauth_tokens WHERE id = $1 AND kind = 'refresh' AND client_id = $2`, [refreshHash, clientId]))[0];
+      if (seen && seen.used_at !== null) {
+        await repo.revokeFamily(String(seen.family_id), now);
+        return { kind: "reused" };
+      }
+      return { kind: "invalid" };
+    },
+    async revokeByToken(tokenHash, clientId, now) {
+      const r = (await rows(`SELECT family_id, client_id FROM mcp_oauth_tokens WHERE id = $1`, [tokenHash]))[0];
+      if (!r || (clientId !== null && String(r.client_id) !== clientId)) return;
+      await repo.revokeFamily(String(r.family_id), now);
+    },
+    async revokeFamily(familyId, now) {
+      await rows(`UPDATE mcp_oauth_tokens SET revoked_at = $1 WHERE family_id = $2 AND revoked_at IS NULL`, [now.toISOString(), familyId]);
+    },
+    async listGrants(orgId, userId, now) {
+      const found = await rows(
+        `SELECT t.family_id, t.client_id, t.org_id, t.user_id, t.user_email, t.scope, c.name AS client_name,
+                MIN(f.created_at) AS first_at, MAX(t.created_at) AS last_at
+           FROM mcp_oauth_tokens t
+           JOIN mcp_oauth_clients c ON c.id = t.client_id
+           JOIN mcp_oauth_tokens f ON f.family_id = t.family_id
+          WHERE t.org_id = $1 AND t.user_id = $2 AND t.kind = 'refresh' AND t.used_at IS NULL AND t.revoked_at IS NULL AND t.expires_at > $3
+          GROUP BY t.family_id, t.client_id, t.org_id, t.user_id, t.user_email, t.scope, c.name
+          ORDER BY last_at DESC`,
+        [orgId, userId, now.toISOString()],
+      );
+      return found.map((r) => ({ ...mapGrant(r), createdAt: new Date(String(r.first_at)), lastRefreshAt: new Date(String(r.last_at)) }));
+    },
+  };
+  return repo;
+}

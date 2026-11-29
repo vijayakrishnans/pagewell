@@ -12,7 +12,7 @@ the code departed from `design.md`.
 | PW4 — heavy jobs | in progress: the runner image (PW-23, #27), pdf-jobs-worker, its data, the edge and the SDK (PW-24, #28, live on stage without a runner), tools in the console and Print in the editor (PW-25). Running jobs waits on the Containers grant (WAITING W4) | #28 |
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
 | PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
-| PW7 — remote MCP | in progress: mcp-worker with API keys, the compact tools, confirmations, audit and metering (PW-35) | #44 |
+| PW7 — remote MCP | in progress: mcp-worker with API keys, the compact tools, confirmations, audit and metering (PW-35; on stage, `mcp-stage.mjs` 22 green); OAuth 2.1 for MCP clients with the console's consent page (PW-36) | #44, #45 |
 | PW8 — chat with documents | | |
 | PW9 — edit by chat | | |
 | PW10 — Spaces-lite | | |
@@ -452,6 +452,24 @@ Every done-when of PW5, on the deployed stage:
   told who asked); an API key gets `person_required`.
 - **Audit and metering per call**: `agent.tool_called` (category `mcp`; tool, client, outcome,
   document ids, never argument text) and one `mcp_calls` usage record.
+
+### D28 — OAuth 2.1 for MCP clients as built (PW-36)
+- **mcp-worker is its own authorization server**, not `workers-oauth-provider` (which needs a
+  KV namespace and wraps the whole Worker): the same endpoints on D1 (migration 261), about 400
+  lines. Protected-resource metadata (RFC 9728, also at `/mcp`'s path), authorization-server
+  metadata (RFC 8414), dynamic registration of public clients (RFC 7591; PKCE only, no secrets),
+  code with PKCE S256, refresh, revocation (RFC 7009), `iss` on the redirect (RFC 9207).
+- **Cirrus identity signs the person in; the consent page is the console's** `/mcp/authorize`:
+  `/oauth/authorize` checks the client and redirect (errors before that are shown, never
+  redirected) and sends the person there; a person not signed in goes through `/login` and comes
+  back. They choose the org; the approval is refused (404) unless files-worker lets them use the
+  drive there, the same check every tool call meets.
+- **Tokens**: codes 5 minutes and single use; access tokens 1 hour; refresh tokens 30 days, rotated
+  on every use; a reused refresh token revokes the whole grant. All stored as SHA-256 hashes.
+  Removing someone from the org cuts a live token off at once (the drive rechecks every call).
+- **Redirect URIs**: https, http to loopback only, or a reverse-domain app scheme (RFC 8252).
+- **CORS**: `/mcp` and the OAuth endpoints answer any origin without credentials (bearer tokens
+  are never ambient), so browser-based clients such as the MCP Inspector work directly.
 
 ### PW6 status (2026-11-28)
 - **Two signers complete an envelope in both orders, end to end on stage**: partly. On stage, both

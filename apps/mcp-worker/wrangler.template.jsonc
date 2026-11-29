@@ -26,7 +26,9 @@
       "vars": {
         "ENVIRONMENT": "stage",
         // The origin MCP is served on (api-edge's), for the OAuth resource metadata URL.
-        "PUBLIC_URL": "https://pagewell-api-edge-stage.vijayakrishnan12994.workers.dev"
+        "PUBLIC_URL": "https://pagewell-api-edge-stage.vijayakrishnan12994.workers.dev",
+        // OAuth's consent page lives in the console: <CONSOLE_URL>/mcp/authorize.
+        "CONSOLE_URL": "https://pagewell-web-console-next-stage.vijayakrishnan12994.workers.dev"
       },
       "d1_databases": [
         {
@@ -48,7 +50,9 @@
       "vars": {
         "ENVIRONMENT": "prod",
         // The origin MCP is served on (api-edge's), for the OAuth resource metadata URL.
-        "PUBLIC_URL": "https://pagewell-api-edge-prod.vijayakrishnan12994.workers.dev"
+        "PUBLIC_URL": "https://pagewell-api-edge-prod.vijayakrishnan12994.workers.dev",
+        // OAuth's consent page lives in the console: <CONSOLE_URL>/mcp/authorize.
+        "CONSOLE_URL": "https://pagewell-web-console-next-prod.vijayakrishnan12994.workers.dev"
       },
       "d1_databases": [
         {

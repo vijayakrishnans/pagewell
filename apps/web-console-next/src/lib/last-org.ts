@@ -20,6 +20,7 @@
 import { appConfig } from "./app-config";
 import { SOLO_MODE, orgHomePath } from "./solo-mode";
 import { pickAccountBillingOrg } from "@/components/billing/account-org";
+import { takeReturnTo } from "./mcp-authorize";
 
 // Built per call: the storage prefix is runtime config (saas-console-artifact CA1).
 const lastOrgKey = (): string => `${appConfig().storagePrefix}.last-org`;
@@ -90,6 +91,9 @@ interface PostAuthClient {
  * session context's client may not have it yet on this tick.
  */
 export async function resolvePostAuthDestination(client: PostAuthClient): Promise<string> {
+  // An MCP client's consent page that sent the person to sign in (PW7) comes first.
+  const back = takeReturnTo();
+  if (back) return back;
   try {
     const { user } = await client.auth.getProfile();
     const serverSlug = user.lastOrgSlug ?? null;

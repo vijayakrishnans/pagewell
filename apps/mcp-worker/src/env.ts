@@ -9,5 +9,7 @@ export interface Env {
   JOBS_WORKER?: Fetcher;
   /** The public origin MCP is served on (api-edge's), for the resource metadata URL. */
   PUBLIC_URL?: string;
+  /** The console's origin: OAuth's consent page is <CONSOLE_URL>/mcp/authorize. */
+  CONSOLE_URL?: string;
   ENVIRONMENT: string;
 }

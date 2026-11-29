@@ -1,0 +1,34 @@
+# Task PW-36 (milestone PW7), minted in Orunbase; contract attached from this file.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-36
+spec:
+  goal: "OAuth 2.1 authorization server for MCP clients in mcp-worker (metadata, dynamic registration, code with PKCE S256, rotating refresh, revocation), the console consent page and api-edge routes; access tokens become person-in-an-org MCP sessions."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/db-migrate
+    - default/pagewell/sdk
+    - default/pagewell/contracts
+    - apps/mcp-worker/**
+    - apps/api-edge/**
+    - apps/web-console-next/**
+    - packages/**
+    - tests/**
+    - tooling/e2e/**
+    - pnpm-lock.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-35]
+  doneWhen:
+    - tests/mcp-worker covers the whole OAuth flow and its refusals (bad redirect, wrong verifier, used code, refresh reuse, another org)
+    - On stage a scripted client registers, is approved through the console's consent API, and calls tools with its access token (mcp-stage.mjs)
+  gates: []

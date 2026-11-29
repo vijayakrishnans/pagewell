@@ -63,7 +63,8 @@ export type RouteFamily =
   | "jobs"
   | "review"
   | "sign"
-  | "mcp";
+  | "mcp"
+  | "mcp_oauth";
 
 interface BucketLimits {
   /** Bucket capacity (max tokens). */
@@ -162,6 +163,12 @@ const LIMITS: Record<RouteFamily, FamilyConfig> = {
   mcp: {
     identity: { limit: 120, windowSec: 60 },
     org: { limit: 600, windowSec: 60 },
+  },
+  // OAuth for MCP clients: registration, the token endpoint and the consent page's calls, per
+  // address (registration needs no account, so it is the one to keep small).
+  mcp_oauth: {
+    identity: { limit: 30, windowSec: 60 },
+    org: { limit: 300, windowSec: 60 },
   },
 };
 

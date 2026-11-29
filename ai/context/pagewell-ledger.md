@@ -102,7 +102,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-32 | PW6 | #39 (4122247) | done: runner sign_complete; pdfsig valid in CI; tamper caught |
 | PW-33 | PW6 | #40 (235ec7d), #41 | done: sign-worker live on stage/prod; sign-stage.mjs 39 green (completion waits on W4) |
 | PW-34 | PW6 | #42 (3be54a4), #43 | done: signing page + console envelopes; live two-signer test (one at 390 px) green |
-| PW-35 | PW7 | #44 | in review: mcp-worker (API keys, 10 tools, confirmations, audit, metering), migration 260 |
+| PW-35 | PW7 | #44 (010719f) | done: mcp-worker live on stage/prod; mcp-stage.mjs 22 green (API keys) |
+| PW-36 | PW7 | #45 | in review: OAuth 2.1 for MCP clients, consent page, migration 261 |
 
 ## Measured budgets
 

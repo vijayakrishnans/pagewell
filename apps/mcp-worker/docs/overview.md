@@ -19,5 +19,9 @@ comment on, share, sign and transform an organization's documents.
   Single use, five minutes, bound to the principal, tool and arguments; only its hash is stored.
 - **Audit and metering.** Every `tools/call` writes `agent.tool_called` (category `mcp`: tool,
   client, outcome, document ids; never argument text) and one `mcp_calls` usage record.
+- **OAuth 2.1** (`oauth.ts`): metadata at `/.well-known/oauth-protected-resource` and
+  `/.well-known/oauth-authorization-server`, dynamic registration of public clients, code with
+  PKCE S256 approved on the console's `/mcp/authorize` page for one org, one-hour access tokens,
+  rotating 30-day refresh tokens (a reused one ends the grant), revocation. Hashes only in D1.
 - **Transport.** Stateless JSON answers (no server stream: `GET` and `DELETE` are 405).
   Protocol versions 2025-11-25, 2025-06-18 and 2025-03-26. No JSON-RPC batches.

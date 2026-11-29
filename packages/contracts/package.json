@@ -28,7 +28,8 @@
     "./sharing": "./src/sharing.ts",
     "./jobs": "./src/jobs.ts",
     "./review": "./src/review.ts",
-    "./sign": "./src/sign.ts"
+    "./sign": "./src/sign.ts",
+    "./mcp": "./src/mcp.ts"
   },
   "scripts": {
     "build": "tsc --project tsconfig.build.json",

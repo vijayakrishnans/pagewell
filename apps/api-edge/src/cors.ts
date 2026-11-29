@@ -1,5 +1,6 @@
 import type { Env } from "./env";
 import { consoleWorkersDevOrigin, editorWorkersDevOrigin } from "./app-config";
+import { isOpenCorsPath, OPEN_CORS_HEADERS } from "./mcp-facade";
 
 // Deploy hostnames for `apps/web-console-next` (Next.js + opennextjs/cloudflare)
 // under the cloudflare-workers-assets-turbo composition. Per-env naming via
@@ -78,6 +79,8 @@ export function isAllowedOrigin(origin: string | null, env: Env): boolean {
 
 export function handlePreflight(request: Request, env: Env): Response | null {
   if (request.method !== "OPTIONS") return null;
+  // MCP and its OAuth endpoints answer any origin, without credentials (mcp-facade).
+  if (isOpenCorsPath(new URL(request.url).pathname)) return new Response(null, { status: 204, headers: OPEN_CORS_HEADERS });
 
   const origin = request.headers.get("origin");
   if (!isAllowedOrigin(origin, env)) {
@@ -101,6 +104,8 @@ export function handlePreflight(request: Request, env: Env): Response | null {
 export function applyCorsHeaders(response: Response, request: Request, env: Env): Response {
   const origin = request.headers.get("origin");
   if (!isAllowedOrigin(origin, env)) return response;
+  // A facade that set its own CORS policy (MCP's open one) keeps it.
+  if (response.headers.has("access-control-allow-origin")) return response;
 
   const headers = new Headers(response.headers);
   headers.set("access-control-allow-origin", origin!);

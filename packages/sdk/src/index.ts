@@ -21,6 +21,7 @@ import { MembershipsClient } from "./memberships.js";
 import { JobsClient } from "./jobs.js";
 import { ReviewClient } from "./review.js";
 import { SignClient } from "./sign.js";
+import { McpClient } from "./mcp.js";
 import { MeteringClient } from "./metering.js";
 import { NotificationsClient } from "./notifications.js";
 import { OrganizationsClient } from "./organizations.js";
@@ -43,6 +44,8 @@ export class Pagewell {
   readonly review: ReviewClient;
   /** Pagewell's e-sign (PW6). */
   readonly sign: SignClient;
+  /** Pagewell's remote MCP server (PW7): OAuth consent for MCP clients. */
+  readonly mcp: McpClient;
   readonly apiKeys: ApiKeysClient;
   readonly webhooks: WebhooksClient;
   readonly metering: MeteringClient;
@@ -66,6 +69,7 @@ export class Pagewell {
     this.jobs = new JobsClient(this.transport);
     this.review = new ReviewClient(this.transport);
     this.sign = new SignClient(this.transport);
+    this.mcp = new McpClient(this.transport);
     this.apiKeys = new ApiKeysClient(this.transport);
     this.webhooks = new WebhooksClient(this.transport);
     this.metering = new MeteringClient(this.transport);
@@ -86,6 +90,7 @@ export { FilesClient } from "./files.js";
 export { JobsClient } from "./jobs.js";
 export { ReviewClient } from "./review.js";
 export { SignClient } from "./sign.js";
+export { McpClient } from "./mcp.js";
 export { EnvironmentsClient } from "./environments.js";
 export { MembershipsClient } from "./memberships.js";
 export {
