@@ -1,0 +1,27 @@
+# Task PW-57 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-57
+spec:
+  goal: "A signing link allows at most 5 tries per code, 10 wrong codes and 10 codes sent over its life (reset only when a new link is issued), and parallel guesses cannot exceed those limits."
+  affects:
+    - default/pagewell/sign-worker
+    - default/pagewell/db-migrate
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/contracts
+    - default/pagewell/sign-worker-tests
+    - apps/sign-worker/**
+    - packages/db/**
+    - packages/contracts/**
+    - tests/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-56]
+  doneWhen:
+    - "checkOtp reserves each try atomically: 50 parallel wrong guesses on one code record at most 5 tries"
+    - after 10 wrong codes or 10 codes sent, the link takes no more codes until a new link is issued
+    - tests on a migrated SQLite and sign-worker tests pass
+  gates: []

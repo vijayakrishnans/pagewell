@@ -309,5 +309,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell editor tokens (PW11, risk PW-N) — short-lived tokens scoped to one org and one document, minted from a session, hashed",
     },
+    {
+      id: "301_sign_otp_limits",
+      context: "sign",
+      path: "301_sign_otp_limits/up.sql",
+      checksum:
+        "7bf5bea314f13c961e8c77de748927e5fac80a95095548380682df8c162c742d",
+      description:
+        "Pagewell e-sign (PW11, PW-57) — wrong codes and codes sent are counted over a signing link's life, so its email code cannot be brute-forced",
+    },
   ],
 };

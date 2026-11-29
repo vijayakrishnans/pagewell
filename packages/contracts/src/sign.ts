@@ -23,6 +23,9 @@ export const SIGN_LIMITS = {
   /** How long an email code lives. */
   otpTtlMinutes: 10,
   otpMaxAttempts: 5,
+  /** Wrong codes, and codes sent, over a signing link's life (reset only by a new link). */
+  otpMaxFailures: 10,
+  otpMaxSends: 10,
 } as const;
 
 export interface PublicEnvelopeDocument {
