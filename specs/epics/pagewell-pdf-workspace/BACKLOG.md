@@ -58,13 +58,16 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Review requests from the console (today API only), then say so on the site (N)
 - [ ] Site: point the product domain at it when there is one; a sitemap and Open Graph images (N)
 - [ ] Console: link to the help pages from the app (N)
-- [ ] Load test on stage (PW11 plan) (N)
 - [ ] Office → PDF: LibreOffice container behind a flag, or deferred with a reason (PW11 plan; needs W4) (N)
 - [ ] Prod hardening pass: the OWASP review across PW5–PW10 surfaces (spaces, MCP OAuth, assistant) (N)
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 - [ ] Console page title says "pagewell Console": brand it "Pagewell" (N)
 
 ## Platform and security
+- [ ] Comments: a new comment takes ~2.3 s (five serial calls in review-worker) — parallelize (PW-55) (N)
+- [ ] Threads list ~0.9 s p50: the document lookup and the thread query run one after another (N)
+- [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
+- [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
 - [ ] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too (defence in depth) (N)
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
@@ -79,3 +82,4 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Engine rows verified in three browsers: view, search, organize, forms (PW-50)
 - [x] Risk PW-N: the editor gets a document-scoped `pwe_` token, not the console's session (PW-51)
 - [x] Public site: landing, pricing (quotas from the contracts), help docs, MCP page, comparison (PW-53)
+- [x] Load test on stage: 10/10, numbers in the ledger (PW-54)
