@@ -114,7 +114,8 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-44 | PW9 | #54 | done: live scenarios 18/18 on stage; quoted-field fix |
 | PW-45 | PW9 | #55 | done: runner move/fill/redact-terms live; migration 280 on stage/prod; PW9 built (MCP jobs wait W4) |
 | PW-46 | PW10 | #56 (5a63aff) | done: spaces API live on stage/prod |
-| PW-47 | PW10 | #57 | in review: visitor page, console Spaces page, bridge replace() + re-pinned bundle |
+| PW-47 | PW10 | #57 (e642708) | done: visitor page + console Spaces live; bundle 513e8684 |
+| PW-48 | PW10 | #58 | done on merge: spaces-live 3× green on stage; PW10 ✅ |
 
 ## Measured budgets
 

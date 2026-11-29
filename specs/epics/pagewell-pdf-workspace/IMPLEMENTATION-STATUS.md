@@ -15,7 +15,7 @@ the code departed from `design.md`.
 | PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
 | PW9 — edit by chat | built 2026-11-29, ⛔ the MCP half of the scenarios on stage waits on W4: the agent step and catalog with version provenance (PW-42), the editor's assistant (PW-43), the live scenarios with the real model (PW-44, 18/18 over three runs), reorder / fill / redact-by-term as runner jobs for MCP (PW-45). See "PW9 status" | #52–#56 |
-| PW10 — Spaces-lite | in progress: spaces, links, guest Ask with citations, views (PW-46, live); the visitor's page and the console's Spaces page (PW-47) | #56, #57 |
+| PW10 — Spaces-lite | ✅ done 2026-11-29: spaces, links, guest Ask with citations, views (PW-46); the visitor's page and the console's Spaces page with the bridge `replace()` (PW-47). Both done-when met on stage (see "PW10 status") | #56–#58 |
 | PW11 — prod, docs, launch | | |
 
 ## Departures from the design
@@ -586,6 +586,19 @@ Every done-when of PW5, on the deployed stage:
   read, pages cited.
 - **The editor bundle was rebuilt** for the bridge change (the Rust lane, dispatched on the branch)
   and re-pinned.
+
+### PW10 status (2026-11-29)
+- **A space made from 3 documents is shared by link; a guest asks a question and gets cited
+  answers only from those documents**: done. `tests/editor-e2e` › `spaces-live` on stage (3 runs
+  green): the owner makes a space of three generated documents and a link; a fresh browser with no
+  account opens `/space/<token>`, asks "How much does the Pro plan cost per seat?", and the answer
+  cites Pricing.pdf page 1 with the page shown highlighted; a fourth document in the org with the
+  same words ("Internal costs") is never cited. `tests/ai-worker` proves its text never reaches the
+  model.
+- **The owner sees the guest's view**: done. The same run checks the views API (opened, viewed a
+  document, asked with the cited pages, all within the space) and the console's space page: the
+  visitor "Gina", "Read: Pricing.pdf, Security.pdf", "Answers cited: Pricing.pdf p. 1". Questions
+  themselves are never stored.
 
 ### PW9 status (2026-11-29)
 - **The scripted scenarios pass in the editor**: done. Mocked, on the real engine in Chromium

@@ -1,0 +1,15 @@
+# Task PW-48 (milestone PW10), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-48
+spec:
+  goal: "Close PW10: the status record of its done-when with the live spaces evidence."
+  affects:
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-47]
+  doneWhen:
+    - IMPLEMENTATION-STATUS records PW10 done with evidence for each done-when
+  gates: []
