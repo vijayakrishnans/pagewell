@@ -35,6 +35,8 @@ const DOC_ID = /^\/edit\/([A-Za-z0-9_-]{1,64})\/?$/;
 const LINK = /^\/l\/([A-Za-z0-9_-]{20,128})\/?$/;
 // A signing link (PW6): the signer's page, no account; the token is checked by sign-worker.
 const SIGN = /^\/s\/([A-Za-z0-9_-]{20,100})\/?$/;
+// A space (PW10): a visitor's page, no account; the token is checked by ai-worker.
+const SPACE = /^\/space\/([A-Za-z0-9_-]{32,100})\/?$/;
 
 // The editor runs as wasm and draws on a canvas; it loads nothing from other origins, and
 // talks only to its own origin and the drive API.
@@ -75,7 +77,7 @@ export default {
       return Response.json({ ok: true, service: "editor-web" });
     }
 
-    if (DOC_ID.test(path) || LINK.test(path) || SIGN.test(path)) {
+    if (DOC_ID.test(path) || LINK.test(path) || SIGN.test(path) || SPACE.test(path)) {
       // `/editor`, not `/editor.html`: the assets' html handling redirects the latter.
       const page = await env.ASSETS.fetch(new URL("/editor", url));
       if (!page.ok) return page;

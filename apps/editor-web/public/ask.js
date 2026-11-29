@@ -37,6 +37,47 @@ export function answerNodes(answer, citations, onCite) {
 
 const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
+/** Show a citation's page in `preview`, rendered by the engine, its sentence highlighted (72 dpi: one pixel per point). */
+export async function showCitationIn(preview, automation, c) {
+  preview.hidden = false;
+  preview.replaceChildren(el("p", { class: "muted" }, `Page ${c.page}…`));
+  let png = null;
+  let rects = [];
+  try {
+    const r = await automation({ tool: "page_render", args: { page: c.page, dpi: 72 } });
+    png = r.result?.find?.((x) => x?.type === "image/png" && typeof x.data === "string")?.data ?? null;
+  } catch {
+    /* shown without the picture */
+  }
+  for (const query of [c.quote, c.quote.slice(0, 80)]) {
+    if (rects.length || !query.trim()) continue;
+    try {
+      const f = await automation({ tool: "text_find", args: { query, start_page: c.page, limit: 1, stop_at_limit: true } });
+      const m = f.result?.[0]?.matches?.[0];
+      if (m && m.page === c.page) rects = m.rects ?? [];
+    } catch {
+      /* no highlight */
+    }
+  }
+  const caption = el("p", { class: "ask-quote" }, el("strong", {}, `${c.documentName} · page ${c.page}`), ` — “${c.quote}”`);
+  if (!png) {
+    preview.replaceChildren(caption);
+    return;
+  }
+  const img = el("img", { alt: `Page ${c.page} of ${c.documentName}`, src: URL.createObjectURL(new Blob([fromBase64(png)], { type: "image/png" })) });
+  const frame = el("div", { class: "ask-page", "data-page": String(c.page) }, img);
+  img.addEventListener("load", () => {
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    for (const [x0, y0, x1, y1] of rects) {
+      frame.append(el("div", { class: "ask-mark", style: `left:${(x0 / w) * 100}%;top:${(y0 / h) * 100}%;width:${((x1 - x0) / w) * 100}%;height:${((y1 - y0) / h) * 100}%` }));
+    }
+    URL.revokeObjectURL(img.src);
+  });
+  preview.replaceChildren(caption, frame);
+  preview.scrollIntoView({ block: "nearest" });
+}
+
 /**
  * Start Ask for an open drive document. `cloud` is openFromDrive's handle; `automation` runs an
  * engine tool on the open document (page_render, text_find).
@@ -69,46 +110,7 @@ export function startAsk({ cloud, automation }) {
     }
   });
 
-  /** Show a citation's page with its sentence highlighted (72 dpi: one pixel per point). */
-  async function showCitation(c) {
-    preview.hidden = false;
-    preview.replaceChildren(el("p", { class: "muted" }, `Page ${c.page}…`));
-    let png = null;
-    let rects = [];
-    try {
-      const r = await automation({ tool: "page_render", args: { page: c.page, dpi: 72 } });
-      png = r.result?.find?.((x) => x?.type === "image/png" && typeof x.data === "string")?.data ?? null;
-    } catch {
-      /* shown without the picture */
-    }
-    for (const query of [c.quote, c.quote.slice(0, 80)]) {
-      if (rects.length || !query.trim()) continue;
-      try {
-        const f = await automation({ tool: "text_find", args: { query, start_page: c.page, limit: 1, stop_at_limit: true } });
-        const m = f.result?.[0]?.matches?.[0];
-        if (m && m.page === c.page) rects = m.rects ?? [];
-      } catch {
-        /* no highlight */
-      }
-    }
-    const caption = el("p", { class: "ask-quote" }, el("strong", {}, `Page ${c.page}`), ` — “${c.quote}”`);
-    if (!png) {
-      preview.replaceChildren(caption);
-      return;
-    }
-    const img = el("img", { alt: `Page ${c.page} of ${c.documentName}`, src: URL.createObjectURL(new Blob([fromBase64(png)], { type: "image/png" })) });
-    const frame = el("div", { class: "ask-page", "data-page": String(c.page) }, img);
-    img.addEventListener("load", () => {
-      const w = img.naturalWidth;
-      const h = img.naturalHeight;
-      for (const [x0, y0, x1, y1] of rects) {
-        frame.append(el("div", { class: "ask-mark", style: `left:${(x0 / w) * 100}%;top:${(y0 / h) * 100}%;width:${((x1 - x0) / w) * 100}%;height:${((y1 - y0) / h) * 100}%` }));
-      }
-      URL.revokeObjectURL(img.src);
-    });
-    preview.replaceChildren(caption, frame);
-    preview.scrollIntoView({ block: "nearest" });
-  }
+  const showCitation = (c) => showCitationIn(preview, automation, c);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

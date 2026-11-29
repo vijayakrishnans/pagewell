@@ -33,6 +33,21 @@
     <main class="stage">
       <canvas id="editor" tabindex="0" aria-label="PDF editor"></canvas>
     </main>
+    <aside id="space" class="side" hidden aria-label="Space">
+      <h2 id="space-name" class="sign-title"></h2>
+      <p id="space-from" class="muted"></p>
+      <p id="space-summary" class="sign-message" hidden></p>
+      <ul id="space-docs" class="space-docs" aria-label="Documents"></ul>
+      <form id="space-form" class="comment-form">
+        <label for="space-question">Ask about these documents</label>
+        <textarea id="space-question" rows="2" maxlength="2000" required></textarea>
+        <input id="space-visitor" type="text" maxlength="100" placeholder="Your name (optional, shown to the owner)" aria-label="Your name (optional)">
+        <button class="button primary" type="submit">Ask</button>
+      </form>
+      <p class="muted small">Answers come only from these documents, with the pages they used. The owner sees which documents you open and which pages answers cite, not what you ask.</p>
+      <div id="space-preview" class="ask-preview" hidden aria-live="polite"></div>
+      <ul id="space-log" class="threads" aria-label="Answers"></ul>
+    </aside>
     <aside id="sign" class="side" hidden aria-label="Sign">
       <h2 id="sign-title" class="sign-title"></h2>
       <p id="sign-from" class="muted"></p>
