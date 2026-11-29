@@ -677,6 +677,30 @@ Every done-when of PW5, on the deployed stage:
   `invalid` (pdfcraft).
 - PW6 gets its ✅ when the first item passes on stage after W4.
 
+## OWASP review of PW5–PW10 (PW11, 2026-11-29)
+A review independent of the code's author read the comments and rooms, e-sign, MCP and its
+OAuth server, Ask, the assistant, spaces and the editor's rendering. Findings and where each went:
+
+| # | Finding | OWASP | Status |
+|---|---|---|---|
+| 1 | Signer email code: the per-code count reset with every new code, and a check-then-count let parallel guesses past five | A07 | **Fixed in PW-57**: tries reserved atomically; 10 wrong codes and 10 codes per link, reset only by a new link |
+| 2 | MCP confirmations go back to the agent, so text in a document could make it confirm its own share or signature request | A04/A01 | Next: PW-58, confirmation by the person, out of band |
+| 3 | Space visitors spend the org's daily questions, so a link holder can use them all up | A04 | Backlog: a cap per space |
+| 4 | The edge's idempotency replay is keyed by route shape, not by caller or link token | A01 | Backlog: key by actor or token hash (the platform's H3 fix) |
+| 5 | A live-room socket keeps receiving after the person's access is revoked | A01 | Backlog: re-check access, or tickets that expire sockets |
+| 6 | The OAuth authorize endpoint redirects an unknown-but-registered client's errors without the person | A01 | Backlog: show an error page instead of redirecting |
+| 7 | The editor assistant's `add_comment` needs no confirmation | A04 | Backlog: confirm, or strip mentions from agent comments |
+| 8 | Space links never expire by default; the space is not re-checked against the creator's share right | A01 | Backlog: 30-day default, re-check `files.share` |
+| 9 | A reused OAuth code does not revoke tokens already issued from it | A07 | Backlog |
+| 10 | Link tokens in URL paths reach Workers logs if observability is on | A09 | Backlog: check the setting; redact |
+| 11 | The provenance header is the client's claim | — | Accepted: attribution only, sanitised |
+
+Checked and sound: org scoping and 404s in every review, sign, MCP, AI and spaces handler;
+single-use hashed tickets, links, codes and confirmations; PKCE S256 only, exact redirect URIs,
+rotating refresh with family revocation; spaces read as the creator and only their documents;
+no tool calls for visitors; questions not stored; editor rendering uses text nodes only; no
+secrets or document text in logs; no fetches to URLs from input.
+
 ## OWASP review of PW2–PW4 (PW-26, 2026-11-28)
 Asked for by the user for every build from now on; each PR states the areas it touches.
 - **A01 Broken access control.** Every drive, sharing and jobs route decides from org role and

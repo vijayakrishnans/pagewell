@@ -2,7 +2,7 @@ import { SIGN_LIMITS, type EnvelopeInput, type FieldKind, type SigningSession } 
 import { LINK_MAX_DAYS } from "@saas/contracts/sharing";
 import { createSqlExecutor } from "@saas/db/d1";
 import { createEventsRepository } from "@saas/db/events";
-import { createSignRepository, currentWave, OTP_MAX_ATTEMPTS, type DraftInput, type Envelope, type FieldValue, type SignRepository, type Signer } from "@saas/db/sign";
+import { createSignRepository, currentWave, OTP_MAX_ATTEMPTS, OTP_MAX_FAILURES, type DraftInput, type Envelope, type FieldValue, type SignRepository, type Signer } from "@saas/db/sign";
 import type { Uuid } from "@saas/db/ids";
 import { sha256Hex, verifyChain, type EvidenceEvent } from "@saas/shared/evidence";
 import { audit } from "./audit.js";
@@ -314,6 +314,10 @@ async function sendCode(c: SignCtx): Promise<Response> {
   if (c.now.getTime() - sentAt < CODE_RESEND_MS) return fail("rate_limited", "A code was sent a moment ago", 429, c.requestId);
   const code = newCode();
   const r = await c.repo.setOtp(c.orgId, c.signer.id as Uuid, await hashCode(c.signer.id, code), new Date(c.now.getTime() + SIGN_LIMITS.otpTtlMinutes * 60_000));
+  if (!r.ok && r.error.kind === "conflict") {
+    await record(c.repo, c.orgId, c.envelope.id as Uuid, "signer.code_locked", { signer: toPublic("sgn", c.signer.id), ip: c.meta.ip }, c.now);
+    return fail("rate_limited", "Too many codes for this link. Ask the sender to send it to you again.", 429, c.requestId);
+  }
   if (!r.ok) return notFound(c.requestId);
   await record(c.repo, c.orgId, c.envelope.id as Uuid, "signer.code_sent", { signer: toPublic("sgn", c.signer.id), email: c.signer.email }, c.now);
   await notify(c.env, { orgId: c.orgId, actor: signerActor(c), requestId: c.requestId }, "sign.code", c.signer.email, { code, title: c.envelope.title, minutes: SIGN_LIMITS.otpTtlMinutes }, [toPublic("sgn", c.signer.id), String(c.now.getTime())]);
@@ -328,7 +332,11 @@ async function verifyCode(c: SignCtx, request: Request): Promise<Response> {
   if (!r.ok) return notFound(c.requestId);
   const { matched, signer } = r.value;
   await record(c.repo, c.orgId, c.envelope.id as Uuid, matched ? "signer.verified" : "signer.code_failed", { signer: toPublic("sgn", c.signer.id), ip: c.meta.ip, ...(matched ? {} : { attempts: signer.otpAttempts }) }, c.now);
-  if (!matched) return fail("validation_failed", "That code is wrong or has expired", 422, c.requestId, { attemptsLeft: signer.otpExpiresAt && signer.otpAttempts < OTP_MAX_ATTEMPTS ? OTP_MAX_ATTEMPTS - signer.otpAttempts : 0 });
+  if (!matched) {
+    const locked = signer.otpFailures >= OTP_MAX_FAILURES;
+    const attemptsLeft = locked || !signer.otpExpiresAt ? 0 : Math.max(0, Math.min(OTP_MAX_ATTEMPTS - signer.otpAttempts, OTP_MAX_FAILURES - signer.otpFailures));
+    return fail("validation_failed", locked ? "Too many wrong codes for this link. Ask the sender to send it to you again." : "That code is wrong or has expired", 422, c.requestId, { attemptsLeft, ...(locked ? { locked: true } : {}) });
+  }
   return ok({ verified: true }, c.requestId);
 }
 

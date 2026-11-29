@@ -36,6 +36,10 @@ export interface Signer {
   tokenExpiresAt: Date | null;
   otpExpiresAt: Date | null;
   otpAttempts: number;
+  /** Wrong codes over this link's life. */
+  otpFailures: number;
+  /** Codes sent over this link's life. */
+  otpSends: number;
   verifiedAt: Date | null;
   notifiedAt: Date | null;
   viewedAt: Date | null;
@@ -147,6 +151,17 @@ export interface SignRepository {
 
 const DAY_MS = 86_400_000;
 export const OTP_MAX_ATTEMPTS = 5;
+/** Over a signing link's life (PW-57): wrong codes, and codes sent. */
+export const OTP_MAX_FAILURES = 10;
+export const OTP_MAX_SENDS = 10;
+
+/** Two hex hashes compared without an early exit. */
+function sameHash(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
 
 const date = (v: unknown) => new Date(v as string);
 const dateOrNull = (v: unknown) => (v ? new Date(v as string) : null);
@@ -173,6 +188,8 @@ const mapSigner = (r: SqlRow): Signer => ({
   tokenExpiresAt: r.token_hash ? dateOrNull(r.token_expires_at) : null,
   otpExpiresAt: dateOrNull(r.otp_expires_at),
   otpAttempts: Number(r.otp_attempts ?? 0),
+  otpFailures: Number(r.otp_failures ?? 0),
+  otpSends: Number(r.otp_sends ?? 0),
   verifiedAt: dateOrNull(r.verified_at),
   notifiedAt: dateOrNull(r.notified_at),
   viewedAt: dateOrNull(r.viewed_at),
@@ -381,7 +398,7 @@ export function createSignRepository(executor: SqlExecutor): SignRepository {
       try {
         const r = await one(
           `UPDATE sign_signers SET token_hash = $3, token_expires_at = $4, status = CASE WHEN status = 'viewed' THEN 'viewed' ELSE 'notified' END,
-                  notified_at = $5, otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0
+                  notified_at = $5, otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_failures = 0, otp_sends = 0
            WHERE org_id = $1 AND id = $2 AND status IN ('pending', 'notified', 'viewed')
              AND EXISTS (SELECT 1 FROM sign_envelopes e WHERE e.org_id = $1 AND e.id = sign_signers.envelope_id AND e.status = 'sent')
            RETURNING *`,
@@ -422,12 +439,17 @@ export function createSignRepository(executor: SqlExecutor): SignRepository {
 
     async setOtp(orgId, signerId, otpHash, expiresAt) {
       try {
+        // At most OTP_MAX_SENDS codes, and none once OTP_MAX_FAILURES wrong ones were tried, over
+        // the link's life (PW-57); a new link resets both.
         const r = await one(
-          `UPDATE sign_signers SET otp_hash = $3, otp_expires_at = $4, otp_attempts = 0
-           WHERE org_id = $1 AND id = $2 AND status IN ('notified', 'viewed') AND token_hash IS NOT NULL RETURNING *`,
+          `UPDATE sign_signers SET otp_hash = $3, otp_expires_at = $4, otp_attempts = 0, otp_sends = otp_sends + 1
+           WHERE org_id = $1 AND id = $2 AND status IN ('notified', 'viewed') AND token_hash IS NOT NULL
+             AND otp_sends < ${OTP_MAX_SENDS} AND otp_failures < ${OTP_MAX_FAILURES} RETURNING *`,
           [orgId, signerId, otpHash, iso(expiresAt)],
         );
-        return r ? { ok: true, value: mapSigner(r) } : notFound;
+        if (r) return { ok: true, value: mapSigner(r) };
+        const s = await signer(orgId, signerId);
+        return s && (s.otpSends >= OTP_MAX_SENDS || s.otpFailures >= OTP_MAX_FAILURES) ? conflict("otp_locked") : notFound;
       } catch (err) {
         return fail(err instanceof Error ? err.message : String(err));
       }
@@ -435,17 +457,31 @@ export function createSignRepository(executor: SqlExecutor): SignRepository {
 
     async checkOtp(orgId, signerId, otpHash, now) {
       try {
-        // A match: verified, the code spent. Otherwise count the try; the fifth wrong one spends it.
-        const hit = await one(
-          `UPDATE sign_signers SET verified_at = $4, otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0
-           WHERE org_id = $1 AND id = $2 AND otp_hash = $3 AND otp_expires_at > $4 AND otp_attempts < ${OTP_MAX_ATTEMPTS} RETURNING *`,
-          [orgId, signerId, otpHash, iso(now)],
+        // Reserve the try first, in one statement (PW-57): however many guesses arrive at once,
+        // only OTP_MAX_ATTEMPTS per code and OTP_MAX_FAILURES per link get past this line.
+        const tried = await one(
+          `UPDATE sign_signers SET otp_attempts = otp_attempts + 1, otp_failures = otp_failures + 1
+           WHERE org_id = $1 AND id = $2 AND otp_hash IS NOT NULL AND otp_expires_at > $3
+             AND otp_attempts < ${OTP_MAX_ATTEMPTS} AND otp_failures < ${OTP_MAX_FAILURES} RETURNING *`,
+          [orgId, signerId, iso(now)],
         );
-        if (hit) return { ok: true, value: { matched: true, signer: mapSigner(hit) } };
+        if (!tried) {
+          const s = await signer(orgId, signerId);
+          return s ? { ok: true, value: { matched: false, signer: s } } : notFound;
+        }
+        if (sameHash(String(tried.otp_hash ?? ""), otpHash)) {
+          // Right: verified, the code spent, and this try was not a failure after all.
+          const hit = await one(
+            `UPDATE sign_signers SET verified_at = $4, otp_hash = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_failures = MAX(otp_failures - 1, 0)
+             WHERE org_id = $1 AND id = $2 AND otp_hash = $3 RETURNING *`,
+            [orgId, signerId, otpHash, iso(now)],
+          );
+          if (hit) return { ok: true, value: { matched: true, signer: mapSigner(hit) } };
+        }
+        // Wrong: the last allowed try spends the code.
         const miss = await one(
-          `UPDATE sign_signers SET otp_attempts = otp_attempts + 1,
-                  otp_hash = CASE WHEN otp_attempts + 1 >= ${OTP_MAX_ATTEMPTS} THEN NULL ELSE otp_hash END
-           WHERE org_id = $1 AND id = $2 AND otp_hash IS NOT NULL RETURNING *`,
+          `UPDATE sign_signers SET otp_hash = CASE WHEN otp_attempts >= ${OTP_MAX_ATTEMPTS} OR otp_failures >= ${OTP_MAX_FAILURES} THEN NULL ELSE otp_hash END
+           WHERE org_id = $1 AND id = $2 RETURNING *`,
           [orgId, signerId],
         );
         const s = miss ? mapSigner(miss) : await signer(orgId, signerId);

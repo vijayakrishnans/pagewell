@@ -131,6 +131,14 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | postcss advisory (via Next) | differently | It is Next's build-time CSS tooling | — | Not in the deployed Worker | When Next updates it |
 | Console CSP allows inline scripts | partial | Next's runtime inlines its bootstrap | Nonce-based script CSP | Self-only scripts, no eval, no plugins, no framing | Later, with a nonce middleware |
 
+## Security (OWASP review of PW5–PW10, PW11)
+
+| Gap | Status | Why | What is missing | What was done instead | Lands |
+|---|---|---|---|---|---|
+| Signer code brute force | closed (PW-57) | The per-code count reset with each code | — | Atomic tries; 10 wrong and 10 sent per link | Done |
+| MCP self-confirmation | open | The token goes back to the agent | Confirmation by the person, out of band | Confirmations are single-use, hashed, bound to the arguments | PW-58 |
+| Lower findings 3–10 | open | Found in the review | See IMPLEMENTATION-STATUS, "OWASP review of PW5–PW10" | — | BACKLOG |
+
 ## Outside the code
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |

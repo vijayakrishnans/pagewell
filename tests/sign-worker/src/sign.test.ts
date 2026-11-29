@@ -195,6 +195,28 @@ describe("signing", () => {
   });
 });
 
+describe("email codes cannot be guessed (PW-57)", () => {
+  it("ten wrong codes lock the link; no more codes are sent until the sender resends it", async () => {
+    const w = setup();
+    const { env, links, ann } = await draftAndSend(w);
+    let tok = links[ann.id]!;
+    const wrongFor = (code: string) => (code === "000000" ? "111111" : "000000");
+    for (let round = 0; round < 2; round++) {
+      const code = (await json(await w.signer("POST", tok, "/code"))).data.delivery.code as string;
+      for (let i = 0; i < 5; i++) expect((await w.signer("POST", tok, "/verify", { code: wrongFor(code) })).status).toBe(422);
+      w.advance(31_000);
+    }
+    const locked = await json(await w.signer("POST", tok, "/verify", { code: "123456" }));
+    expect(locked.error?.details).toMatchObject({ attemptsLeft: 0, locked: true });
+    expect((await w.signer("POST", tok, "/code")).status).toBe(429);
+    // The sender sends it again: a new link, a fresh start.
+    const resent = await json(await w.request("POST", `${A}/envelopes/${env.id}/resend`, { user: ALICE, email: AE }));
+    tok = (resent.data.delivery?.links ?? []).find((l: { signerId: string }) => l.signerId === ann.id).url.split("/s/")[1];
+    const code = (await json(await w.signer("POST", tok, "/code"))).data.delivery.code as string;
+    expect((await w.signer("POST", tok, "/verify", { code })).status).toBe(200);
+  });
+});
+
 describe("ending early", () => {
   it("a decline closes the envelope, tells the sender, and kills every link; a void tells the signers", async () => {
     const w = setup();

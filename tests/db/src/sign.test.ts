@@ -73,6 +73,14 @@ const verify = async (signer: Uuid, token = `t-${signer}`) => {
   expect(ok(await repo.checkOtp(ORG_A, signer, `otp-${signer}`, at(3))).matched).toBe(true);
 };
 
+describe("migration 301_sign_otp_limits", () => {
+  it("is in the manifest under sign, with the on-disk checksum", () => {
+    const entry = manifest.migrations.find((m) => m.id === "301_sign_otp_limits");
+    expect(entry?.context).toBe("sign");
+    expect(entry?.checksum).toBe(createHash("sha256").update(readFileSync(resolve(MIGRATIONS_ROOT, "301_sign_otp_limits/up.sql"), "utf8")).digest("hex"));
+  });
+});
+
 describe("migration 250_sign_core", () => {
   it("is in the manifest under sign, with the on-disk checksum", () => {
     const entry = manifest.migrations.find((m) => m.id === "250_sign_core");
@@ -122,6 +130,49 @@ describe("links and email codes", () => {
     // An expired code does not verify.
     ok(await repo.setOtp(ORG_A, s1, "late", at(8)));
     expect(ok(await repo.checkOtp(ORG_A, s1, "late", at(9))).matched).toBe(false);
+  });
+
+  it("guesses made at once still get only five tries at a code (PW-57)", async () => {
+    const { s1 } = await sent();
+    ok(await repo.issueToken(ORG_A, s1, "tok-race", at(14 * DAY), at(2)));
+    ok(await repo.setOtp(ORG_A, s1, "right", at(15)));
+    // 49 wrong guesses and the right one, all at once: before PW-57 every guess was compared
+    // before any miss was counted, so the right one got through.
+    const guesses = [...Array.from({ length: 49 }, (_, i) => `wrong-${i}`), "right"];
+    const results = await Promise.all(guesses.map((g) => repo.checkOtp(ORG_A, s1, g, at(3))));
+    expect(results.every((r) => r.ok && !r.value.matched)).toBe(true);
+    const after = ok(await repo.signerByToken("tok-race", at(3))).signer;
+    expect(after.otpAttempts).toBe(5);
+    expect(after.otpFailures).toBe(5);
+    // The code is spent: even the right one no longer verifies.
+    expect(ok(await repo.checkOtp(ORG_A, s1, "right", at(3))).matched).toBe(false);
+  });
+
+  it("ten wrong codes over a link's life lock it until a new link is issued (PW-57)", async () => {
+    const { s1 } = await sent();
+    ok(await repo.issueToken(ORG_A, s1, "tok-life", at(14 * DAY), at(2)));
+    for (let round = 0; round < 2; round++) {
+      ok(await repo.setOtp(ORG_A, s1, `code-${round}`, at(30)));
+      for (let i = 0; i < 5; i++) ok(await repo.checkOtp(ORG_A, s1, "wrong", at(3)));
+    }
+    expect(ok(await repo.signerByToken("tok-life", at(3))).signer.otpFailures).toBe(10);
+    // No new code, and a code cannot be tried.
+    expect(await repo.setOtp(ORG_A, s1, "code-2", at(30))).toMatchObject({ ok: false, error: { kind: "conflict" } });
+    expect(ok(await repo.checkOtp(ORG_A, s1, "code-2", at(3))).matched).toBe(false);
+    // The sender sends the link again: a fresh start.
+    ok(await repo.issueToken(ORG_A, s1, "tok-life-2", at(14 * DAY), at(4)));
+    ok(await repo.setOtp(ORG_A, s1, "code-3", at(30)));
+    expect(ok(await repo.checkOtp(ORG_A, s1, "code-3", at(5))).matched).toBe(true);
+  });
+
+  it("at most ten codes are sent per link; a right code does not count as a failure (PW-57)", async () => {
+    const { s1 } = await sent();
+    ok(await repo.issueToken(ORG_A, s1, "tok-sends", at(14 * DAY), at(2)));
+    ok(await repo.setOtp(ORG_A, s1, "c0", at(30)));
+    expect(ok(await repo.checkOtp(ORG_A, s1, "c0", at(3))).matched).toBe(true);
+    expect(ok(await repo.signerByToken("tok-sends", at(3))).signer.otpFailures).toBe(0);
+    for (let i = 1; i < 10; i++) ok(await repo.setOtp(ORG_A, s1, `c${i}`, at(30)));
+    expect(await repo.setOtp(ORG_A, s1, "c10", at(30))).toMatchObject({ ok: false, error: { kind: "conflict" } });
   });
 });
 
