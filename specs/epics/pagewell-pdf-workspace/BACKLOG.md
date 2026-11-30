@@ -68,7 +68,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
-- [ ] Live rooms: drop a revoked person at once (files-worker tells the room on revoke) instead of within 5 minutes (N)
+- [x] Live rooms: drop a revoked person at once — PW-74: a grant, role, move or trash change on a document re-checks its room immediately (org-wide changes still wait for the 5-minute round)
 - [x] Spaces: re-check the creator's share right when a visitor opens the space (review #8) — PW-65
 - [x] Workers logs: confirm observability settings; redact tokens in paths (review #10) — PW-66: invocation logs off on every worker
 - [x] tests/config-worker: two service-binding checks failed since PW2 (#17) — PW-72 declared the edges (advisory on stage and prod, so deploy order is unchanged)

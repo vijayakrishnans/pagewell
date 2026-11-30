@@ -13,6 +13,7 @@ import { replayOrExecute } from "./idempotency.js";
 import { resolveActor } from "./resolve-actor.js";
 import { createTimings } from "@saas/contracts/timing";
 import { startTextJob, uploaded } from "./text-on-upload.js";
+import { recheckRoom, sharingChanged } from "./room-recheck.js";
 
 const FILES_RE = /^\/v1\/organizations\/[^/]+\/(?:folders|documents|uploads|trash|quota|guests)(?:\/[^?#]*)?$/;
 const SHARED_WITH_ME = "/v1/me/shared";
@@ -111,6 +112,9 @@ export async function handleFilesRoute(request: Request, env: Env, requestId: st
         const made = await uploaded(request.method, pathname, res);
         if (made) ctx.waitUntil(startTextJob(env, sessionResult, made, requestId));
       }
+      // Sharing changed on one document: its live room re-checks who may stay, now (PW-74).
+      const changed = ctx && env.REVIEW_WORKER ? sharingChanged(request.method, pathname, res.status) : null;
+      if (changed) ctx!.waitUntil(recheckRoom(env, sessionResult, changed, requestId));
       endTotal();
       return withEdgeTimings(res, requestId, "edge.files", timings);
     } catch {
