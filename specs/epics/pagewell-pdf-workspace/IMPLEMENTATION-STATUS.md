@@ -690,7 +690,7 @@ OAuth server, Ask, the assistant, spaces and the editor's rendering. Findings an
 | 5 | A live-room socket keeps receiving after the person's access is revoked | A01 | Backlog: re-check access, or tickets that expire sockets |
 | 6 | The OAuth authorize endpoint redirects an unknown-but-registered client's errors without the person | A01 | **Fixed in PW-60**: an error page, never a redirect, before consent |
 | 7 | The editor assistant's `add_comment` needs no confirmation | A04 | **Fixed in PW-60**: `add_comment` asks first |
-| 8 | Space links never expire by default; the space is not re-checked against the creator's share right | A01 | **Fixed in PW-60** (expiry): links default to 30 days; re-checking the creator's share right stays in the backlog |
+| 8 | Space links never expire by default; the space is not re-checked against the creator's share right | A01 | **Fixed**: links default to 30 days (PW-60); a visitor sees, opens and asks about only the documents the creator may still share, checked on every request (PW-65) |
 | 9 | A reused OAuth code does not revoke tokens already issued from it | A07 | **Fixed in PW-60**: a reused code ends the grant it made (migration 303) |
 | 10 | Link tokens in URL paths reach Workers logs if observability is on | A09 | Backlog: check the setting; redact |
 | 11 | The provenance header is the client's claim | — | Accepted: attribution only, sanitised |

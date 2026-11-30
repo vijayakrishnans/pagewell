@@ -113,6 +113,34 @@ describe("spaces: a visitor with the link", () => {
     expect(w.ai.prompts.join("\n")).not.toContain("margin target");
   });
 
+  it("a visitor sees only what the creator may still share: a downgraded creator's space goes dark (review #8)", async () => {
+    const w = setup();
+    const CARL = "usr_dddddddddddddddddddddddddddddddd";
+    w.files.directory.add(CARL, ORG_A, "viewer");
+    const ids: string[] = [];
+    for (const d of DOCS) ids.push(await upload(w, d));
+    // Alice lets Carl edit the documents (an editor who is a member may share them).
+    const grant = async (doc: string, role: string) => w.files.request("POST", `/v1/organizations/${A}/documents/${doc}/grants`, { user: ALICE, json: { userId: CARL, role, notify: false } });
+    for (const id of ids) expect((await grant(id, "editor")).status).toBe(201);
+    const created = await w.owner("POST", `/v1/organizations/${A}/spaces`, CARL, { name: "Carl's room", documentIds: ids });
+    expect(created.status).toBe(201);
+    const space = (await json(created)).data.space;
+    const token = (await json(await w.owner("POST", `/v1/organizations/${A}/spaces/${space.id}/links`, CARL, {}))).data.token as string;
+    expect((await json(await w.guest("GET", `/v1/spaces/${token}`))).data.documents).toHaveLength(3);
+
+    // Carl is taken down to viewer on the first document: he can still read it, but not share it.
+    await grant(ids[0]!, "viewer");
+    const after = (await json(await w.guest("GET", `/v1/spaces/${token}`))).data.documents.map((d: Json) => d.name);
+    expect(after).toEqual(["Security.pdf", "Roadmap.pdf"]);
+    expect((await w.guest("GET", `/v1/spaces/${token}/documents/${ids[0]}/content`, { visitor: VISITOR })).status).toBe(404);
+    expect((await w.guest("GET", `/v1/spaces/${token}/documents/${ids[1]}/content`, { visitor: VISITOR })).status).toBe(200);
+    const asked = await w.guest("POST", `/v1/spaces/${token}/ask`, { visitor: VISITOR, body: { question: "How much does the Pro plan cost per seat?" } });
+    expect(asked.status).toBe(200);
+    expect((await json(asked)).data.citations.every((c: Json) => c.documentId !== ids[0])).toBe(true);
+    // The owner still sees every document they can read in their own view.
+    expect((await json(await w.owner("GET", `/v1/organizations/${A}/spaces/${space.id}`, CARL))).data.space.documents).toHaveLength(3);
+  });
+
   it("revoked, expired and deleted are all 404; a trashed document leaves the space", async () => {
     const w = setup();
     const { ids, space, token, link } = await spaceWithLink(w);

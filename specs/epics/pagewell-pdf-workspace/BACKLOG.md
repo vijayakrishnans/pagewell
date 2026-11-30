@@ -65,7 +65,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [ ] Live rooms: drop sockets whose access was revoked (review #5) (N)
-- [ ] Spaces: re-check the creator's share right when a visitor opens the space (review #8) (N)
+- [x] Spaces: re-check the creator's share right when a visitor opens the space (review #8) — PW-65
 - [ ] Workers logs: confirm observability settings; redact tokens in paths (review #10) (N)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
