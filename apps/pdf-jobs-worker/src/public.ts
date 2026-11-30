@@ -13,7 +13,7 @@ export function publicJob(j: Job): PublicJob {
     version: j.inputs.length === 1 ? j.inputs[0]!.version : null,
     output: j.outputMode,
     result: j.result
-      ? { documents: j.result.documents.map((d) => ({ id: toPublic("doc", d.docId), version: d.version })), files: j.result.files.map((f) => ({ name: f.name, type: f.type, size: f.size })) }
+      ? { documents: j.result.documents.map((d) => ({ id: toPublic("doc", d.docId), version: d.version })), files: j.result.files.map((f) => ({ name: f.name, type: f.type, size: f.size })), ...(j.result.textStored === undefined ? {} : { textStored: j.result.textStored }) }
       : null,
     error: j.errorCode ? { code: j.errorCode, message: j.errorMessage ?? "" } : null,
     pages: j.pages,

@@ -49,7 +49,8 @@
       ],
       "services": [
         { "binding": "FILES_WORKER", "service": "pagewell-files-worker-stage" },
-        { "binding": "BILLING_WORKER", "service": "pagewell-billing-worker-stage" }
+        { "binding": "BILLING_WORKER", "service": "pagewell-billing-worker-stage" },
+        { "binding": "JOBS_WORKER", "service": "pagewell-pdf-jobs-worker-stage" }
       ]
     },
     "prod": {
@@ -73,7 +74,8 @@
       ],
       "services": [
         { "binding": "FILES_WORKER", "service": "pagewell-files-worker-prod" },
-        { "binding": "BILLING_WORKER", "service": "pagewell-billing-worker-prod" }
+        { "binding": "BILLING_WORKER", "service": "pagewell-billing-worker-prod" },
+        { "binding": "JOBS_WORKER", "service": "pagewell-pdf-jobs-worker-prod" }
       ]
     }
   }

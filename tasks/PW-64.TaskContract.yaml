@@ -1,0 +1,18 @@
+# Task PW-64 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-64
+spec:
+  goal: "Review finding 5 is closed: a live-room socket stops receiving once its person's access is revoked, and a downgrade takes edit and the lease."
+  affects:
+    - default/pagewell/review-worker
+    - default/pagewell/review-worker-tests
+    - apps/review-worker/**
+    - tests/review-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - the DocRoom re-checks each connected person's access with the drive every 5 minutes while anyone is connected
+    - a revoked person is closed with 4003 and loses the lease; a downgraded one loses edit and break in place; a test covers both
+  gates: []

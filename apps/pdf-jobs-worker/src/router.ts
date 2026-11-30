@@ -76,6 +76,8 @@ async function createJob(ctx: Ctx, request: Request): Promise<Response> {
   if (version !== null && (!Number.isInteger(version) || (version as number) < 1 || (docIds?.length ?? 0) !== 1)) fields.version = ["a version number, for a single document"];
   const options = body?.options === undefined ? {} : body.options;
   if (!options || typeof options !== "object" || Array.isArray(options) || JSON.stringify(options).length > OPTIONS_MAX_BYTES) fields.options = ["an object"];
+  // store (text jobs only): keep the extracted text on the version for Ask.
+  else if ("store" in options && (typeof (options as { store?: unknown }).store !== "boolean" || operation !== "text")) fields.options = ["store is a boolean, for text jobs"];
   let output: JobOutputMode | "files" = operation && FILE_OPERATIONS.includes(operation) ? "files" : operation && VERSIONING_OPERATIONS.includes(operation) ? "version" : "document";
   if (body?.output !== undefined) {
     if (!operation || !VERSIONING_OPERATIONS.includes(operation) || (body.output !== "version" && body.output !== "document")) fields.output = ["version or document, for ocr, compress, rotate, move, fill, flatten, redact and sanitize"];

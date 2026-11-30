@@ -16,6 +16,7 @@ spec:
   dependsOn:
     - component: files-worker
     - component: billing-worker
+    - component: pdf-jobs-worker
     - component: cloudflare-d1
       mode: enforced
       modeRules:

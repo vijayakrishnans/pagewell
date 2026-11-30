@@ -9,7 +9,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
   - [ ] generate the production signing ID as runner secrets; run `sign-stage.mjs` to completed (PW6 ✅)
   - [ ] run `mcp-stage.mjs` with a queued extract job (PW7 ✅)
   - [ ] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅)
-  - [ ] a server-side text job, so Ask works on documents never opened in the editor (G)
+  - [x] a server-side text job, so Ask works on documents never opened in the editor (G) — PW-67: Ask starts a stored-text job; stored only for someone who may write
+  - [ ] Ask from a space visitor or a reader who may not write: start the stored-text job as someone who may (e.g. on upload, as the uploader) (N)
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
 - [ ] The `orun/compliance` check on PRs (G, user side)
@@ -64,8 +65,9 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Platform and security
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
-- [ ] Live rooms: drop sockets whose access was revoked (review #5) (N)
-- [ ] Spaces: re-check the creator's share right when a visitor opens the space (review #8) (N)
+- [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
+- [ ] Live rooms: drop a revoked person at once (files-worker tells the room on revoke) instead of within 5 minutes (N)
+- [x] Spaces: re-check the creator's share right when a visitor opens the space (review #8) — PW-65
 - [x] Workers logs: confirm observability settings; redact tokens in paths (review #10) — PW-66: invocation logs off on every worker
 - [ ] tests/config-worker: two service-binding checks fail since PW2 (#17) — api-edge's and files-worker's bindings are not declared as dependsOn edges; declare them (deploy order) or acknowledge them in the test (N)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
