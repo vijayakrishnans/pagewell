@@ -17,7 +17,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] The `orun/compliance` check on PRs (G, user side)
 
 ## Editor
-- [ ] Split in the editor UI as a runner job (W4 done; the console's Run a tool already splits and merges) (N)
+- [x] Split in the editor UI as a runner job — PW-71: the Split button beside Print (every N pages, beside it in the drive)
 - [x] ~~Merge in the editor~~ — decided 2026-12-01: merge stays in the console. It names other documents, which the editor's one-document token must not (PW-69); the console's Run a tool → Merge with… covers it
 - [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
 - [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;

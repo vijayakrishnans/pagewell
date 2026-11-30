@@ -219,6 +219,21 @@ if (spaceToken) {
         })
         .catch((err) => say(String(err), true));
     });
+    const splitButton = $("split");
+    splitButton.hidden = false;
+    splitButton.addEventListener("click", () => {
+      const answer = window.prompt("Split into documents of how many pages each?", "1");
+      if (answer === null) return;
+      splitButton.disabled = true;
+      cloud
+        .split(Number(answer.trim()))
+        .then((made) => {
+          // What the split made, for tests.
+          if (made) window.pagewell.lastSplit = made;
+        })
+        .catch((err) => say(String(err), true))
+        .finally(() => (splitButton.disabled = false));
+    });
   }
 } else {
   say("Opening…");

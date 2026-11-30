@@ -1,0 +1,18 @@
+# Task PW-71 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-71
+spec:
+  goal: "The editor splits the open version into documents of N pages each, made by a runner job and saved beside it in the drive."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/editor-web/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - a Split button beside Print asks how many pages per document, starts a split job on the open version and says how many documents it made
+    - a non-number asks nothing of the server; browser tests cover both
+  gates: []

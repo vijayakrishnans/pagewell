@@ -274,6 +274,44 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
   }
 
   /**
+   * Split (PW-71): cut the version open here into documents of `every` pages, made on the server
+   * by a split job and saved beside it in the drive. The editor's token may name only this
+   * document, so merging (which names others) stays in the console's Run a tool.
+   */
+  async function split(every) {
+    if (!Number.isInteger(every) || every < 1 || every > 10_000) {
+      say("Split every how many pages? A whole number, 1 or more.", true);
+      return null;
+    }
+    say(`Splitting every ${every} page${every === 1 ? "" : "s"}…`);
+    const jobsBase = `${API}/v1/organizations/${session.orgId}/jobs`;
+    const auth = { authorization: `Bearer ${session.token}` };
+    const started = await fetch(jobsBase, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ operation: "split", documentIds: [docId], version: base, options: { every } }) });
+    if (!started.ok) {
+      let code = "";
+      try {
+        code = (await started.json()).error?.code ?? "";
+      } catch {
+        /* not JSON */
+      }
+      say(code === "runner_unavailable" ? "Splitting on the server isn't available right now; try again shortly." : code === "quota_exceeded" ? "Your plan's jobs are used up for now." : `Couldn't split (${started.status}).`, true);
+      return null;
+    }
+    let job = (await started.json()).data.job;
+    for (let i = 0; i < 150 && (job.status === "queued" || job.status === "running"); i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      job = (await (await fetch(`${jobsBase}/${job.id}`, { headers: auth })).json()).data.job;
+    }
+    if (job.status !== "succeeded") {
+      say(`Couldn't split: ${job.error?.message ?? "it took too long"}`, true);
+      return null;
+    }
+    const made = job.result?.documents ?? [];
+    say(`Split into ${made.length} document${made.length === 1 ? "" : "s"}, saved beside ${doc.name} in your drive.`);
+    return made;
+  }
+
+  /**
    * Print (PW4): a print-ready PDF of the version open here, made on the server by a print job,
    * opened in `tab` (opened by the click, so the browser lets it through).
    */
@@ -326,6 +364,7 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
   return {
     save,
     print,
+    split,
     ensureText,
     /** The assistant's record for the next save: `fn()` → {record, saved} or null. */
     useProvenance(fn) {
