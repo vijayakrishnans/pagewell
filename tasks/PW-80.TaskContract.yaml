@@ -1,0 +1,20 @@
+# Task PW-80 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-80
+spec:
+  goal: "People ask for a review from the console: Request review in the drive, with each request's answers and cancel, and the site says so."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/site
+    - apps/web-console-next/**
+    - apps/site/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "the drive's document menu has Request review: up to 20 reviewers, a message, a due date; the dialog lists requests with answers and cancels an open one"
+    - "the form is checked as review-worker checks it, with tests; the site's compare and comments pages describe it"
+  gates: []

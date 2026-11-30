@@ -58,7 +58,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## Launch (PW11)
 - [ ] Paid plans for Pagewell's own quotas (storage, asks, steps, jobs) and a way to ask for more from Billing (N)
-- [ ] Review requests from the console (today API only), then say so on the site (N)
+- [x] Review requests from the console, then say so on the site — PW-80: Request review… in the drive, with each request's answers and cancel; the site's compare and comments pages updated
 - [ ] Site: point the product domain at it when there is one; a sitemap and Open Graph images (N)
 - [ ] Console: link to the help pages from the app (N)
 - [x] Office → PDF: decided 2026-12-01 — deferred with a reason (GAPS: Office → PDF); what it would take is recorded there
