@@ -1,0 +1,15 @@
+# Task PW-68 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-68
+spec:
+  goal: "editor-web stores no request URLs in Workers Logs, so signing and space tokens in its paths never reach the logs (review #10)."
+  affects:
+    - default/pagewell/editor-web
+    - apps/editor-web/**
+    - tasks/**
+  deps: [PW-66]
+  doneWhen:
+    - apps/editor-web/wrangler.jsonc sets observability with logs on and invocation_logs false; its verify passes
+  gates: []
