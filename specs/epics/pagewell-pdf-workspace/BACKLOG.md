@@ -63,7 +63,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## Platform and security
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
-- [ ] Idempotency replay keyed by actor or link-token hash, not route shape (review #4) (N)
+- [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [ ] Live rooms: drop sockets whose access was revoked (review #5) (N)
 - [ ] Spaces: re-check the creator's share right when a visitor opens the space (review #8) (N)
 - [ ] Workers logs: confirm observability settings; redact tokens in paths (review #10) (N)
