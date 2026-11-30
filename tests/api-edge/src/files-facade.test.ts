@@ -232,3 +232,83 @@ describe("api-edge share links", () => {
     expect(unbound.status).toBe(503);
   });
 });
+
+// PW-73: a new document or version gets its text extracted for Ask, as the uploader, after the
+// response (waitUntil). Editor tokens, failures and other routes start nothing.
+describe("text on upload (PW-73)", () => {
+  const DOC = "doc_" + "1".repeat(32);
+  const post = (path: string) =>
+    new Request(`https://api.example.com${path}`, { method: "POST", headers: { authorization: "Bearer sps_ses_secret.token", "content-type": "application/pdf" }, body: new TextEncoder().encode("%PDF-1.7 generated") });
+  const ctx = () => {
+    const waits: Promise<unknown>[] = [];
+    return { waits, ctx: { waitUntil: (p: Promise<unknown>) => void waits.push(p) } };
+  };
+  const jobsFake = () => {
+    const started: Array<{ url: string; actor: string | null; body: unknown }> = [];
+    const fetcher = {
+      async fetch(input: string | Request, init?: RequestInit) {
+        const url = typeof input === "string" ? input : input.url;
+        started.push({ url, actor: new Headers(init?.headers).get("x-actor-subject-id"), body: JSON.parse(String(init?.body)) });
+        return new Response("{}", { status: 202 });
+      },
+    } as unknown as Fetcher;
+    return { started, fetcher };
+  };
+
+  it("an upload starts one stored-text job for its first version, as the uploader; the response is unchanged", async () => {
+    const { fetcher: identity } = createSessionFetcher("usr_abc123");
+    const { fetcher: files } = createFakeFetcher(Response.json({ data: { document: { id: DOC, currentVersion: 1 } } }, { status: 201 }));
+    const jobs = jobsFake();
+    const c = ctx();
+    const path = `/v1/organizations/${ORG}/documents`;
+    const res = await handleFilesRoute(post(path), { ...env(files, identity), JOBS_WORKER: jobs.fetcher }, "req_up", path, c.ctx);
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { data: { document: { id: string } } }).data.document.id).toBe(DOC);
+    await Promise.all(c.waits);
+    expect(jobs.started).toEqual([{ url: `https://jobs.internal/v1/organizations/${ORG}/jobs`, actor: "usr_abc123", body: { operation: "text", documentIds: [DOC], version: 1, options: { store: true } } }]);
+  });
+
+  it("a new version starts one for that version", async () => {
+    const { fetcher: identity } = createSessionFetcher("usr_abc123");
+    const { fetcher: files } = createFakeFetcher(Response.json({ data: { version: { version: 4 } } }, { status: 201 }));
+    const jobs = jobsFake();
+    const c = ctx();
+    const path = `/v1/organizations/${ORG}/documents/${DOC}/versions`;
+    await handleFilesRoute(post(path), { ...env(files, identity), JOBS_WORKER: jobs.fetcher }, "req_v", path, c.ctx);
+    await Promise.all(c.waits);
+    expect(jobs.started.map((s) => (s.body as { version: number }).version)).toEqual([4]);
+  });
+
+  it("starts nothing for an editor token: the editor stores its own text", async () => {
+    const identity = {
+      fetch: () =>
+        Promise.resolve(Response.json({ data: { actor: { actorType: "user", actorId: "usr_abc123", email: "user@test.com", scope: { kind: "editor", orgId: ORG, documentId: DOC } } }, meta: { requestId: "r", cursor: null } })),
+      connect() {
+        throw new Error("not implemented");
+      },
+    } as unknown as Fetcher;
+    const { fetcher: files } = createFakeFetcher(Response.json({ data: { version: { version: 2 } } }, { status: 201 }));
+    const jobs = jobsFake();
+    const c = ctx();
+    const path = `/v1/organizations/${ORG}/documents/${DOC}/versions`;
+    const req = new Request(`https://api.example.com${path}`, { method: "POST", headers: { authorization: `Bearer pwe_${"a".repeat(64)}`, "content-type": "application/pdf" }, body: new TextEncoder().encode("%PDF-1.7") });
+    expect((await handleFilesRoute(req, { ...env(files, identity), JOBS_WORKER: jobs.fetcher }, "r_ed", path, c.ctx)).status).toBe(201);
+    await Promise.all(c.waits);
+    expect(jobs.started).toEqual([]);
+  });
+
+  it("starts nothing for a refused upload, another route, or without a jobs binding", async () => {
+    const { fetcher: identity } = createSessionFetcher("usr_abc123");
+    const jobs = jobsFake();
+    const c = ctx();
+    const refused = createFakeFetcher(Response.json({ error: { code: "quota_exceeded" } }, { status: 402 })).fetcher;
+    await handleFilesRoute(post(`/v1/organizations/${ORG}/documents`), { ...env(refused, identity), JOBS_WORKER: jobs.fetcher }, "r1", `/v1/organizations/${ORG}/documents`, c.ctx);
+    const folder = createFakeFetcher(Response.json({ data: { folder: { id: "fld_1" } } }, { status: 201 })).fetcher;
+    await handleFilesRoute(post(`/v1/organizations/${ORG}/folders`), { ...env(folder, identity), JOBS_WORKER: jobs.fetcher }, "r2", `/v1/organizations/${ORG}/folders`, c.ctx);
+    const ok = createFakeFetcher(Response.json({ data: { document: { id: DOC, currentVersion: 1 } } }, { status: 201 })).fetcher;
+    await handleFilesRoute(post(`/v1/organizations/${ORG}/documents`), env(ok, identity), "r3", `/v1/organizations/${ORG}/documents`, c.ctx);
+    await Promise.all(c.waits);
+    expect(jobs.started).toEqual([]);
+    expect(c.waits).toHaveLength(0);
+  });
+});

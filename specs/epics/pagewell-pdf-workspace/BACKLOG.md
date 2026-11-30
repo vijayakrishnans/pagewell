@@ -10,7 +10,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
   - [x] run `mcp-stage.mjs` with a queued extract job (PW7 ✅) — 51/51, pdf_run to succeeded
   - [x] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅) — `mcp-jobs-stage.mjs` 24/24
   - [x] a server-side text job, so Ask works on documents never opened in the editor (G) — PW-67: Ask starts a stored-text job; stored only for someone who may write
-  - [ ] Ask from a space visitor or a reader who may not write: start the stored-text job as someone who may (e.g. on upload, as the uploader) (N)
+  - [x] Ask from a space visitor or a reader who may not write: text extracted on upload as the uploader — PW-73
 - [ ] stack-tectonic: a per-component deploy token key, so only pdf-jobs-worker holds Containers Edit (G)
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
