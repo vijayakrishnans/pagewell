@@ -2,13 +2,6 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Per-environment name (pagewell-editor-web-<env>) comes from component.yaml.
   "name": "pagewell-editor-web",
-  // Workers Logs (review #10): our own structured logs are kept, but not the per-request
-  // invocation log, which records the full request URL, and with it any link, space, signing
-  // or room token in a path or query. Our logs name route families, never paths.
-  "observability": {
-    "enabled": true,
-    "logs": { "enabled": true, "invocation_logs": false }
-  },
   "main": "src/worker.ts",
   "compatibility_date": "2025-05-01",
   "assets": {

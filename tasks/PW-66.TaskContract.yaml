@@ -4,14 +4,13 @@ kind: TaskContract
 metadata:
   name: PW-66
 spec:
-  goal: "Review finding 10 is closed: no worker stores request URLs in Workers Logs, so link, space, signing and room tokens never reach the logs."
+  goal: "Review finding 10 is closed: no worker stores request URLs in Workers Logs, so link, space, signing and room tokens never reach the logs (editor-web follows in its own pull request)."
   affects:
     - default/pagewell/admin-worker
     - default/pagewell/ai-worker
     - default/pagewell/api-edge
     - default/pagewell/billing-worker
     - default/pagewell/config-worker
-    - default/pagewell/editor-web
     - default/pagewell/events-worker
     - default/pagewell/files-worker
     - default/pagewell/identity-worker
