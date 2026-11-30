@@ -21,8 +21,8 @@ versions.
   `jobs.cpu_seconds_per_job`), free tier 200 pages, 2 at a time, 120 CPU seconds; the runner
   enforces pages before it starts and CPU, memory and wall time while it runs.
 - **The runner.** `PDF_RUNNER` is the `PdfRunner` Container class (`src/pdf-runner.ts`) on stage
-  and prod: one instance per job, `standard-1`, no internet, asleep two minutes after use, at most
-  3 (stage) or 10 (prod) at once. Its image is the tested `containers/pdf-runner` image pinned in
+  and prod: one instance per job, `standard-1`, no internet, stopped ten seconds after its job
+  ends, at most 5 (stage) or 10 (prod) at once. Its image is the tested `containers/pdf-runner` image pinned in
   `runner/runner-image.pin.json`; pre-deploy pushes it to Cloudflare's registry (PW-61).
 
 ## Routes (under `/v1/organizations/{org}`)

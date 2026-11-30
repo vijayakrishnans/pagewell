@@ -5,6 +5,9 @@
 //
 //   node tooling/e2e/sign-stage.mjs [--api https://pagewell-api-edge-stage.<sub>.workers.dev]
 //
+// The completed envelope must be sealed by the pdf-runner (PW-61); SIGNED_OUT=<file> keeps the
+// sealed PDF for pdfsig.
+//
 // Signs in with the magic-link codes stage returns inline (refuses elsewhere). Tokens and room
 // codes stay in memory and are never printed.
 
@@ -123,8 +126,27 @@ check("Ann signs (typed)", (await signAs(annP, { text: "Ann Example" })) === "se
 check("Ann's link is spent", (await signer(annP, "GET")).status === 404);
 const last = await signAs(benP, { text: "Ben Example" });
 check("Ben signs; the envelope moves to completion", last === "completing" || last === "completed", last);
-env = (await data(await call(owner.token, "GET", `${A}/envelopes/${env.id}`))).envelope;
-check(`the envelope is ${env.status} (stage has no runner until W4: it waits)`, env.status === "completing" || env.status === "completed");
+// The pdf-runner seals it (PW-61): wait for completed, then look at the sealed PDF.
+for (let i = 0; i < 48; i++) {
+  env = (await data(await call(owner.token, "GET", `${A}/envelopes/${env.id}`))).envelope;
+  if (env.status !== "completing") break;
+  await new Promise((r) => setTimeout(r, 5000));
+}
+check("the envelope is completed by the runner", env.status === "completed", env.status);
+if (env.status === "completed") {
+  const sealedId = env.completedDocumentId;
+  check("the envelope names its sealed document", Boolean(sealedId));
+  const sealedRes = await call(owner.token, "GET", `${A}/documents/${sealedId}/content`);
+  const sealed = Buffer.from(await sealedRes.arrayBuffer());
+  const text = sealed.toString("latin1");
+  check("the sealed PDF downloads", sealedRes.ok && text.startsWith("%PDF-"), String(sealedRes.status));
+  check(
+    "the sealed PDF carries a certifying PAdES signature",
+    /\/ByteRange\s*\[/.test(text) && /\/SubFilter\s*\/ETSI\.CAdES\.detached/.test(text) && /\/DocMDP/.test(text),
+  );
+  check("the sealed PDF has the certificate page", (text.match(/\/Type\s*\/Page[^s]/g) ?? []).length >= 3);
+  if (process.env.SIGNED_OUT) (await import("node:fs")).writeFileSync(process.env.SIGNED_OUT, sealed);
+}
 let ev = await data(await call(owner.token, "GET", `${A}/envelopes/${env.id}/evidence`));
 check("the evidence chain verifies", ev.verdict.ok === true, JSON.stringify(ev.verdict));
 check("the evidence has every step", ["envelope.created", "envelope.sent", "signer.viewed", "signer.verified", "signer.signed", "envelope.all_signed"].every((k) => ev.events.some((e) => e.kind === k)), ev.events.map((e) => e.kind).join(","));

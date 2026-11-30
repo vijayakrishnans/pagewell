@@ -1,0 +1,18 @@
+# Task PW-62 (milestone PW4), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-62
+spec:
+  goal: "Back-to-back jobs no longer fail runner_unavailable on stage, and the stage scripts require what the live runner now does: a sealed envelope, pdf_run to succeeded, and PW9's MCP jobs."
+  affects:
+    - default/pagewell/pdf-jobs-worker
+    - apps/pdf-jobs-worker/**
+    - tooling/e2e/**
+    - tasks/**
+  deps: [PW-61]
+  doneWhen:
+    - PdfRunner stops 10 s after its job; stage allows 5 instances
+    - sign-stage.mjs requires completed with a certifying signature; mcp-stage.mjs requires pdf_run to succeed
+    - mcp-jobs-stage.mjs (move, rotate, fill, redact via MCP) and jobs-stage.mjs pass on stage after deploy
+  gates: []
