@@ -22,6 +22,7 @@ spec:
           when:
             triggerRef: github-pull-request
     - component: billing-worker
+    - component: notifications-worker
     - component: cloudflare-d1
       mode: enforced
       modeRules:
