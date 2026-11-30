@@ -45,6 +45,7 @@ import type { PublicJob } from "@saas/contracts/jobs";
 import { provenanceSummary } from "@/lib/provenance";
 import { HelpLink } from "@/components/ui/help-link";
 import { DocThumb } from "./doc-thumb";
+import { AskDrive } from "./ask-drive";
 
 type Item = { kind: "folder"; folder: PublicFolder } | { kind: "document"; doc: PublicDocument };
 
@@ -191,6 +192,8 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
           />
         </div>
       </header>
+
+      <AskDrive orgId={orgId} folderDocIds={(data?.documents ?? []).map((d) => d.id)} />
 
       {quota.data && (
         <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-label="Storage used">
