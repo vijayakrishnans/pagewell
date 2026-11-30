@@ -68,7 +68,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
 - [ ] Live rooms: drop a revoked person at once (files-worker tells the room on revoke) instead of within 5 minutes (N)
 - [x] Spaces: re-check the creator's share right when a visitor opens the space (review #8) — PW-65
-- [ ] Workers logs: confirm observability settings; redact tokens in paths (review #10) (N)
+- [x] Workers logs: confirm observability settings; redact tokens in paths (review #10) — PW-66: invocation logs off on every worker
+- [ ] tests/config-worker: two service-binding checks fail since PW2 (#17) — api-edge's and files-worker's bindings are not declared as dependsOn edges; declare them (deploy order) or acknowledge them in the test (N)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)

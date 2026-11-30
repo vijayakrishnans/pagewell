@@ -1,0 +1,36 @@
+# Task PW-66 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-66
+spec:
+  goal: "Review finding 10 is closed: no worker stores request URLs in Workers Logs, so link, space, signing and room tokens never reach the logs (editor-web follows in its own pull request)."
+  affects:
+    - default/pagewell/admin-worker
+    - default/pagewell/ai-worker
+    - default/pagewell/api-edge
+    - default/pagewell/billing-worker
+    - default/pagewell/config-worker
+    - default/pagewell/events-worker
+    - default/pagewell/files-worker
+    - default/pagewell/identity-worker
+    - default/pagewell/integrations-worker
+    - default/pagewell/mcp-worker
+    - default/pagewell/membership-worker
+    - default/pagewell/metering-worker
+    - default/pagewell/notifications-worker
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/policy-worker
+    - default/pagewell/projects-worker
+    - default/pagewell/review-worker
+    - default/pagewell/sign-worker
+    - default/pagewell/site
+    - default/pagewell/web-console-next
+    - default/pagewell/webhooks-worker
+    - apps/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - every worker's wrangler config sets observability with logs on and invocation_logs false
+    - no console log in the workers prints a request path, URL or token
+  gates: []

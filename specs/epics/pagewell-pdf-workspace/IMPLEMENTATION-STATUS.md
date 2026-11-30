@@ -692,7 +692,7 @@ OAuth server, Ask, the assistant, spaces and the editor's rendering. Findings an
 | 7 | The editor assistant's `add_comment` needs no confirmation | A04 | **Fixed in PW-60**: `add_comment` asks first |
 | 8 | Space links never expire by default; the space is not re-checked against the creator's share right | A01 | **Fixed**: links default to 30 days (PW-60); a visitor sees, opens and asks about only the documents the creator may still share, checked on every request (PW-65) |
 | 9 | A reused OAuth code does not revoke tokens already issued from it | A07 | **Fixed in PW-60**: a reused code ends the grant it made (migration 303) |
-| 10 | Link tokens in URL paths reach Workers logs if observability is on | A09 | Backlog: check the setting; redact |
+| 10 | Link tokens in URL paths reach Workers logs if observability is on | A09 | **Fixed in PW-66**: every worker sets observability explicitly with invocation logs off, so no request URL (and no link, space, signing or room token) is stored; our own logs stay on and name route families, never paths |
 | 11 | The provenance header is the client's claim | — | Accepted: attribution only, sanitised |
 
 Checked and sound: org scoping and 404s in every review, sign, MCP, AI and spaces handler;
