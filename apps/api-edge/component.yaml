@@ -48,6 +48,14 @@ spec:
     - component: membership-worker
     - component: metering-worker
     - component: notifications-worker
+    # Pagewell's product workers behind the edge's facades (runtime calls; stage and prod deploy
+    # in advisory mode, so these edges record the dependency without ordering the deploy).
+    - component: files-worker
+    - component: pdf-jobs-worker
+    - component: review-worker
+    - component: sign-worker
+    - component: ai-worker
+    - component: mcp-worker
     - component: policy-worker
       mode: enforced
       modeRules:
