@@ -3,6 +3,7 @@ import type { Env } from "./env.js";
 import { route } from "./router.js";
 
 export { JobRunner } from "./dispatch.js";
+export { PdfRunner } from "./pdf-runner.js";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {

@@ -8,10 +8,13 @@ export interface Env {
   /** One Durable Object per job: it runs the job from an alarm and retries it. */
   JOB_RUNNER?: DurableObjectNamespace;
   /**
-   * The pdf-runner container (Cloudflare Containers). Not bound until the Containers grant
-   * exists (WAITING W4); without it, RUNNER_URL, else jobs are refused as runner_unavailable.
+   * The pdf-runner container (Cloudflare Containers, class PdfRunner) on stage and prod. Without
+   * it, RUNNER_URL, else jobs are refused as runner_unavailable.
    */
   PDF_RUNNER?: DurableObjectNamespace;
+  /** The platform's signing ID, handed to the runner container only (sign_complete). */
+  SIGN_P12_B64?: string;
+  SIGN_P12_PASSWORD?: string;
   /** A pdf-runner reachable over HTTP (local and test runs). */
   RUNNER_URL?: string;
   ENVIRONMENT: string;

@@ -1,7 +1,9 @@
 # Pagewell's PDF runner (PW4): build the container image from vendor/pdfcraft and run its tests
 # inside it with no network. Every operation runs on generated fixtures and its PDFs pass
 # `qpdf --check`; --root cannot be escaped; the page, CPU, memory and wall-clock limits hold.
-# Deploying the image to Cloudflare Containers waits on the Containers grant (WAITING W4).
+# On main and on dispatch, the tested image is published to the `runner-artifacts` release, named by
+# the git tree hashes of its sources; apps/pdf-jobs-worker pins it (runner/runner-image.pin.json)
+# and its deploy pushes it to Cloudflare's registry for the PdfRunner container (PW-61).
 name: pdf-runner
 
 on:
@@ -30,6 +32,9 @@ jobs:
     name: pdf-runner · image
     runs-on: ubuntu-24.04
     timeout-minutes: 75
+    permissions:
+      # Publishes the tested image to the `runner-artifacts` release (main and dispatch only).
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -89,3 +94,32 @@ jobs:
       - name: Runner logs
         if: always()
         run: docker logs runner 2>&1 | tail -n 100 || true
+
+      # Content-addressed on one rolling release, like the editor bundle: an asset is only ever the
+      # image built from the sources its name hashes, so publishing is skip-if-present. It runs only
+      # after every image test above passed.
+      - name: Publish the image
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          src="$(printf '%s\n%s\n' "$(git rev-parse HEAD:containers/pdf-runner)" "$(git rev-parse HEAD:vendor/pdfcraft)" | sha256sum | cut -c1-32)"
+          asset="pdf-runner-${src}.tar.gz"
+          gh release view runner-artifacts >/dev/null 2>&1 || \
+            gh release create runner-artifacts --prerelease --title "PDF runner images" \
+              --notes "Tested pdf-runner images (containers/pdf-runner), named by the hash of their sources. apps/pdf-jobs-worker pins one by sha256 and pushes it to Cloudflare's registry on deploy."
+          if gh release view runner-artifacts --json assets -q '.assets[].name' | grep -qx "$asset"; then
+            echo "$asset is already published"
+            sha="$(gh release download runner-artifacts -p "$asset.sha256" -O - | cut -d' ' -f1)"
+          else
+            docker save pagewell/pdf-runner:ci | gzip -6 > "$asset"
+            sha256sum "$asset" > "$asset.sha256"
+            sha="$(cut -d' ' -f1 "$asset.sha256")"
+            gh release upload runner-artifacts "$asset" "$asset.sha256"
+          fi
+          {
+            echo; echo '### Published runner image'; echo; echo '```json'
+            printf '{\n  "url": "https://github.com/%s/releases/download/runner-artifacts/%s",\n  "sha256": "%s",\n  "sourceHash": "%s"\n}\n' "$GITHUB_REPOSITORY" "$asset" "$sha" "$src"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
