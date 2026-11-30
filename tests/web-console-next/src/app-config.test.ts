@@ -1,6 +1,7 @@
 import {
   DEFAULT_APP_CONFIG,
   RUNTIME_KEYS,
+  helpUrl,
   apiEdgeWorkersDevUrl,
   consoleTitle,
   environmentFromHost,
@@ -32,6 +33,7 @@ describe("resolveAppConfig", () => {
       workersDevSubdomain: "acme-inc",
       apiWorkerPrefix: "acme-cloud-api-edge",
       editorWorkerPrefix: DEFAULT_APP_CONFIG.editorWorkerPrefix,
+      siteWorkerPrefix: DEFAULT_APP_CONFIG.siteWorkerPrefix,
       storagePrefix: "acme-cloud.next",
       salesEmail: "sales@acme.dev",
       deployEnv: "stage",
@@ -96,5 +98,18 @@ describe("environmentFromHost", () => {
     expect(resolveAppConfig({}, { ...unbuilt, deployEnv: "stage" }, host).deployEnv).toBe("stage");
     expect(isLocked(resolveAppConfig({}, unbuilt, host))).toBe(true);
     expect(isLocked(resolveAppConfig({}, unbuilt, "console.acme.dev"))).toBe(false);
+  });
+});
+
+describe("helpUrl (PW-78)", () => {
+  it("points at this environment's site, and at prod when the deploy names none", () => {
+    const stage = { ...DEFAULT_APP_CONFIG, deployEnv: "stage" };
+    expect(helpUrl("", stage)).toBe(`https://pagewell-site-stage.${DEFAULT_APP_CONFIG.workersDevSubdomain}.workers.dev/docs/`);
+    expect(helpUrl("spaces", stage)).toBe(`https://pagewell-site-stage.${DEFAULT_APP_CONFIG.workersDevSubdomain}.workers.dev/docs/spaces.html`);
+    expect(helpUrl("mcp", { ...DEFAULT_APP_CONFIG, deployEnv: undefined })).toBe(`https://pagewell-site-prod.${DEFAULT_APP_CONFIG.workersDevSubdomain}.workers.dev/mcp/`);
+  });
+
+  it("follows CONSOLE_SITE_WORKER_PREFIX", () => {
+    expect(helpUrl("editor", resolveAppConfig({ CONSOLE_SITE_WORKER_PREFIX: "acme-site", CONSOLE_DEPLOY_ENV: "prod" }))).toMatch(/^https:\/\/acme-site-prod\./);
   });
 });

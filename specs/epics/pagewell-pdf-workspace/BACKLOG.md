@@ -60,7 +60,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Paid plans for Pagewell's own quotas (storage, asks, steps, jobs) and a way to ask for more from Billing (N)
 - [ ] Review requests from the console (today API only), then say so on the site (N)
 - [ ] Site: point the product domain at it when there is one; a sitemap and Open Graph images (N)
-- [ ] Console: link to the help pages from the app (N)
+- [x] Console: link to the help pages from the app — PW-78: the sidebar, Drive, Spaces, Envelopes and MCP settings
 - [x] Office → PDF: decided 2026-12-01 — deferred with a reason (GAPS: Office → PDF); what it would take is recorded there
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 

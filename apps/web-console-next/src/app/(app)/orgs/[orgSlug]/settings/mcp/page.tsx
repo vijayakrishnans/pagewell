@@ -19,6 +19,7 @@ import { useSession } from "@/lib/session";
 import { useApiQuery, qk } from "@/lib/query";
 import { wrap } from "@/lib/api";
 import { clientSetups, mcpServerUrl } from "@/lib/mcp-settings";
+import { HelpLink } from "@/components/ui/help-link";
 
 /** MCP (PW7): connect Claude, Cursor and other agents to this organization's documents. */
 export default function McpSettingsPage() {
@@ -49,7 +50,10 @@ function Mcp({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">MCP</h1>
+          <HelpLink page="mcp" label="The MCP tools" />
+        </div>
         <p className="text-sm text-muted-foreground">
           Connect Claude, Cursor and other AI agents to this organization&apos;s documents. An agent can only do what the person or key it acts for can do, and every call is in the audit log.
         </p>
