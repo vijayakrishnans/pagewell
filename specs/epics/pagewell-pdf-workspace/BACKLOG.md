@@ -32,7 +32,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## E-sign
 - [ ] Several documents per signature request from the console (G)
-- [ ] Admins listing every envelope in the org (G)
+- [x] Admins listing every envelope in the org — PW-82 (who sent it, status, progress; no filled-in fields)
 - [ ] Exactly one sealed document per envelope after a crash mid-completion (G)
 - [ ] A trusted (CA/AATL) signing certificate and a timestamp (PAdES B-T) (G)
 
@@ -51,7 +51,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## Spaces
 - [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
-- [ ] Admins listing and closing every space in the org (G)
+- [x] Admins listing and closing every space in the org — PW-82
 - [ ] View analytics: time on each document and page, not only opens (N)
 - [ ] Edit a space's documents from its page (add/remove) — the API takes it, the page does not yet (N)
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)

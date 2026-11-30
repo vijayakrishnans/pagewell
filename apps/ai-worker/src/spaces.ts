@@ -12,6 +12,7 @@ import type { Env } from "./env.js";
 import { fromPublic, toPublic } from "./ids.js";
 import { ModelError, modelsFor } from "./model.js";
 import { asksToday, dailyLimit } from "./quota.js";
+import { isOrgAdmin } from "@saas/shared/org-admin";
 
 // Spaces-lite (PW10).
 //
@@ -195,7 +196,15 @@ export async function spacesRoute(request: Request, env: Env, executor: SqlExecu
   const method = request.method;
 
   if (!spc) {
-    if (method === "GET") return ok({ spaces: await Promise.all((await repo.listByCreator(orgId, subjectId)).map((s) => publicSpace(s, drive))) }, requestId);
+    if (method === "GET") {
+      // ?all=1: every space in the org, with who made it, for whoever may manage it (PW-82).
+      if (new URL(request.url).searchParams.get("all") === "1") {
+        if (!(await isOrgAdmin(env, actor, orgId, requestId))) return notFound(requestId);
+        const all = await repo.listByOrg(orgId);
+        return ok({ spaces: await Promise.all(all.map(async (s) => ({ ...(await publicSpace(s, drive)), createdBy: s.createdByEmail ?? null }))) }, requestId);
+      }
+      return ok({ spaces: await Promise.all((await repo.listByCreator(orgId, subjectId)).map((s) => publicSpace(s, drive))) }, requestId);
+    }
     if (method !== "POST") return fail("unsupported", "Method not allowed", 405, requestId);
     const parsed = parseInput(await readBody(request), false);
     if (!parsed.ok) return fail("validation_failed", "Validation failed", 422, requestId, { fields: parsed.errors });
@@ -208,8 +217,13 @@ export async function spacesRoute(request: Request, env: Env, executor: SqlExecu
 
   const spaceId = fromPublic("spc", spc);
   const space = spaceId ? await repo.get(orgId, spaceId) : null;
-  // Only its creator manages a space (the documents are shared under their access).
-  if (!space || space.createdBy !== subjectId) return notFound(requestId);
+  // Only its creator manages a space (the documents are shared under their access). An org admin
+  // may also close one (DELETE), to stop every link at once (PW-82); nothing else.
+  if (!space) return notFound(requestId);
+  if (space.createdBy !== subjectId) {
+    const closing = !section && method === "DELETE";
+    if (!closing || !(await isOrgAdmin(env, actor, orgId, requestId))) return notFound(requestId);
+  }
 
   if (!section) {
     if (method === "GET") return ok({ space: await publicSpace(space, drive) }, requestId);

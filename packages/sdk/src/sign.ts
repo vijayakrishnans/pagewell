@@ -14,8 +14,10 @@ export class SignClient {
     return `/v1/organizations/${encodeURIComponent(orgId)}/envelopes${envelopeId ? `/${encodeURIComponent(envelopeId)}` : ""}`;
   }
 
-  listEnvelopes(orgId: string, opts: RequestOptions = {}): Promise<ListEnvelopesResponse> {
-    return this.transport.request<ListEnvelopesResponse>({ method: "GET", path: this.env(orgId) }, opts);
+  /** The caller's envelopes; with `all`, every envelope in the org (owners and admins only, else 404). */
+  listEnvelopes(orgId: string, opts: RequestOptions & { all?: boolean } = {}): Promise<ListEnvelopesResponse> {
+    const { all, ...rest } = opts;
+    return this.transport.request<ListEnvelopesResponse>({ method: "GET", path: this.env(orgId), ...(all ? { query: { all: "1" } } : {}) }, rest);
   }
   createEnvelope(orgId: string, body: EnvelopeInput, opts: RequestOptions = {}): Promise<EnvelopeResponse> {
     return this.transport.request<EnvelopeResponse>({ method: "POST", path: this.env(orgId), body }, opts);

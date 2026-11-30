@@ -72,7 +72,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Placing fields by drawing on the page | partial | The console renders no pages and the editor's bridge reports no click position | Dragging a field onto the exact spot | A page and one of four spots per signer, with the date under it (D26) | When the bridge reports positions |
 | Several documents per request from the console | partial | One dialog per document keeps it simple | Picking several documents | The API takes up to ten (D25) | Later |
 | Signing page on its own `sign.` domain | differently | No custom domain yet | `sign.<domain>/s/…` | The editor's origin `/s/<token>` (D26) | With the custom domain |
-| Envelopes of another sender in the list | partial | A list of everyone's envelopes needs a per-envelope access check | Admins seeing every envelope in the org | Senders list their own; anyone with share on its documents can open one by id (D25) | Later |
+| Admins seeing every envelope | closed (PW-82) | — | — | `GET /envelopes?all=1` for owners and admins (policy `organization.settings.update`): who sent it, status and progress, never the signers' filled-in fields; the console's Envelopes page lists them | Done 2026-12-01 |
 | A retried completion can upload twice | partial | The upload and the status change are two steps | Exactly one sealed document per envelope after a crash between them | Rare (a crash in that gap); the envelope records the first, a second copy is harmless | Later |
 | Timestamp (PAdES B-T) | not done | Needs a timestamp authority | A trusted time in the signature | Signing time is the server's clock, as the signature says | Later |
 
@@ -120,7 +120,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | The visitor's page and the console's Spaces page | closed | — | — | `/space/<token>` in the editor and Spaces in the console (D35) | Done in PW-47 |
 | Visitors proving who they are | differently | A space is meant to be opened by anyone with the link | Knowing a visitor's real email | A name they type, and a random id per browser | Later, if owners ask (an email code like signing's) |
-| Admins seeing every space in the org | open | A list across creators needs its own rule | An admin finding and closing anyone's space | Creators list theirs; deleting the creator's access to a document removes it from the space | Later |
+| Admins seeing and closing every space | closed (PW-82) | — | — | `GET /spaces?all=1` and DELETE any space for owners and admins; changing a space stays with its creator | Done 2026-12-01 |
 
 ## Security (OWASP review, PW-26)
 

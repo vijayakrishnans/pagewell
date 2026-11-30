@@ -95,6 +95,8 @@ export function aiWorld(limits: Record<string, number | null> = {}): AiWorld {
     PLATFORM_DB: files.env.PLATFORM_DB!,
     AI: ai as unknown as Ai,
     FILES_WORKER: { fetch: (i: string | Request, n?: RequestInit) => filesRoute(i instanceof Request ? i : new Request(i, n), files.env, files.now) } as unknown as Fetcher,
+    MEMBERSHIP_WORKER: files.env.MEMBERSHIP_WORKER!,
+    POLICY_WORKER: files.env.POLICY_WORKER!,
     BILLING_WORKER: files.env.BILLING_WORKER!,
   };
   const headers = (user: string, email?: string): Record<string, string> => ({ "x-actor-subject-id": user, "x-actor-subject-type": "user", ...(email ? { "x-actor-email": email } : {}) });

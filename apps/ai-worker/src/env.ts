@@ -8,6 +8,9 @@ export interface Env {
   BILLING_WORKER?: Fetcher;
   /** Heavy jobs: a stored-text job for documents Ask finds without text (PW-67). */
   JOBS_WORKER?: Fetcher;
+  /** Whether a person may see and close every space in the org (owners and admins, PW-82). */
+  MEMBERSHIP_WORKER?: Fetcher;
+  POLICY_WORKER?: Fetcher;
   AI_CHAT_MODEL?: string;
   AI_EMBED_MODEL?: string;
   /** AI Gateway id ("default" is created on first use). */

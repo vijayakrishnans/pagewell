@@ -1,0 +1,30 @@
+# Task PW-82 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-82
+spec:
+  goal: "An organization's owners and admins see every envelope and every space in it, and can close any space."
+  affects:
+    - default/pagewell/sign-worker
+    - default/pagewell/sign-worker-tests
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/web-console-next
+    - default/pagewell/contracts
+    - default/pagewell/sdk
+    - default/pagewell/shared
+    - default/pagewell/db
+    - apps/sign-worker/**
+    - apps/ai-worker/**
+    - apps/web-console-next/**
+    - packages/**
+    - tests/sign-worker/**
+    - tests/ai-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "GET /envelopes?all=1 and GET /spaces?all=1 answer owners and admins (policy organization.settings.update) and 404 anyone else"
+    - "an admin may DELETE any space, not change it; the envelope list carries the sender and no filled-in fields"
+    - "the console's Envelopes and Spaces pages show the org-wide lists only to whoever the API answers; tests cover both workers"
+  gates: []

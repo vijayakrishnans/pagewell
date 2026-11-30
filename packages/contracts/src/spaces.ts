@@ -36,6 +36,8 @@ export interface PublicSpace {
   documents: PublicSpaceDocument[];
   createdAt: string;
   updatedAt: string;
+  /** Who made it: only in an admin's list of every space in the org (PW-82). */
+  createdBy?: string | null;
 }
 
 export interface PublicSpaceLink {

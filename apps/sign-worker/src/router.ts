@@ -14,6 +14,7 @@ import { fail, invalid, methodNotAllowed, notFound, ok, readJson, unavailable } 
 import { fromPublic, generateRequestId, newCode, orderedUuid, toPublic } from "./ids.js";
 import { notify } from "./notify.js";
 import { publicEnvelope } from "./public.js";
+import { isOrgAdmin } from "@saas/shared/org-admin";
 
 // E-sign (PW6). Two kinds of route, both behind api-edge:
 //
@@ -195,8 +196,16 @@ async function createEnvelope(ctx: Ctx, request: Request): Promise<Response> {
 
 async function listEnvelopes(ctx: Ctx, url: URL): Promise<Response> {
   const status = url.searchParams.get("status");
+  // ?all=1: every envelope in the org, for whoever may manage it (PW-82); anyone else gets 404.
+  const all = url.searchParams.get("all") === "1";
+  if (all && !(await isOrgAdmin(ctx.env, { type: ctx.actor.subjectType, id: ctx.actor.subjectId }, ctx.orgId, ctx.requestId))) return notFound(ctx.requestId);
   const r = await ctx.repo.listEnvelopes(ctx.orgId, { limit: 100, ...(status ? { status: status as Envelope["status"] } : {}) });
   if (!r.ok) return unavailable(ctx.requestId);
+  if (all) {
+    // Oversight, not the sender's view: who sent it, but none of the signers' filled-in fields.
+    const envelopes = r.value.map((e) => ({ ...publicEnvelope(e), fields: [], sentBy: e.senderEmail ?? null }));
+    return ok({ envelopes, nextCursor: null }, ctx.requestId);
+  }
   const mine = r.value.filter((e) => e.createdBy === ctx.actor.subjectId);
   return ok({ envelopes: mine.map(publicEnvelope), nextCursor: null }, ctx.requestId);
 }

@@ -285,3 +285,23 @@ describe("isolation", () => {
     if (process.env.SEALED_OUT) writeFileSync(process.env.SEALED_OUT, sealed);
   }, 120_000);
 });
+
+describe("an admin's list of every envelope (PW-82)", () => {
+  it("owners and admins see every envelope with who sent it and no filled-in fields; others get 404", async () => {
+    const w = setup();
+    const ADMIN = "usr_dddddddddddddddddddddddddddddddd";
+    w.files.directory.add(ADMIN, ORG_A, "admin");
+    const { env } = await draftAndSend(w);
+    // The admin sent nothing: their own list is empty, the org's has Alice's.
+    expect((await json(await w.request("GET", `${A}/envelopes`, { user: ADMIN, email: "admin@example.com" }))).data.envelopes).toEqual([]);
+    const all = (await json(await w.request("GET", `${A}/envelopes?all=1`, { user: ADMIN, email: "admin@example.com" }))).data.envelopes;
+    expect(all.map((e: { id: string }) => e.id)).toEqual([env.id]);
+    expect(all[0]).toMatchObject({ sentBy: AE, fields: [], status: "sent" });
+    expect(all[0].signers.length).toBeGreaterThan(0);
+    // The owner too.
+    expect((await json(await w.request("GET", `${A}/envelopes?all=1`, { user: ALICE, email: AE }))).data.envelopes).toHaveLength(1);
+    // A viewer, and another org's owner, do not.
+    expect((await w.request("GET", `${A}/envelopes?all=1`, { user: VERA, email: "vera@example.com" })).status).toBe(404);
+    expect((await w.request("GET", `${A}/envelopes?all=1`, { user: BOB, email: "bob@example.com" })).status).toBe(404);
+  });
+});
