@@ -52,7 +52,7 @@ const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 
 /** The hash of the committed Rust sources (git's tree entries, so it is the same on any clone). */
 export function sourceHash(root) {
-  const tree = execFileSync("git", ["-C", root, "ls-tree", "-r", "HEAD", "--", ...SOURCES], { encoding: "utf8", maxBuffer: 256 << 20 });
+  const tree = execFileSync("git", ["-C", root, "ls-tree", "--full-tree", "-r", "HEAD", "--", ...SOURCES], { encoding: "utf8", maxBuffer: 256 << 20 });
   if (!tree.trim()) fail(`no Rust sources at HEAD in ${root}`);
   return sha256(tree).slice(0, 32);
 }

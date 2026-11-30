@@ -1,0 +1,20 @@
+# Task PW-76 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-76
+spec:
+  goal: "Only pdf-jobs-worker deploys with Containers Edit: it uses its own token through stack-tectonic 0.24.0's deployTokenEnv, and every other worker returns to the workspace's workers-deploy token."
+  affects:
+    - intent.yaml
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/editor-web
+    - apps/pdf-jobs-worker/component.yaml
+    - apps/editor-web/scripts/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - intent.yaml pins stack-tectonic 0.24.0; pdf-jobs-worker sets deployTokenEnv to CLOUDFLARE_DEPLOY_TOKEN bound to CLOUDFLARE_CONTAINERS_TOKEN
+    - editor-web's source hash works from a nested work directory (batched CI); the whole fleet verifies and deploys green
+    - after the deploy, the project-level CLOUDFLARE_API_TOKEN is removed and the runner still answers on stage
+  gates: []

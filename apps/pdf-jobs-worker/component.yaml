@@ -33,6 +33,10 @@ spec:
     WIRING_CLOUDFLARE_D1_PROD: "secret://ws_52SNF622/pagewell/prod/WIRING_CLOUDFLARE_D1"
     WIRING_CLOUDFLARE_R2_STAGE: "secret://ws_52SNF622/pagewell/stage/WIRING_CLOUDFLARE_R2"
     WIRING_CLOUDFLARE_R2_PROD: "secret://ws_52SNF622/pagewell/prod/WIRING_CLOUDFLARE_R2"
+    # This worker deploys the PdfRunner Container, which needs Containers Edit: its own token
+    # (workers-containers-deploy), used by the Cloudflare steps through deployTokenEnv below.
+    # Every other Pagewell worker keeps the workspace's narrower workers-deploy token (PW-76).
+    CLOUDFLARE_DEPLOY_TOKEN: "secret://ws_52SNF622/pagewell/{{ .environment }}/CLOUDFLARE_CONTAINERS_TOKEN"
 
   # The platform's signing ID for sign_complete (PW6), handed to the PdfRunner container only.
   # Generated once per environment and never printed; see docs/runbook.md.
@@ -74,6 +78,7 @@ spec:
     # Runtime worker secrets, pushed by the secrets-live step from the
     # values orun resolves for the optionalSecretEnv references above.
     runtimeSecrets: "SIGN_P12_B64,SIGN_P12_PASSWORD"
+    deployTokenEnv: CLOUDFLARE_DEPLOY_TOKEN
     turboFilter: "@saas/pdf-jobs-worker"
     wranglerConfig: wrangler.jsonc
     wranglerTemplate: wrangler.template.jsonc

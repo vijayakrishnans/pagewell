@@ -788,7 +788,9 @@ Asked for by the user for every build from now on; each PR states the areas it t
   template `workers-containers-deploy` (orun-cloud #2431) mints from it. The project has its own
   `CLOUDFLARE_API_TOKEN` from that template, shadowing the workspace's `workers-deploy` one: the
   stack binds one Cloudflare token per deploy lane and cannot give a single component its own, so
-  every Pagewell worker deploy now also holds Containers Edit (GAPS).
+  every Pagewell worker deploy now also holds Containers Edit (GAPS). **Since PW-76** (stack-tectonic
+  0.24.0, `deployTokenEnv`) only pdf-jobs-worker deploys with `CLOUDFLARE_CONTAINERS_TOKEN`; the
+  project-level override is removed after that deploy, so the rest go back to `workers-deploy`.
 - **The runner.** `PdfRunner` (Container class in pdf-jobs-worker, bound as `PDF_RUNNER`): one
   instance per job, `standard-1`, no internet, stopped 10 s after its job, at most 5 (stage) or 10
   (prod). The image is the tested one: the pdf-runner workflow publishes it to the
