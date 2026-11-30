@@ -7,6 +7,13 @@
 // public) for the bytes. No public route: api-edge reaches it by service binding.
 {
   "name": "pagewell-files-worker",
+  // Workers Logs (review #10): our own structured logs are kept, but not the per-request
+  // invocation log, which records the full request URL, and with it any link, space, signing
+  // or room token in a path or query. Our logs name route families, never paths.
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "invocation_logs": false }
+  },
   "compatibility_date": "2025-05-01",
   "compatibility_flags": ["nodejs_compat"],
   "main": "src/index.ts",
