@@ -39,6 +39,7 @@ import { buildSettingsNav, flattenSettingsNav, isSettingsLinkActive } from "./se
 import { SidebarAccount } from "./sidebar-account";
 import { SidebarOrgSwitcher } from "./sidebar-org-switcher";
 import { SidebarFind } from "./sidebar-find";
+import { HelpLink } from "@/components/ui/help-link";
 
 const ICONS: Record<string, LucideIcon> = {
   Building2,
@@ -239,7 +240,10 @@ export function Sidebar() {
         <NavContent />
       </div>
 
-      <div className="shrink-0 border-t p-2">
+      <div className="shrink-0 space-y-1 border-t p-2">
+        <div className="px-2 py-1">
+          <HelpLink page="" label="Help and guides" />
+        </div>
         <SidebarAccount />
       </div>
     </aside>
