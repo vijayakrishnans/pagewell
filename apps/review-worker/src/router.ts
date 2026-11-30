@@ -326,6 +326,18 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
     return room.fetch(new Request(target.toString(), request));
   }
 
+  // Sharing just changed on this document (PW-74): the edge asks its room to re-check who may stay,
+  // now rather than at the next 5-minute round. Internal only: the edge does not forward this path.
+  const recheck = rest.match(/^\/internal\/documents\/([^/]+)\/room\/recheck$/);
+  if (recheck && request.method === "POST") {
+    const docUuid = fromPublic("doc", recheck[1]);
+    if (!docUuid || !resolveActor(request)) return notFound(requestId);
+    const room = roomFor(env, orgId, docUuid);
+    if (!room) return notFound(requestId);
+    await room.fetch("https://room/recheck", { method: "POST" });
+    return new Response(null, { status: 204 });
+  }
+
   type H = (ctx: Ctx) => Promise<Response>;
   let handler: H | null = null;
   let sub: RegExpMatchArray | null;

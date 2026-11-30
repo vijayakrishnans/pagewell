@@ -17,7 +17,9 @@ import type { Env } from "./env.js";
 // leave; someone who may share the document can break it. It belongs to one connection, so the
 // same person in two tabs edits in one.
 //
-// Access is checked again while people stay (review #5): every ACCESS_RECHECK_MS, while anyone is
+// Access is checked again while people stay (review #5): at once when sharing changes on this
+// document (the edge calls /recheck after a grant, role, move or trash change, PW-74), and every
+// ACCESS_RECHECK_MS while anyone is
 // connected, the room asks the drive what each person may do, as that person. Whoever can no
 // longer read the document is disconnected (4003) and loses the lease; whoever lost edit or break
 // rights keeps watching without them. A drive that cannot answer leaves things as they are until
@@ -51,6 +53,8 @@ interface Lease {
 
 const TICKET_TTL_MS = 60_000;
 export const ACCESS_RECHECK_MS = 5 * 60_000;
+/** A burst of sharing changes re-checks a room at most this often (PW-74). */
+export const RECHECK_MIN_GAP_MS = 2_000;
 /** Close code for a socket whose person can no longer read the document. */
 export const CLOSE_ACCESS_REVOKED = 4003;
 
@@ -125,6 +129,15 @@ export class DocRoom implements DurableObject {
       const ticket = b64url(bytes);
       await this.state.storage.put(`ticket:${await sha256Hex(ticket)}`, { person, expiresAt: Date.now() + TICKET_TTL_MS });
       return Response.json({ ticket, expiresAt: new Date(Date.now() + TICKET_TTL_MS).toISOString() });
+    }
+    if (request.method === "POST" && url.pathname === "/recheck") {
+      // Sharing changed (PW-74): re-check now, at most once every RECHECK_MIN_GAP_MS.
+      const last = (await this.state.storage.get<number>("recheckedAt")) ?? 0;
+      if (this.sockets().length > 0 && Date.now() - last >= RECHECK_MIN_GAP_MS) {
+        await this.state.storage.put("recheckedAt", Date.now());
+        await this.recheckAccess();
+      }
+      return new Response(null, { status: 204 });
     }
     if (request.method === "POST" && url.pathname === "/broadcast") {
       this.broadcast((await request.json()) as RoomEvent);
