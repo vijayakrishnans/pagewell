@@ -13,6 +13,6 @@ spec:
     - specs/epics/pagewell-pdf-workspace/**
     - tasks/**
   doneWhen:
-    - a row fetches its current version's thumbnail with the bearer token into a blob: URL when it scrolls into view, and releases it when it goes
-    - a document without a thumbnail keeps the file icon; tests cover the fetch and the fallback
+    - "a row fetches its current version's thumbnail with the bearer token into a blob URL when it scrolls into view, and releases it when it goes"
+    - "a document without a thumbnail keeps the file icon; tests cover the fetch and the fallback"
   gates: []
