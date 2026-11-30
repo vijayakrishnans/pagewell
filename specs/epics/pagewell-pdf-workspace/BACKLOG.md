@@ -53,7 +53,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
 - [ ] Admins listing and closing every space in the org (G)
 - [ ] View analytics: time on each document and page, not only opens (N)
-- [ ] Edit a space's documents from its page (add/remove) — the API takes it, the page does not yet (N)
+- [x] Edit a space's documents from its page (add/remove) — PW-81
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
 ## Launch (PW11)
