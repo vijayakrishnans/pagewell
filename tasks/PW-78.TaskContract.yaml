@@ -1,0 +1,18 @@
+# Task PW-78 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-78
+spec:
+  goal: "The console links to Pagewell's help pages: from the sidebar and from Drive, Spaces, Envelopes and MCP settings, on this environment's site."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - helpUrl builds the site's help URL for the deploy's environment (prod when none) from siteWorkerPrefix (CONSOLE_SITE_WORKER_PREFIX)
+    - the sidebar and the four pages show a help link that opens in a new tab; tests cover helpUrl
+  gates: []

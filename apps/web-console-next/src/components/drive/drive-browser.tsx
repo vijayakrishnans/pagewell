@@ -42,6 +42,7 @@ import { JobsTray, RunToolDialog } from "./run-tool";
 import { RequestSignaturesDialog } from "./request-signatures";
 import type { PublicJob } from "@saas/contracts/jobs";
 import { provenanceSummary } from "@/lib/provenance";
+import { HelpLink } from "@/components/ui/help-link";
 
 type Item = { kind: "folder"; folder: PublicFolder } | { kind: "document"; doc: PublicDocument };
 
@@ -159,6 +160,7 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
           <h1 className="text-xl font-semibold tracking-tight truncate">{data?.folder?.name ?? "Drive"}</h1>
         </div>
         <div className="flex items-center gap-2">
+          <HelpLink page="drive-and-sharing" />
           <Button variant="outline" asChild>
             <Link href={`${base}/trash`}>
               <Trash2 className="h-4 w-4 mr-1.5" />
