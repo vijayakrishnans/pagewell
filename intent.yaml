@@ -55,7 +55,7 @@ compositions:
     # a commit here. Bumping the tag is the deliberate upgrade step.
     - name: stack-tectonic
       kind: oci
-      ref: oci://ghcr.io/sourceplane/stack-tectonic:0.23.0
+      ref: oci://ghcr.io/sourceplane/stack-tectonic:0.24.0
   resolution:
     precedence:
       - stack-tectonic
