@@ -21,7 +21,7 @@ import { TOOL_BY_NAME, TOOLS, ToolInputError, type Tool } from "./tools.js";
 export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
 const SERVER_INFO = { name: "pagewell", title: "Pagewell", version: "0.7.0" };
 const INSTRUCTIONS =
-  "Pagewell is a PDF workspace. Find documents with drive_search or drive_list, read them with doc_get (includeText for their text), comment with comment_add, run PDF operations (extract pages, merge, rotate, OCR, …) with pdf_run and poll job_status. doc_share and sign_request need a confirmation: ask the user, then repeat the same call with the confirmation token. Ids look like doc_<32 hex>.";
+  "Pagewell is a PDF workspace. Find documents with drive_search or drive_list, read them with doc_get (includeText for their text), ask them a question with doc_ask (answers cite document and page), comment with comment_add, run PDF operations (extract pages, merge, rotate, OCR, …) with pdf_run and poll job_status. doc_share and sign_request need a confirmation: ask the user, then repeat the same call with the confirmation token. Ids look like doc_<32 hex>.";
 const BODY_MAX = 1024 * 1024;
 // Long enough for a person to open the link and decide (PW-58); still single use.
 const CONFIRM_MS = 10 * 60_000;

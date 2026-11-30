@@ -7,6 +7,8 @@ export interface Env {
   REVIEW_WORKER?: Fetcher;
   SIGN_WORKER?: Fetcher;
   JOBS_WORKER?: Fetcher;
+  /** Ask with citations (doc_ask, PW-77): ai-worker, as the principal. */
+  AI_WORKER?: Fetcher;
   /** Who may trust an API key (skip confirmations): the API-key rules, asked of policy-worker. */
   MEMBERSHIP_WORKER?: Fetcher;
   POLICY_WORKER?: Fetcher;

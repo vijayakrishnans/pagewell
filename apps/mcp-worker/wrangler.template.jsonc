@@ -51,7 +51,8 @@
         { "binding": "SIGN_WORKER", "service": "pagewell-sign-worker-stage" },
         { "binding": "JOBS_WORKER", "service": "pagewell-pdf-jobs-worker-stage" },
         { "binding": "MEMBERSHIP_WORKER", "service": "pagewell-membership-worker-stage" },
-        { "binding": "POLICY_WORKER", "service": "pagewell-policy-worker-stage" }
+        { "binding": "POLICY_WORKER", "service": "pagewell-policy-worker-stage" },
+        { "binding": "AI_WORKER", "service": "pagewell-ai-worker-stage" }
       ]
     },
     "prod": {
@@ -77,7 +78,8 @@
         { "binding": "SIGN_WORKER", "service": "pagewell-sign-worker-prod" },
         { "binding": "JOBS_WORKER", "service": "pagewell-pdf-jobs-worker-prod" },
         { "binding": "MEMBERSHIP_WORKER", "service": "pagewell-membership-worker-prod" },
-        { "binding": "POLICY_WORKER", "service": "pagewell-policy-worker-prod" }
+        { "binding": "POLICY_WORKER", "service": "pagewell-policy-worker-prod" },
+        { "binding": "AI_WORKER", "service": "pagewell-ai-worker-prod" }
       ]
     }
   }

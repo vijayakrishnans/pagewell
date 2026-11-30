@@ -11,7 +11,7 @@ comment on, share, sign and transform an organization's documents.
 - **What it may do** is exactly what that principal may do in the console: every tool calls the
   worker that owns the data (files, review, sign, pdf-jobs) with the principal's actor headers.
   Another org's ids, missing ones and ones the principal cannot see are the same `not_found`.
-- **Tools** (compact): `drive_search`, `drive_list`, `doc_get` (with text), `doc_versions`,
+- **Tools** (compact): `drive_search`, `drive_list`, `doc_get` (with text), `doc_ask` (answers with citations, PW-77), `doc_versions`,
   `doc_share`, `comment_list`, `comment_add`, `sign_request` (people only), `pdf_run` (the
   heavy-job operations: extract, merge, split, rotate, move, fill, redact by term, OCR, …) and `job_status`.
 - **Confirmations.** `doc_share`, `sign_request` and `pdf_run` with `redact` first answer
