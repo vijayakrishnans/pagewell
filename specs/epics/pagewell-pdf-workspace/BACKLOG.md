@@ -63,7 +63,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## Platform and security
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
-- [ ] Idempotency replay keyed by actor or link-token hash, not route shape (review #4) (N)
+- [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
 - [ ] Live rooms: drop a revoked person at once (files-worker tells the room on revoke) instead of within 5 minutes (N)
 - [ ] Spaces: re-check the creator's share right when a visitor opens the space (review #8) (N)

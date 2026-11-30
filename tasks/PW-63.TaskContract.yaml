@@ -1,0 +1,18 @@
+# Task PW-63 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-63
+spec:
+  goal: "Review finding 4 is closed: a saved Idempotency-Key response is replayed only to the caller who made it, never to another member, a link visitor or a request without a credential."
+  affects:
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - apps/api-edge/**
+    - tests/api-edge/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - the replay key includes the resolved caller (subject and editor scope, hashed); idem:v1 entries never replay
+    - no credential, a forged bearer and another member never read a stored response; the same person after a token refresh does
+  gates: []

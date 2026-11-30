@@ -57,11 +57,20 @@ describe("PERF6 edge gate Server-Timing", () => {
 
   it("an idempotent unsafe POST carries both edge_ratelimit and edge_idem", async () => {
     const kv = createFakeKv();
-    const env = { IDEMPOTENCY_KV: kv.binding, ENVIRONMENT: "test" } as Env;
+    // The replay lookup only runs for a resolved caller (H3).
+    const identity = {
+      fetch: () =>
+        Promise.resolve(Response.json({ data: { actor: { actorType: "user", actorId: "usr_t" } } })),
+    } as unknown as Fetcher;
+    const env = { IDEMPOTENCY_KV: kv.binding, IDENTITY_WORKER: identity, ENVIRONMENT: "test" } as Env;
     const downstream = () => Promise.resolve(Response.json({ ok: true }));
     const req = new Request("https://api.example.com/v1/organizations/org_t/projects", {
       method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": VALID_KEY },
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": VALID_KEY,
+        authorization: "Bearer tok-t",
+      },
       body: "{}",
     });
 
@@ -69,6 +78,7 @@ describe("PERF6 edge gate Server-Timing", () => {
     const st = res.headers.get("Server-Timing");
     expect(parseServerTimingDuration(st, "edge_ratelimit")).not.toBeNull();
     expect(parseServerTimingDuration(st, "edge_idem")).not.toBeNull();
+    expect(parseServerTimingDuration(st, "edge_idem_caller")).not.toBeNull();
   });
 
   it("a rate-limit denial (429) still reports edge_ratelimit", async () => {

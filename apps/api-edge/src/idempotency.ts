@@ -33,24 +33,44 @@
 // Key/envelope shape (latitude exercised under the Task 0095 architect
 // brief):
 //
-//   - Key: `idem:v1:{orgScope}:{routeKey}:{idempotencyKey}` where
+//   - Key: `idem:v2:{orgScope}:{caller}:{routeKey}:{idempotencyKey}` where
 //     `orgScope` is the path-derived org id (`/v1/organizations/{orgId}/...`)
-//     or the literal `"anon"` when the route has no org segment;
-//     `routeKey` is the URL path with concrete IDs collapsed to `:id`
-//     placeholders (so `/v1/organizations/org_abc/projects/proj_xyz/foo`
-//     → `/v1/organizations/:id/projects/:id/foo`); both segments are
-//     length-bounded and the whole key is fingerprinted with SHA-256 +
-//     re-encoded as `idem:v1:{orgScope}:{hash40}` if the literal form
-//     would exceed the 512-byte cap.
+//     or the literal `"anon"` when the route has no org segment; `caller`
+//     is a SHA-256 fingerprint of WHO is asking (see below); `routeKey` is
+//     the URL path with concrete IDs collapsed to `:id` placeholders (so
+//     `/v1/organizations/org_abc/projects/proj_xyz/foo` →
+//     `/v1/organizations/:id/projects/:id/foo`); the whole key is
+//     fingerprinted with SHA-256 and re-encoded as
+//     `idem:v2:{orgScope}:{hash40}` if the literal form would exceed the
+//     512-byte cap. Org scope and route canonicalisation keep `org_a/.../foo`
+//     and `org_b/.../foo` apart while letting `/foo` and `/bar` coexist.
 //
-//     Rationale: org-scope by URL path keeps the lookup work synchronous
-//     and avoids dragging `resolveActor` ahead of the KV touch (Stripe's
-//     replay is identity-agnostic — the key itself is the principal).
-//     Anon scope handles `/v1/auth/login/start` which has no org. Route
-//     canonicalisation prevents `org_a/.../foo` and `org_b/.../foo`
-//     colliding when callers reuse keys but lets `/foo` and `/bar`
-//     coexist. SHA-256 fallback guarantees we stay under the 512-byte
-//     cap regardless of caller-supplied key length.
+//     WHO IS ASKING (H3). The replay used to be identity-agnostic — "the key
+//     itself is the principal" — and it ran BEFORE the facade's login check.
+//     Anyone who knew or guessed an org id and an Idempotency-Key used in
+//     the last 24h got the stored response with no credential at all,
+//     including bodies that carry a secret shown once (a new API key). And
+//     a member of the same org could read another member's stored response.
+//
+//     So the caller is resolved FIRST, with the same `resolveActor` the
+//     facades use (its result is cached by token hash, so the facade's own
+//     call that follows is a cache hit). The replay is filed under the
+//     resolved principal — subject type + id, plus the agent session, OAuth
+//     scope and on-behalf-of marker when present — NOT the raw token. A CLI
+//     access token rotates every 15 minutes; keying on the person rather
+//     than the token keeps a retry across a refresh a replay instead of a
+//     second create.
+//
+//     A request that resolves to no one (no bearer, a bad one, a revoked
+//     one, a scope refused on this route) is never looked up and never
+//     stored: it runs downstream once, which answers it as it would without
+//     a key. That includes the credential-less auth doors (login start /
+//     complete, CLI device flow, OAuth register): a retried login start
+//     sends a second code, which is the honest outcome for a caller we
+//     cannot tell apart from anyone else.
+//
+//     The prefix moved v1 → v2 with the caller segment, so nothing stored
+//     under the old identity-agnostic shape can be replayed.
 //
 //   - Envelope: JSON `{ status, headers, contentType, body, bodyEncoding,
 //     storedAt, requestId }`. Headers are a strict allow-list (see
@@ -68,6 +88,8 @@ import { createTimings, appendServerTiming, shouldEmitTimingLog, type Timings } 
 
 import type { Env } from "./env.js";
 import { errorResponse } from "./http.js";
+import { bearerToken } from "./actor-cache.js";
+import { resolveActor, type ActorInfo } from "./resolve-actor.js";
 import {
   enforceRateLimit,
   mergeRateLimitHeaders,
@@ -76,7 +98,7 @@ import {
 
 const UNSAFE_METHODS: ReadonlySet<string> = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
-const KV_KEY_PREFIX = "idem:v1";
+const KV_KEY_PREFIX = "idem:v2";
 const KV_KEY_BYTE_CAP = 512;
 const KV_TTL_SECONDS = 86_400; // 24h, matches Stripe's documented replay window.
 const KV_ENVELOPE_VERSION = 1 as const;
@@ -202,9 +224,18 @@ export async function replayOrExecute(
       // KV binding missing → degrade open.
       response = mergeRateLimitHeaders(await downstream(), rateHeaders);
     } else {
+      // H3: who is asking, before any lookup. No one → no replay, no store.
+      const endCaller = gate.start("edge_idem_caller");
+      const caller = await resolveReplayCaller(request, env, requestId);
+      endCaller();
+      if (caller === null) {
+        response = mergeRateLimitHeaders(await downstream(), rateHeaders);
+        return finishGate(response, requestId, routeFamily, gate);
+      }
+
       const kv = env.IDEMPOTENCY_KV;
       const url = new URL(request.url);
-      const cacheKey = await buildCacheKey(parsed.key, url.pathname);
+      const cacheKey = await buildCacheKey(parsed.key, url.pathname, caller);
 
       // --- Lookup (timed as edge_idem): colo-local Cache API L1, then KV. ---
       // KV stays the GLOBAL source of truth (a cross-colo retry must still find
@@ -300,13 +331,44 @@ function finishGate(
   return response;
 }
 
+/**
+ * The principal a replay is filed under, or `null` when the request resolves
+ * to no one — in which case it is neither looked up nor stored (H3).
+ *
+ * Keyed on the RESOLVED principal, not the token, so a retry after a token
+ * refresh (CLI access tokens live 15 minutes) still finds its replay. The
+ * editor token's scope (PW-51) is part of it: a narrower authority that
+ * should not read a response stored under the person's full session, nor the
+ * reverse. Hashed, so no subject id is written into a KV key.
+ */
+async function resolveReplayCaller(
+  request: Request,
+  env: Env,
+  requestId: string,
+): Promise<string | null> {
+  if (!bearerToken(request.headers.get("authorization"))) return null;
+  const actor = await resolveActor(request, env, requestId);
+  if ("error" in actor) return null;
+  return (await sha256Hex(principalOf(actor))).slice(0, 32);
+}
+
+function principalOf(actor: ActorInfo): string {
+  return JSON.stringify([
+    actor.subjectType,
+    actor.subjectId,
+    // Pagewell's one narrower authority is the editor token's scope (one org, one document).
+    actor.scope ?? null,
+  ]);
+}
+
 async function buildCacheKey(
   idempotencyKey: string,
   pathname: string,
+  caller: string,
 ): Promise<string> {
   const orgScope = extractOrgScope(pathname);
   const routeKey = canonicaliseRoute(pathname);
-  const literal = `${KV_KEY_PREFIX}:${orgScope}:${routeKey}:${idempotencyKey}`;
+  const literal = `${KV_KEY_PREFIX}:${orgScope}:${caller}:${routeKey}:${idempotencyKey}`;
 
   // Cheap path: literal fits the cap. Useful for debug / forensic lookups.
   // (UTF-8 encoding length, since KV measures bytes.)
@@ -317,7 +379,7 @@ async function buildCacheKey(
 
   // Fallback: collapse the variable tail into a stable SHA-256 hash so the
   // total length is bounded regardless of caller-supplied key size.
-  const hash = await sha256Hex(`${routeKey}:${idempotencyKey}`);
+  const hash = await sha256Hex(`${caller}:${routeKey}:${idempotencyKey}`);
   return `${KV_KEY_PREFIX}:${orgScope}:${hash}`;
 }
 
