@@ -29,7 +29,8 @@ import { asksToday, dailyLimit } from "./quota.js";
 //   GET  /                                 the space: name, summary, documents
 //   GET  /documents/{doc}/content          a document of the space
 //   POST /ask {question}                   an answer from the space's documents only, with citations
-// A visitor's reads go through files-worker as the space's creator: what they lose, the space loses.
+// A visitor's reads go through files-worker as the space's creator: what they lose, the space loses,
+// and a visitor sees only what the creator may still share (review #8), not merely read.
 
 const OWNER = /^\/v1\/organizations\/([^/]+)\/spaces(?:\/([^/]+)(?:\/(summary|links|views)(?:\/([^/]+))?)?)?$/;
 const GUEST = /^\/v1\/spaces\/([A-Za-z0-9_-]{32,100})(?:\/(ask|documents\/(doc_[0-9a-f]{32})\/content))?$/;
@@ -64,7 +65,21 @@ async function publicSpace(space: Space, drive: Drive): Promise<PublicSpace> {
   };
 }
 
-/** The space's documents the creator can still read, in order. */
+/**
+ * What a visitor may see: the space's documents its creator may still SHARE, in order (review
+ * #8). Making a space needs the share right; a creator who has since lost it (downgraded to
+ * viewer or commenter, removed from the org) no longer re-shares through old links.
+ */
+async function sharedDocumentsOf(space: Space, drive: Drive): Promise<Array<{ id: string; name: string; pageCount: number | null }>> {
+  const out = [];
+  for (const d of await documentsOf(space, drive)) {
+    const a = await drive.access(d.id);
+    if (a?.actions.includes("files.share")) out.push(d);
+  }
+  return out;
+}
+
+/** The space's documents the creator can still read, in order (the owner's own view). */
 async function documentsOf(space: Space, drive: Drive): Promise<Array<{ id: string; name: string; pageCount: number | null }>> {
   const out = [];
   for (const d of space.docIds) {
@@ -290,7 +305,7 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
   if (!m[2]) {
     if (request.method !== "GET") return fail("unsupported", "Method not allowed", 405, requestId);
     await view("opened", null, null);
-    const res: GuestSpace = { name: space.name, summary: space.summary, from: space.createdByEmail, documents: await documentsOf(space, drive) };
+    const res: GuestSpace = { name: space.name, summary: space.summary, from: space.createdByEmail, documents: await sharedDocumentsOf(space, drive) };
     return ok(res, requestId);
   }
 
@@ -298,6 +313,7 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
     if (request.method !== "GET") return fail("unsupported", "Method not allowed", 405, requestId);
     const docUuid = fromPublic("doc", m[3]);
     if (!docUuid || !space.docIds.includes(docUuid)) return notFound(requestId);
+    if (!(await drive.access(m[3]))?.actions.includes("files.share")) return notFound(requestId);
     const res = await drive.content(m[3]);
     if (!res.ok) return notFound(requestId);
     await view("viewed_document", docUuid, null);
@@ -316,8 +332,8 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
   if ((limit !== null && used >= limit) || spaceUsed >= SPACE_LIMITS.asksDaily) return fail("quota_exceeded", "This space has answered all the questions it can today; try again tomorrow", 402, requestId);
   const models = modelsFor(env);
   try {
-    // Only the space's documents the creator can still read.
-    const docs = (await documentsOf(space, drive)).map((d) => d.id);
+    // Only the space's documents the creator may still share.
+    const docs = (await sharedDocumentsOf(space, drive)).map((d) => d.id);
     if (!docs.length) return ok({ answer: "This space has no documents to read right now.", citations: [] } satisfies GuestAskResponse, requestId);
     const out = await ask({ orgId: space.orgId, drive, models, repo: createAiRepository(executor), now }, { question, documentIds: docs, assistantPrompt: space.assistantPrompt });
     await meterAsk(executor, orgPublic, requestId, now, out.tokens, models.chatModel);

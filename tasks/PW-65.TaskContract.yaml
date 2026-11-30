@@ -1,0 +1,18 @@
+# Task PW-65 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-65
+spec:
+  goal: "Review finding 8 is closed: a space's visitor sees, opens and asks about only the documents its creator may still share."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - apps/ai-worker/**
+    - tests/ai-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - the visitor's listing, document content and ask use only documents the creator has files.share on, checked per request
+    - a test downgrades the creator to viewer on one document and the space drops it for visitors
+  gates: []
