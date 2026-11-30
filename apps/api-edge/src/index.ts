@@ -38,7 +38,7 @@ import { bearerToken } from "./actor-cache";
 export { RateLimiterDO } from "./rate-limit-do";
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const preflight = handlePreflight(request, env);
     if (preflight) return preflight;
 
@@ -123,7 +123,7 @@ export default {
     } else if (isJobsRoute(url.pathname)) {
       response = await handleJobsRoute(request, env, requestId, url.pathname);
     } else if (isFilesRoute(url.pathname)) {
-      response = await handleFilesRoute(request, env, requestId, url.pathname);
+      response = await handleFilesRoute(request, env, requestId, url.pathname, ctx);
     } else if (isProjectRoute(url.pathname)) {
       response = await handleProjectRoute(request, env, requestId, url.pathname);
     } else if (isOrgRoute(url.pathname)) {

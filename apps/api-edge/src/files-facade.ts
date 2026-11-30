@@ -12,6 +12,7 @@ import { errorResponse, withEdgeTimings } from "./http.js";
 import { replayOrExecute } from "./idempotency.js";
 import { resolveActor } from "./resolve-actor.js";
 import { createTimings } from "@saas/contracts/timing";
+import { startTextJob, uploaded } from "./text-on-upload.js";
 
 const FILES_RE = /^\/v1\/organizations\/[^/]+\/(?:folders|documents|uploads|trash|quota|guests)(?:\/[^?#]*)?$/;
 const SHARED_WITH_ME = "/v1/me/shared";
@@ -66,7 +67,7 @@ export async function handleShareLinkRoute(request: Request, env: Env, requestId
   });
 }
 
-export async function handleFilesRoute(request: Request, env: Env, requestId: string, pathname: string): Promise<Response> {
+export async function handleFilesRoute(request: Request, env: Env, requestId: string, pathname: string, ctx?: Pick<ExecutionContext, "waitUntil">): Promise<Response> {
   if (!METHODS.has(request.method)) {
     return errorResponse("unsupported", "Method not allowed", 405, requestId);
   }
@@ -105,6 +106,11 @@ export async function handleFilesRoute(request: Request, env: Env, requestId: st
     try {
       const downstream = await timings.measure("edge_downstream", () => env.FILES_WORKER!.fetch(target.toString(), init));
       const res = new Response(downstream.body, { status: downstream.status, headers: downstream.headers });
+      // A new document or version: extract its text for Ask, as the uploader, after responding.
+      if (ctx && env.JOBS_WORKER && !sessionResult.scope) {
+        const made = await uploaded(request.method, pathname, res);
+        if (made) ctx.waitUntil(startTextJob(env, sessionResult, made, requestId));
+      }
       endTotal();
       return withEdgeTimings(res, requestId, "edge.files", timings);
     } catch {
