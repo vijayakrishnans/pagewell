@@ -4,9 +4,11 @@
 // committed wiring.fixture.json for offline dry-runs (wire-fixture).
 //
 // pdf-jobs-worker: Pagewell's heavy jobs (PW4). D1 for job rows, R2 for result files, the
-// drive through FILES_WORKER, one JobRunner Durable Object per job. The pdf-runner container
-// (PDF_RUNNER) is not bound yet: deploying a Container needs the Containers grant (WAITING W4).
-// Until then POST /jobs answers 503 runner_unavailable. No public route: api-edge fronts it.
+// drive through FILES_WORKER, one JobRunner Durable Object per job, and the pdf-runner container
+// (PDF_RUNNER, class PdfRunner) on stage and prod. The container image is the tested one pinned in
+// runner/runner-image.pin.json: pre-deploy pushes it to Cloudflare's registry as the tag named in
+// "image" below (scripts/push-runner-image.mjs checks the two agree). No public route: api-edge
+// fronts it.
 {
   "name": "pagewell-pdf-jobs-worker",
   "compatibility_date": "2025-05-01",
@@ -19,7 +21,10 @@
   "durable_objects": {
     "bindings": [{ "name": "JOB_RUNNER", "class_name": "JobRunner" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["JobRunner"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["JobRunner"] },
+    { "tag": "v2", "new_sqlite_classes": ["PdfRunner"] }
+  ],
   "env": {
     "dev": {
       "vars": {
@@ -33,8 +38,19 @@
       },
       "triggers": { "crons": ["41 * * * *"] },
       "durable_objects": {
-        "bindings": [{ "name": "JOB_RUNNER", "class_name": "JobRunner" }]
+        "bindings": [
+          { "name": "JOB_RUNNER", "class_name": "JobRunner" },
+          { "name": "PDF_RUNNER", "class_name": "PdfRunner" }
+        ]
       },
+      "containers": [
+        {
+          "class_name": "PdfRunner",
+          "image": "registry.cloudflare.com/pagewell-pdf-runner:208e3edd05609e00cf14a124d4e5b62b",
+          "instance_type": "standard-1",
+          "max_instances": 3
+        }
+      ],
       "d1_databases": [
         {
           "binding": "PLATFORM_DB",
@@ -60,8 +76,19 @@
       },
       "triggers": { "crons": ["41 * * * *"] },
       "durable_objects": {
-        "bindings": [{ "name": "JOB_RUNNER", "class_name": "JobRunner" }]
+        "bindings": [
+          { "name": "JOB_RUNNER", "class_name": "JobRunner" },
+          { "name": "PDF_RUNNER", "class_name": "PdfRunner" }
+        ]
       },
+      "containers": [
+        {
+          "class_name": "PdfRunner",
+          "image": "registry.cloudflare.com/pagewell-pdf-runner:208e3edd05609e00cf14a124d4e5b62b",
+          "instance_type": "standard-1",
+          "max_instances": 10
+        }
+      ],
       "d1_databases": [
         {
           "binding": "PLATFORM_DB",

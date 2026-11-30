@@ -1,0 +1,21 @@
+# Task PW-61 (milestone PW4), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-61
+spec:
+  goal: "The pdf-runner runs in Cloudflare Containers behind pdf-jobs-worker on stage and prod: jobs run, the signing ID seals envelopes, and the W4-gated checks pass."
+  affects:
+    - default/pagewell/pdf-jobs-worker
+    - apps/pdf-jobs-worker/**
+    - .github/workflows/pdf-runner.yml
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+    - pnpm-lock.yaml
+  doneWhen:
+    - POST /jobs on stage runs a job in the PdfRunner container instead of 503 runner_unavailable
+    - sign-stage.mjs reaches completed with a sealed PDF; mcp-stage.mjs pdf_run queues and finishes
+    - the image is pinned by sha256, the container has no internet, and prod deploys green
+  gates: []

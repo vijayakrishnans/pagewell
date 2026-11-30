@@ -16,12 +16,14 @@ versions.
 - **Running.** `POST /jobs` writes the row and hands it to a `JobRunner` Durable Object (one per
   job), which runs it from an alarm and retries a runner it could not reach (3 tries). A
   Durable Object stands in for the design's Queue: the workspace's deploy token cannot create
-  Queues or Containers (WAITING W4); it can deploy Durable Objects.
+  Queues; it can deploy Durable Objects and, since PW-61, Containers.
 - **Limits** per job from billing entitlements (`jobs.pages_per_job`, `jobs.concurrent`,
   `jobs.cpu_seconds_per_job`), free tier 200 pages, 2 at a time, 120 CPU seconds; the runner
   enforces pages before it starts and CPU, memory and wall time while it runs.
-- **Not yet live.** Until the Containers grant exists, `PDF_RUNNER` is unbound and `POST /jobs`
-  answers `503 runner_unavailable`; everything else deploys.
+- **The runner.** `PDF_RUNNER` is the `PdfRunner` Container class (`src/pdf-runner.ts`) on stage
+  and prod: one instance per job, `standard-1`, no internet, asleep two minutes after use, at most
+  3 (stage) or 10 (prod) at once. Its image is the tested `containers/pdf-runner` image pinned in
+  `runner/runner-image.pin.json`; pre-deploy pushes it to Cloudflare's registry (PW-61).
 
 ## Routes (under `/v1/organizations/{org}`)
 

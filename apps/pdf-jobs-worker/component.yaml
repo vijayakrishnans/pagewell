@@ -34,6 +34,12 @@ spec:
     WIRING_CLOUDFLARE_R2_STAGE: "secret://ws_52SNF622/pagewell/stage/WIRING_CLOUDFLARE_R2"
     WIRING_CLOUDFLARE_R2_PROD: "secret://ws_52SNF622/pagewell/prod/WIRING_CLOUDFLARE_R2"
 
+  # The platform's signing ID for sign_complete (PW6), handed to the PdfRunner container only.
+  # Generated once per environment and never printed; see docs/runbook.md.
+  optionalSecretEnv:
+    SIGN_P12_B64: "secret://ws_52SNF622/pagewell/{{ .environment }}/SIGN_P12_B64"
+    SIGN_P12_PASSWORD: "secret://ws_52SNF622/pagewell/{{ .environment }}/SIGN_P12_PASSWORD"
+
   subscribe:
     environments:
       - name: dev
@@ -65,6 +71,9 @@ spec:
     owner: sourceplane
     repo: pagewell
 
+    # Runtime worker secrets, pushed by the secrets-live step from the
+    # values orun resolves for the optionalSecretEnv references above.
+    runtimeSecrets: "SIGN_P12_B64,SIGN_P12_PASSWORD"
     turboFilter: "@saas/pdf-jobs-worker"
     wranglerConfig: wrangler.jsonc
     wranglerTemplate: wrangler.template.jsonc
@@ -72,11 +81,13 @@ spec:
     wiringEnvs: "stage,prod"
     wiringFixture: wiring.fixture.json
     installCommand: pnpm install --frozen-lockfile
-    buildCommand: pnpm exec turbo run build --filter=@saas/pdf-jobs-worker
+    buildCommand: pnpm exec turbo run build --filter=@saas/pdf-jobs-worker && node scripts/push-runner-image.mjs check
     typecheckCommand: pnpm exec turbo run typecheck --filter=@saas/pdf-jobs-worker
     dryRunCommand: pnpm exec wrangler deploy --dry-run --config wrangler.jsonc --env prod
     deployCommand: pnpm exec wrangler deploy --config wrangler.jsonc --env prod
-    preDeployCommand: "echo 'No pre-deploy step configured.'"
+    # The PdfRunner container's image: the pinned, tested pdf-runner image goes to Cloudflare's
+    # registry before wrangler deploy names it (skipped when the tag is already there).
+    preDeployCommand: node scripts/push-runner-image.mjs push
     migrationCommand: "echo 'Migrations run in the db-migrate component.'"
     smokeCommand: "echo 'No public route; exercised through api-edge.'"
   labels:
