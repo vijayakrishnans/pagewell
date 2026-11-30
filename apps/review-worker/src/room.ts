@@ -1,4 +1,5 @@
 import { LEASE_TTL_MS, type RoomEvent } from "@saas/contracts/review";
+import { driveFor, DriveError } from "./drive.js";
 import type { Env } from "./env.js";
 
 // DocRoom (PW5): one Durable Object per document, named "<orgId>:<docId>". Everyone with the
@@ -15,12 +16,26 @@ import type { Env } from "./env.js";
 // The lease: whoever may edit takes it; it lasts LEASE_TTL_MS unless renewed; it is released on
 // leave; someone who may share the document can break it. It belongs to one connection, so the
 // same person in two tabs edits in one.
+//
+// Access is checked again while people stay (review #5): every ACCESS_RECHECK_MS, while anyone is
+// connected, the room asks the drive what each person may do, as that person. Whoever can no
+// longer read the document is disconnected (4003) and loses the lease; whoever lost edit or break
+// rights keeps watching without them. A drive that cannot answer leaves things as they are until
+// the next round.
 
 export interface Person {
   id: string;
+  /** The subject type the drive checks access for ("user", …). */
+  type: string;
   name: string | null;
   canEdit: boolean;
   canBreak: boolean;
+}
+
+/** The document this room serves, as the drive names it: set by the worker with each ticket. */
+export interface Where {
+  org: string;
+  doc: string;
 }
 
 export interface Attachment extends Person {
@@ -35,6 +50,9 @@ interface Lease {
 }
 
 const TICKET_TTL_MS = 60_000;
+export const ACCESS_RECHECK_MS = 5 * 60_000;
+/** Close code for a socket whose person can no longer read the document. */
+export const CLOSE_ACCESS_REVOKED = 4003;
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 async function sha256Hex(text: string): Promise<string> {
@@ -100,7 +118,8 @@ export class DocRoom implements DurableObject {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "POST" && url.pathname === "/ticket") {
-      const person = (await request.json()) as Person;
+      const { person, where } = (await request.json()) as { person: Person; where: Where };
+      await this.state.storage.put("where", where);
       const bytes = new Uint8Array(32);
       crypto.getRandomValues(bytes);
       const ticket = b64url(bytes);
@@ -138,6 +157,65 @@ export class DocRoom implements DurableObject {
     this.send(server, { type: "hello", you: { id: who.id, name: who.name }, canEdit: who.canEdit, canBreak: who.canBreak });
     this.send(server, this.leaseEvent(await this.lease(), who.conn));
     this.broadcast(await this.presence());
+    if (!(await this.state.storage.get<number>("recheckAt"))) {
+      await this.state.storage.put("recheckAt", Date.now() + ACCESS_RECHECK_MS);
+      await this.schedule();
+    }
+  }
+
+  /** One alarm serves both the lease's expiry and the next access check. */
+  private async schedule(): Promise<void> {
+    const l = (await this.state.storage.get<Lease>("lease")) ?? null;
+    const recheckAt = (await this.state.storage.get<number>("recheckAt")) ?? null;
+    const next = Math.min(l?.expiresAt ?? Infinity, recheckAt ?? Infinity);
+    if (next === Infinity) await this.state.storage.deleteAlarm();
+    else await this.state.storage.setAlarm(next);
+  }
+
+  /** Ask the drive, as each connected person, what they may still do here. */
+  async recheckAccess(): Promise<void> {
+    const where = (await this.state.storage.get<Where>("where")) ?? null;
+    const sockets = this.sockets();
+    if (!where || sockets.length === 0) return;
+    const people = new Map<string, Attachment>();
+    for (const { who } of sockets) if (!people.has(who.id)) people.set(who.id, who);
+    const lease = await this.lease();
+    let leaseLost = false;
+    let changed = false;
+    for (const who of people.values()) {
+      let access;
+      try {
+        access = await driveFor(this.env, where.org, { subjectId: who.id, subjectType: who.type ?? "user", email: who.name }, `room-${crypto.randomUUID()}`).access("document", where.doc);
+      } catch (e) {
+        if (e instanceof DriveError) continue; // the drive could not answer: try again next round
+        throw e;
+      }
+      const can = (action: string) => Boolean(access?.actions.includes(action as never));
+      const mine = sockets.filter((s) => s.who.id === who.id);
+      if (!can("files.read")) {
+        for (const { ws, who: w } of mine) {
+          if (lease?.conn === w.conn) leaseLost = true;
+          try {
+            ws.close(CLOSE_ACCESS_REVOKED, "access revoked");
+          } catch {
+            /* already closed */
+          }
+        }
+        changed = true;
+        continue;
+      }
+      const canEdit = can("files.write");
+      const canBreak = can("files.share");
+      for (const { ws, who: w } of mine) {
+        if (w.canEdit === canEdit && w.canBreak === canBreak) continue;
+        ws.serializeAttachment({ ...w, canEdit, canBreak });
+        if (!canEdit && lease?.conn === w.conn) leaseLost = true;
+        this.send(ws, { type: "hello", you: { id: w.id, name: w.name }, canEdit, canBreak });
+      }
+    }
+    if (leaseLost) await this.state.storage.delete("lease");
+    if (leaseLost) this.broadcastLease(null);
+    if (leaseLost || changed) this.broadcast(await this.presence());
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
@@ -159,7 +237,7 @@ export class DocRoom implements DurableObject {
         if (!current && cmd.type === "lease.renew") return this.send(ws, this.leaseEvent(null, who.conn));
         const next: Lease = { conn: who.conn, id: who.id, name: who.name, expiresAt: now + LEASE_TTL_MS };
         await this.state.storage.put("lease", next);
-        await this.state.storage.setAlarm(next.expiresAt);
+        await this.schedule();
         if (!current) {
           this.broadcastLease(next);
           this.broadcast(await this.presence());
@@ -186,7 +264,7 @@ export class DocRoom implements DurableObject {
 
   private async clearLease() {
     await this.state.storage.delete("lease");
-    await this.state.storage.deleteAlarm();
+    await this.schedule();
     this.broadcastLease(null);
     this.broadcast(await this.presence());
   }
@@ -208,13 +286,20 @@ export class DocRoom implements DurableObject {
   }
 
   async alarm(): Promise<void> {
+    const now = Date.now();
     const l = (await this.state.storage.get<Lease>("lease")) ?? null;
-    if (!l) return;
-    if (l.expiresAt > Date.now()) {
-      await this.state.storage.setAlarm(l.expiresAt);
-      return;
+    if (l && l.expiresAt <= now) {
+      await this.state.storage.delete("lease");
+      this.broadcastLease(null);
+      this.broadcast(await this.presence());
     }
-    await this.clearLease();
+    const recheckAt = (await this.state.storage.get<number>("recheckAt")) ?? null;
+    if (recheckAt !== null && recheckAt <= now) {
+      await this.recheckAccess();
+      if (this.sockets().length > 0) await this.state.storage.put("recheckAt", now + ACCESS_RECHECK_MS);
+      else await this.state.storage.delete("recheckAt");
+    }
+    await this.schedule();
   }
 }
 

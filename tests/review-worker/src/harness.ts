@@ -14,13 +14,15 @@ export { fixturePdf };
 export class FakeSocket {
   sent: Array<Record<string, any>> = []; // eslint-disable-line @typescript-eslint/no-explicit-any
   closed = false;
+  closeCode: number | null = null;
   private attachment: unknown = null;
   send(data: string) {
     if (this.closed) throw new Error("closed");
     this.sent.push(JSON.parse(data));
   }
-  close() {
+  close(code?: number) {
     this.closed = true;
+    this.closeCode = code ?? null;
   }
   serializeAttachment(v: unknown) {
     this.attachment = structuredClone(v);
@@ -70,7 +72,8 @@ export function reviewWorld(shared?: FilesWorld): ReviewWorld {
     let r = rooms.get(name);
     if (!r) {
       const state = new FakeState();
-      r = { room: new DocRoom(state as unknown as DurableObjectState, {} as ReviewEnv), state };
+      // The real env: the room re-checks access with the (real) drive while people stay.
+      r = { room: new DocRoom(state as unknown as DurableObjectState, env), state };
       rooms.set(name, r);
     }
     return r;

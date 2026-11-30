@@ -230,6 +230,51 @@ describe("the DocRoom", () => {
     expect(vera.socket.last("lease")!.holder).toBeNull();
   });
 
+  it("re-checks access while people stay: a downgrade takes edit and the lease, a revoke disconnects (review #5)", async () => {
+    const w = setup();
+    const doc = await upload(w);
+    const docUuid = (await import("@review-worker/ids")).fromPublic("doc", doc.id)!;
+    const share = (role: string) => w.files.request("POST", `${A}/documents/${doc.id}/grants`, { user: ALICE, json: { email: GE, role, notify: false } });
+    const grant = (await json(await share("editor"))).data.grant;
+    const join = async (user: string, email: string) => (await w.connect(ORG_A, docUuid, (await ticket(w, doc.id, user, email)).body!.ticket))!;
+    const guest = await join(GUEST, GE);
+    const alice = await join(ALICE, AE);
+    const { room, state } = w.room(ORG_A, docUuid);
+    expect(guest.socket.last("hello")).toMatchObject({ canEdit: true });
+    await room.webSocketMessage(guest.socket as unknown as WebSocket, JSON.stringify({ type: "lease.take" }));
+    expect(alice.socket.last("lease")!.holder.id).toBe(GUEST);
+    expect(state.alarm).not.toBeNull();
+
+    const realNow = Date.now;
+    const later = (ms: number) => (Date.now = () => realNow() + ms);
+    try {
+      // Nothing changed: the round keeps everyone as they are.
+      later(5 * 60_000 + 1_000);
+      await room.alarm();
+      expect(guest.socket.closed).toBe(false);
+
+      // Down to viewer: still here, no longer editing, and the lease is free.
+      await share("viewer");
+      later(2 * (5 * 60_000 + 1_000));
+      await room.alarm();
+      expect(guest.socket.closed).toBe(false);
+      expect(guest.socket.last("hello")).toMatchObject({ canEdit: false });
+      expect(alice.socket.last("lease")!.holder).toBeNull();
+      await room.webSocketMessage(guest.socket as unknown as WebSocket, JSON.stringify({ type: "lease.take" }));
+      expect(alice.socket.last("lease")!.holder).toBeNull();
+
+      // Revoked: disconnected, and gone from everyone's presence.
+      expect((await w.files.request("DELETE", `${A}/documents/${doc.id}/grants/${grant.id}`, { user: ALICE })).status).toBe(204);
+      later(3 * (5 * 60_000 + 1_000));
+      await room.alarm();
+      expect([guest.socket.closed, guest.socket.closeCode]).toEqual([true, 4003]);
+      expect(alice.socket.closed).toBe(false);
+      expect(alice.socket.last("presence")!.people.map((p: { id: string }) => p.id)).toEqual([ALICE]);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   it("fans out a new comment to everyone in the room, live", async () => {
     const w = setup();
     const doc = await upload(w);
