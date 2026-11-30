@@ -44,6 +44,7 @@ import { RequestReviewDialog } from "./request-review";
 import type { PublicJob } from "@saas/contracts/jobs";
 import { provenanceSummary } from "@/lib/provenance";
 import { HelpLink } from "@/components/ui/help-link";
+import { DocThumb } from "./doc-thumb";
 
 type Item = { kind: "folder"; folder: PublicFolder } | { kind: "document"; doc: PublicDocument };
 
@@ -263,7 +264,7 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
                 </>
               ) : (
                 <>
-                  <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
+                  <DocThumb files={client.files} orgId={orgId} docId={item.doc.id} version={item.doc.currentVersion} />
                   <button
                     type="button"
                     className="min-w-0 flex-1 truncate text-left font-medium hover:underline disabled:no-underline"
