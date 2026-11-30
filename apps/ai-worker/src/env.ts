@@ -6,6 +6,8 @@ export interface Env {
   FILES_WORKER?: Fetcher;
   /** The org's daily ask quota (entitlement ai.asks_daily). */
   BILLING_WORKER?: Fetcher;
+  /** Heavy jobs: a stored-text job for documents Ask finds without text (PW-67). */
+  JOBS_WORKER?: Fetcher;
   AI_CHAT_MODEL?: string;
   AI_EMBED_MODEL?: string;
   /** AI Gateway id ("default" is created on first use). */

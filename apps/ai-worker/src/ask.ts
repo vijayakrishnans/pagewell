@@ -37,15 +37,28 @@ export interface AskDeps {
   models: Models;
   repo: AiRepository;
   now: Date;
+  /**
+   * Start a stored-text job for a version with no text (the pdf-runner extracts it and keeps it on
+   * the version), as the person asking. True when one was started. Absent: Ask waits for the editor.
+   */
+  requestText?: (docId: string, version: number) => Promise<boolean>;
 }
+
+/** How long a requested text extraction is given before Ask asks for another. */
+export const TEXT_REQUEST_RETRY_MS = 10 * 60_000;
 
 /** Index a document's current version if it is not yet (for this embedding model). Returns false when it has no text. */
 export async function ensureIndexed(deps: AskDeps, doc: DriveDoc, docUuid: string): Promise<boolean> {
   const state = await deps.repo.indexState(deps.orgId, docUuid, doc.currentVersion, deps.models.indexKey);
-  if (state) return state.status === "indexed";
+  if (state?.status === "indexed") return true;
   const pages = await deps.drive.text(doc.id, doc.currentVersion);
   if (!pages || pages.length === 0) {
-    // Not recorded as no_text: the editor may store the text in a moment; checking again is cheap.
+    // No text yet: the editor may store it in a moment, or a text job can (PW-67). A no_text row
+    // marks when one was asked for, so each version gets at most one job per TEXT_REQUEST_RETRY_MS.
+    const due = !state || deps.now.getTime() - state.indexedAt.getTime() >= TEXT_REQUEST_RETRY_MS;
+    if (due && deps.requestText && (await deps.requestText(doc.id, doc.currentVersion).catch(() => false))) {
+      await deps.repo.saveIndex(deps.orgId, docUuid, doc.currentVersion, deps.models.indexKey, [], { status: "no_text", truncated: false, now: deps.now });
+    }
     return false;
   }
   const { chunks, truncated } = chunkPages(pages, AI_LIMITS.chunksPerVersion);
@@ -136,7 +149,10 @@ export async function ask(deps: AskDeps, input: AskInput): Promise<Omit<AskRespo
     else withoutText.push({ documentId: doc.id, documentName: doc.name });
   }
   if (!searchable.length) {
-    return { answer: docs.length ? "None of these documents has extracted text yet, so there is nothing to search. Open them in the editor once and ask again." : "There are no documents to search.", citations: [], withoutText, tokens: 0, sources: 0, documents: docs.length };
+    const preparing = deps.requestText
+      ? "None of these documents has extracted text yet. Pagewell is reading them now; ask again in a minute."
+      : "None of these documents has extracted text yet, so there is nothing to search. Open them in the editor once and ask again.";
+    return { answer: docs.length ? preparing : "There are no documents to search.", citations: [], withoutText, tokens: 0, sources: 0, documents: docs.length };
   }
 
   // 3. Score exactly these versions' chunks: meaning (embedding) plus the question's exact words.

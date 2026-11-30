@@ -17,6 +17,8 @@ export interface JobInput {
 export interface JobResult {
   documents: Array<{ docId: string; version: number }>;
   files: Array<{ name: string; type: string; size: number; r2Key: string }>;
+  /** A text job with store: whether the text was kept on the version (needs write access). */
+  textStored?: boolean;
 }
 
 export interface Job {

@@ -111,6 +111,32 @@ describe("running jobs", () => {
 });
 
 describe("who may run what", () => {
+  it("a text job with store keeps the text on the version for Ask — for someone who may write, not a viewer", async () => {
+    const w = setup();
+    const doc = await upload(w, "Never opened.pdf");
+    const textOf = async (user: string) => w.files.request("GET", `${A}/documents/${doc.id}/versions/1/text`, { user });
+    expect((await textOf(ALICE)).status).toBe(404);
+    // A viewer's job extracts the text into a file, but the drive does not take it from them.
+    const viewer = (await json(await create(w, { operation: "text", documentIds: [doc.id], options: { store: true } }, VERA))).data.job;
+    await w.runQueued();
+    expect(await jobOf(w, viewer.id, VERA)).toMatchObject({ status: "succeeded", result: { files: [{ name: "text.json" }], textStored: false } });
+    expect((await textOf(ALICE)).status).toBe(404);
+    // The owner's job stores it.
+    const owner = (await json(await create(w, { operation: "text", documentIds: [doc.id], options: { store: true } }))).data.job;
+    await w.runQueued();
+    expect(await jobOf(w, owner.id)).toMatchObject({ status: "succeeded", result: { textStored: true } });
+    const stored = await textOf(VERA);
+    expect(stored.status).toBe(200);
+    expect(await stored.json()).toEqual({ pages: [{ page: 1, text: "Generated" }] });
+    // store is for text jobs, and a boolean.
+    expect((await create(w, { operation: "render", documentIds: [doc.id], options: { store: true } })).status).toBe(422);
+    expect((await create(w, { operation: "text", documentIds: [doc.id], options: { store: "yes" } })).status).toBe(422);
+    // Without store, nothing is kept and the result says nothing about it.
+    const plain = (await json(await create(w, { operation: "text", documentIds: [doc.id] }))).data.job;
+    await w.runQueued();
+    expect((await jobOf(w, plain.id)).result.textStored).toBeUndefined();
+  });
+
   it("a viewer may render and extract text, not make a new version; a member with no read gets 404", async () => {
     const w = setup();
     const doc = await upload(w, "Shared.pdf");

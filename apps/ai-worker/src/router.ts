@@ -12,6 +12,7 @@ import { fromPublic, generateRequestId } from "./ids.js";
 import { ModelError, modelsFor } from "./model.js";
 import { asksToday, dailyLimit } from "./quota.js";
 import { isSpacesRoute, spacesRoute } from "./spaces.js";
+import { textRequester } from "./jobs.js";
 
 // Chat with documents (PW8), behind api-edge (which authenticates and sets the actor headers),
 // under /v1/organizations/{org}:
@@ -116,7 +117,8 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
 
   const models = modelsFor(env);
   try {
-    const out = await ask({ orgId, drive: driveFor(env, orgPublic, person, requestId), models, repo: createAiRepository(executor), now }, input);
+    const requestText = textRequester(env, orgPublic, person, requestId);
+    const out = await ask({ orgId, drive: driveFor(env, orgPublic, person, requestId), models, repo: createAiRepository(executor), now, ...(requestText ? { requestText } : {}) }, input);
     await record(executor, orgId, orgPublic, person, requestId, now, { documents: out.documents, sources: out.sources, citations: out.citations.length, tokens: out.tokens, model: models.chatModel });
     const res: AskResponse = { answer: out.answer, citations: out.citations, withoutText: out.withoutText, usage: { asksToday: used + 1, asksDailyLimit: limit } };
     return ok(res, requestId);
