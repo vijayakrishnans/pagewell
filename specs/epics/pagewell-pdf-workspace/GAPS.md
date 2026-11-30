@@ -59,7 +59,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Comments anchored to a selection or a point | partial | The editor's bridge reports no selection or click position | Pinning a comment to a rectangle chosen on the page, and showing pins on the page | A comment names its page and, optionally, the words it is about (D22) | When the bridge reports a selection |
 | Server comments drawn in the PDF view (injected, stripped on save) | not done | Needs annotation calls in the bridge, and a strip step before every save | Comments drawn on the page | The side panel lists them by page (D22) | Later |
 | The drive checks the edit lease on save | not done | A second guard was judged unneeded: the version check already refuses a stale save | A save without the lease refused by files-worker | Save is off in the editor without the lease; the version check (409) still protects (D22) | Revisit if abuse shows up |
-| Asking for a review from the console or editor | not done | The API came first | A "Request review" dialog | `client.review.requestReview` in the SDK and the API (D21) | PW6 or later |
+| Asking for a review from the console or editor | closed in the console (PW-80) | The editor's token names one document and has no sharing rights, so it stays in the console | Asking from the editor | Request review… in the drive's document menu: reviewers, message, due date; each request's answers; cancel | Done 2026-12-01 |
 | Room route `/v1/rooms/{doc}` | differently | The edge's org-scoped routing | — | `/v1/organizations/{org}/documents/{doc}/room` with a ticket (D21) | Closed as built |
 
 ## E-sign (PW6)

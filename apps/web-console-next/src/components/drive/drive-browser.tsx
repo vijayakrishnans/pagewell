@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
+import { MessageSquareText,
   ChevronRight,
   Download,
   ExternalLink,
@@ -40,6 +40,7 @@ import { ShareDialog } from "./share-dialog";
 import { ActivityDialog } from "./activity-dialog";
 import { JobsTray, RunToolDialog } from "./run-tool";
 import { RequestSignaturesDialog } from "./request-signatures";
+import { RequestReviewDialog } from "./request-review";
 import type { PublicJob } from "@saas/contracts/jobs";
 import { provenanceSummary } from "@/lib/provenance";
 import { HelpLink } from "@/components/ui/help-link";
@@ -68,6 +69,7 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
   const [sharing, setSharing] = React.useState<Item | null>(null);
   const [activityOf, setActivityOf] = React.useState<PublicDocument | null>(null);
   const [signingFor, setSigningFor] = React.useState<PublicDocument | null>(null);
+  const [reviewFor, setReviewFor] = React.useState<PublicDocument | null>(null);
   const [toolFor, setToolFor] = React.useState<PublicDocument | null>(null);
   const [jobs, setJobs] = React.useState<PublicJob[]>([]);
   const updateJob = React.useCallback((job: PublicJob) => setJobs((cur) => cur.map((j) => (j.id === job.id ? job : j))), []);
@@ -298,6 +300,10 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
                         <Wrench className="h-4 w-4 mr-2" />
                         Run a tool…
                       </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setReviewFor(item.doc)}>
+                        <MessageSquareText className="h-4 w-4 mr-2" />
+                        Request review…
+                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setSigningFor(item.doc)}>
                         <FileSignature className="h-4 w-4 mr-2" />
                         Request signatures…
@@ -412,6 +418,7 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
       )}
 
       {signingFor && <RequestSignaturesDialog orgId={orgId} orgSlug={orgSlug} doc={signingFor} onClose={() => setSigningFor(null)} />}
+      {reviewFor && <RequestReviewDialog orgId={orgId} doc={reviewFor} onClose={() => setReviewFor(null)} />}
 
       {activityOf && <ActivityDialog orgId={orgId} doc={activityOf} onClose={() => setActivityOf(null)} />}
 
