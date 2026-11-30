@@ -28,6 +28,8 @@ export interface Drive {
   content(docId: string, version: number): Promise<Uint8Array>;
   saveVersion(docId: string, baseVersion: number, pdf: Uint8Array): Promise<{ id: string; version: number }>;
   createDocument(name: string, folderId: string | null, pdf: Uint8Array): Promise<{ id: string; version: number }>;
+  /** Store a version's text ({pages:[{page,text}]}) as this person: the drive asks for write access. */
+  putText(docId: string, version: number, pages: Array<{ page: number; text: string }>): Promise<void>;
 }
 
 export function driveFor(env: Env, orgPublicId: string, actor: Actor, requestId: string): Drive {
@@ -84,6 +86,9 @@ export function driveFor(env: Env, orgPublicId: string, actor: Actor, requestId:
       const res = await call(`/documents?${q}`, { method: "POST", headers: { "content-type": "application/pdf", "content-length": String(pdf.byteLength) }, body: pdf as Uint8Array<ArrayBuffer> });
       const d = ((await res.json()) as { data: { document: { id: string; currentVersion: number } } }).data.document;
       return { id: d.id, version: d.currentVersion };
+    },
+    async putText(docId, version, pages) {
+      await call(`/documents/${docId}/versions/${version}/text`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ pages }) });
     },
   };
 }

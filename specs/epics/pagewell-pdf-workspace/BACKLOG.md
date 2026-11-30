@@ -9,7 +9,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
   - [ ] generate the production signing ID as runner secrets; run `sign-stage.mjs` to completed (PW6 ✅)
   - [ ] run `mcp-stage.mjs` with a queued extract job (PW7 ✅)
   - [ ] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅)
-  - [ ] a server-side text job, so Ask works on documents never opened in the editor (G)
+  - [x] a server-side text job, so Ask works on documents never opened in the editor (G) — PW-67: Ask starts a stored-text job; stored only for someone who may write
+  - [ ] Ask from a space visitor or a reader who may not write: start the stored-text job as someone who may (e.g. on upload, as the uploader) (N)
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
 - [ ] The `orun/compliance` check on PRs (G, user side)

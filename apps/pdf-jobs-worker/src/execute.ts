@@ -93,6 +93,22 @@ export async function runJob(deps: ExecuteDeps, orgId: Uuid, jobId: Uuid): Promi
         await deps.bucket.put(key, o.bytes, { httpMetadata: { contentType: o.type } });
         result.files.push({ name: o.name, type: o.type, size: o.bytes.byteLength, r2Key: key });
       }
+      // A text job asked to store its text (Ask on documents never opened in the editor): keep it
+      // on the version, as the person. The drive asks for write access, so a reader cannot plant
+      // text others' answers would read; without it the job still succeeds with its file.
+      if (job.operation === "text" && job.options.store === true) {
+        const textOut = outputs.find((o) => o.name === "text.json");
+        const pages = textOut ? textPages(textOut.bytes) : null;
+        if (pages) {
+          try {
+            await drive.putText(firstDoc, job.inputs[0]!.version, pages);
+            result.textStored = true;
+          } catch (e) {
+            if (!(e instanceof DriveError) || e.status >= 500) throw e;
+            result.textStored = false;
+          }
+        }
+      }
     }
     const done = await deps.repo.succeed(orgId, jobId, result, pages, deps.now(), expiresAt);
     if (!done.ok) return "done";
@@ -122,5 +138,16 @@ export async function runJob(deps: ExecuteDeps, orgId: Uuid, jobId: Uuid): Promi
       return end(e.code, e.message);
     }
     return end("internal_error", "The job failed");
+  }
+}
+
+/** The runner's text_extract report as the drive stores text: {page, text} per page. */
+function textPages(bytes: Uint8Array): Array<{ page: number; text: string }> | null {
+  try {
+    const raw = JSON.parse(new TextDecoder().decode(bytes)) as { pages?: Array<{ page?: unknown; text?: unknown }> };
+    if (!Array.isArray(raw.pages)) return null;
+    return raw.pages.filter((p) => Number.isInteger(p.page) && typeof p.text === "string").map((p) => ({ page: p.page as number, text: p.text as string }));
+  } catch {
+    return null;
   }
 }

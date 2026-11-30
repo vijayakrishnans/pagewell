@@ -1,0 +1,27 @@
+# Task PW-67 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-67
+spec:
+  goal: "Ask works on documents never opened in the editor: it starts a stored-text job in the pdf-runner as the asker, and the text is kept on the version when the asker may write."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/pdf-jobs-worker-tests
+    - default/pagewell/contracts
+    - default/pagewell/db
+    - apps/ai-worker/**
+    - apps/pdf-jobs-worker/**
+    - tests/ai-worker/**
+    - tests/pdf-jobs-worker/**
+    - packages/contracts/**
+    - packages/db/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - a text job with options.store keeps its text on the version as the person; a viewer's is not kept (textStored false)
+    - Ask over a document without text starts one such job per version per 10 minutes and says it is reading it; the next ask uses the text
+    - tests cover both workers
+  gates: []

@@ -89,6 +89,43 @@ describe("ai-worker: asking", () => {
     expect(w.ai.prompts).toHaveLength(0);
   });
 
+  it("a document never opened in the editor: Ask starts one stored-text job for it, then uses the text (PW-67)", async () => {
+    const w = setup();
+    const scan = await upload(w, A, ALICE, "Scan.pdf", null);
+    const started: Array<{ user: string | null; body: Json }> = [];
+    w.env.JOBS_WORKER = {
+      fetch: async (input: string | Request, init?: RequestInit) => {
+        const req = input instanceof Request ? input : new Request(input, init);
+        started.push({ user: req.headers.get("x-actor-subject-id"), body: (await req.json()) as Json });
+        return new Response(JSON.stringify({ data: { job: { status: "queued" } } }), { status: 202 });
+      },
+    } as unknown as Fetcher;
+    const first = (await json(await w.ask(ALICE, A, { question: "What is this?", documentIds: [scan.id] }))).data;
+    expect(first.withoutText).toEqual([{ documentId: scan.id, documentName: "Scan.pdf" }]);
+    expect(first.answer).toMatch(/reading them now/);
+    expect(started).toEqual([{ user: ALICE, body: { operation: "text", documentIds: [scan.id], version: 1, options: { store: true } } }]);
+    // Asked again straight away: no second job for the same version.
+    await w.ask(ALICE, A, { question: "And now?", documentIds: [scan.id] });
+    expect(started).toHaveLength(1);
+    // The job stores the text (as the jobs service would); the next ask finds and cites it.
+    await w.files.request("PUT", `/v1/organizations/${A}/documents/${scan.id}/versions/1/text`, { user: ALICE, json: { pages: INVOICE } });
+    const after = (await json(await w.ask(ALICE, A, { question: "Who is the invoice from?", documentIds: [scan.id] }))).data;
+    expect(after.withoutText).toEqual([]);
+    expect(after.citations.length).toBeGreaterThan(0);
+    expect(w.ai.prompts).toHaveLength(1);
+  });
+
+  it("still no text after ten minutes: Ask asks for the text once more", async () => {
+    const w = setup();
+    const scan = await upload(w, A, ALICE, "Scan.pdf", null);
+    let n = 0;
+    w.env.JOBS_WORKER = { fetch: async () => (n++, new Response("{}", { status: 202 })) } as unknown as Fetcher;
+    await w.ask(ALICE, A, { question: "What is this?", documentIds: [scan.id] });
+    w.files.now = new Date(w.files.now.getTime() + 11 * 60_000);
+    await w.ask(ALICE, A, { question: "What is this?", documentIds: [scan.id] });
+    expect(n).toBe(2);
+  });
+
   it("without documentIds, searches the asker's recent documents", async () => {
     const w = setup();
     await upload(w, A, ALICE, "Invoice Acme.pdf", INVOICE);

@@ -44,7 +44,8 @@ export interface PublicJob {
   version: number | null;
   output: JobOutputMode | "files";
   /** On success: the documents and versions it made, or the files it keeps (render, text, print). */
-  result: { documents: Array<{ id: string; version: number }>; files: JobResultFile[] } | null;
+  /** textStored: a text job asked to store its text, and whether the drive kept it on the version. */
+  result: { documents: Array<{ id: string; version: number }>; files: JobResultFile[]; textStored?: boolean } | null;
   error: { code: string; message: string } | null;
   pages: number | null;
   createdBy: string;
