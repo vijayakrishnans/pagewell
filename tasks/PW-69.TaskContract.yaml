@@ -1,0 +1,18 @@
+# Task PW-69 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-69
+spec:
+  goal: "An editor token's jobs, asks, agent steps and signature requests may name only its own document: the edge checks their bodies, not only their paths."
+  affects:
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - apps/api-edge/**
+    - tests/api-edge/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - with a pwe_ token, POST /jobs, /ask, /agent and /envelopes whose body names another document (or none) answer 404 before any worker
+    - the editor's own requests still go through with their bodies intact; tests cover both
+  gates: []

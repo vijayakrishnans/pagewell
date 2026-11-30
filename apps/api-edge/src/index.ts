@@ -28,7 +28,7 @@ import {
   handleIntegrationsIngressRoute,
 } from "./integrations-facade";
 import { isSoloMode, isSoloSuppressed } from "./solo-mode";
-import { EDITOR_TOKEN_PREFIX, editorScopeAllows } from "./editor-scope";
+import { EDITOR_TOKEN_PREFIX, editorScopeAllows, editorScopeAllowsBody, editorScopeNeedsBody } from "./editor-scope";
 import { resolveActor } from "./resolve-actor";
 import { bearerToken } from "./actor-cache";
 
@@ -59,6 +59,11 @@ export default {
       const actor = await resolveActor(request, env, requestId);
       if ("error" in actor) editorDenied = actor.error;
       else if (!actor.scope || !editorScopeAllows(actor.scope, request.method, url.pathname)) editorDenied = notFound(requestId, url.pathname);
+      // Jobs, asks, agent steps and signature requests name their documents in the body: only
+      // this token's own. Read from a clone, so the facade still gets the body.
+      else if (editorScopeNeedsBody(actor.scope, request.method, url.pathname) && !editorScopeAllowsBody(actor.scope, await request.clone().text())) {
+        editorDenied = notFound(requestId, url.pathname);
+      }
     }
 
     if (editorDenied) {

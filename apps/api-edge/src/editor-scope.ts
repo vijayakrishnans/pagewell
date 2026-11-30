@@ -51,3 +51,47 @@ export function editorScopeAllows(scope: EditorScope, method: string, pathname: 
   if (/(^|\/)\.\.?(\/|$)|%2f|%5c/i.test(rest)) return false;
   return routes(scope.documentId).some(([methods, re]) => methods.has(method) && re.test(rest));
 }
+
+/**
+ * The POST routes whose JSON body names documents: an editor token may name only its own
+ * (review of PW-N, PW-69). The path alone does not say which documents a job, an ask, an agent
+ * step or a signature request touches; without this a token for one document could run a text
+ * or render job on any other the user can read and download the result.
+ */
+const BODY_ROUTES = /^\/(?:jobs|ask|agent|envelopes)$/;
+const BODY_MAX_BYTES = 256 * 1024;
+
+export function editorScopeNeedsBody(scope: EditorScope, method: string, pathname: string): boolean {
+  const prefix = `/v1/organizations/${scope.orgId}`;
+  return method === "POST" && pathname.startsWith(`${prefix}/`) && BODY_ROUTES.test(pathname.slice(prefix.length));
+}
+
+/** Every document id the body names (documentId, documentIds[], at any depth). */
+function documentIdsIn(value: unknown, out: string[], depth = 0): void {
+  if (depth > 8 || value === null || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const v of value) documentIdsIn(v, out, depth + 1);
+    return;
+  }
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (k === "documentId") out.push(typeof v === "string" ? v : "\u0000");
+    else if (k === "documentIds") {
+      if (!Array.isArray(v)) out.push("\u0000");
+      else for (const id of v) out.push(typeof id === "string" ? id : "\u0000");
+    } else documentIdsIn(v, out, depth + 1);
+  }
+}
+
+/** Whether a body sent with an editor token names its own document, and only it. */
+export function editorScopeAllowsBody(scope: EditorScope, raw: string): boolean {
+  if (raw.length > BODY_MAX_BYTES) return false;
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  const ids: string[] = [];
+  documentIdsIn(body, ids);
+  return ids.length > 0 && ids.every((id) => id === scope.documentId);
+}
