@@ -46,7 +46,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
-| The runner in Cloudflare Containers | blocked (W4) | Deploying a Container needs the Containers permission; no token template grants it | Jobs running on stage and prod | The image is built and tested in CI, with no network | When the platform declares a template with Containers and the secret exists |
+| The runner in Cloudflare Containers | closed (PW-61) | — | — | `PdfRunner` Container behind pdf-jobs-worker on stage and prod, the pinned tested image, no internet | Done 2026-11-30 |
 | Runner reads R2 through the wrapper | differently | The Worker can stream inputs and outputs; the container then needs no network at all | — | Inputs in the request body, outputs in the response (D17) | Closed as built |
 | Cloudflare Queue for jobs | differently | The deploy token cannot create Queues (W4) | A Queue | One Durable Object per job runs it from an alarm and retries (PW-24) | Closed as built, unless Queues become available |
 
@@ -66,7 +66,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
-| Completion on stage | blocked | Runs in the pdf-runner container (W4: Workers Paid and a Containers token) | A completed, sealed PDF on stage | `sign_complete` built and validated locally and in CI on the image (D24) | When W4 clears |
+| Completion on stage | closed (PW-61) | — | — | `sign-stage.mjs` reaches completed; the sealed PDF validates under `pdfsig` | Done 2026-11-30 |
 | A trusted signing certificate | not done | A CA-issued (or AATL) certificate costs money and an identity check | Viewers showing the platform signature as trusted, not "issuer unknown" | A self-signed Pagewell ID: integrity and no-change checks still hold; trust is a later purchase | Later |
 | The signed file's hash on the certificate page | differently | A file cannot contain its own hash | — | Hashes of each document as sent are on the page; the hash after goes into the evidence log and the email (D24) | Closed as built |
 | Placing fields by drawing on the page | partial | The console renders no pages and the editor's bridge reports no click position | Dragging a field onto the exact spot | A page and one of four spots per signer, with the date under it (D26) | When the bridge reports positions |
@@ -84,7 +84,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | `tool_search` / `tool_call` over the full engine tool list | differently | The full list is the in-browser executor's; stored documents go through jobs | Every pdfcraft tool by name over MCP | `pdf_run` with the twelve job operations (D27) | PW9 (in-editor chat) |
 | Content search | partial | Needs the index | Finding a document by what it says | Search by name (D27) | PW8 |
 | Revocations under D1 read replication | open | Not observed (what first looked like it was a test race, PW-38); with D1 read replication on, reads outside a primary session may lag a write | `first-primary` reads in files-worker (grants, links), identity and sign-worker where a revocation must apply at once | mcp-worker reads from the primary (PW-38) | A follow-up across the workers |
-| `pdf_run` on stage | blocked | Jobs run in the pdf-runner container (W4) | Running operations from MCP on stage | Tested locally against the jobs worker with a stand-in runner | When W4 clears |
+| `pdf_run` on stage | closed (PW-61, PW-62) | — | — | `mcp-stage.mjs` follows `pdf_run` to succeeded | Done 2026-11-30 |
 | Confirmations off per key | closed | — | — | A switch per API key on Settings → MCP for whoever may manage keys; people always confirm (D29) | Done in PW-37 |
 | Server-to-client stream | differently | No tool needs progress or server requests | SSE on `GET /mcp`, resumable streams | JSON answers; jobs are polled with `job_status` | Later, if a tool needs it |
 | CORS for browser MCP clients | closed | — | — | `/mcp` and the OAuth endpoints answer any origin without credentials (D28) | Done in PW-36 |
@@ -111,7 +111,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | The editor's assistant panel (tool cards, undo, confirm cards) | closed | — | — | Assistant ▸ Edit (D33) | Done in PW-43 |
 | Undo of any step, not only the latest | differently | The editor's history is a stack | Undoing an earlier step while keeping later ones | Undo the latest, in order | Closed as built |
-| Edits by chat outside the editor (container executor) | blocked | The pdf-runner is not on stage (W4) | Running reorder, fill and redact-by-term on stored documents on stage | Built as runner jobs (move, fill, redact terms), reachable from MCP `pdf_run`, tested on the runner (PW-45) | When W4 clears |
+| Edits by chat outside the editor (container executor) | closed (PW-62) | — | — | `mcp-jobs-stage.mjs`: move, rotate, fill, redact through MCP on stage, checked in the saved versions | Done 2026-11-30 |
 | A conversation history kept on the server | differently | Nothing needs it yet, and it would hold document text | Resuming a conversation on another device | The editor keeps the conversation for the session | Later |
 
 ## Spaces-lite (PW10)
@@ -145,6 +145,9 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | Docker on the build machine | closed (W2) | — | Local runs of the `pdf-runner` image | CI builds images | User turns on Docker Desktop's WSL integration; needed for PW4 |
 | Product domain | open | None at bootstrap (D3) | A domain with a shared cookie | workers.dev origins per environment | PW11 |
-| Cloudflare Containers (and Queues) grant | blocked (W4) | No declared token template had the Containers permission; the owner has Workers Paid (confirmed 2026-11-29) | Deploying pdf-runner | Runner built and tested in CI; Durable Objects instead of a Queue; `containers-deploy` template proposed in sourceplane/orun-cloud#2428 | #2428 merged, Containers·Edit on the connection's parent token, then the secret |
+| Cloudflare Containers (and Queues) grant | closed for Containers (W4, 2026-11-30); Queues still not granted | The parent token already held Containers Edit; `workers-containers-deploy` (orun-cloud #2431) mints from it | A Queue (the Durable Object per job stands in) | Project-level `CLOUDFLARE_API_TOKEN` from that template | — |
+| One deploy token per lane | partial | stack-tectonic binds one `CLOUDFLARE_API_TOKEN` per deploy lane; a component cannot ask for its own | Containers Edit only where a component deploys a Container | The project-level token from `workers-containers-deploy` serves every Pagewell worker (a superset of `workers-deploy`) | A stack parameter for a per-component token key |
+| Cold start after a rollout | watch | The first job on a fresh instance pulls the ~150 MB image | — | Retries at 15 s and 30 s; one transient `runner_unavailable` seen right after the first rollout, none after PW-62 | Measure in the next load test |
+| Office → PDF | deferred (decided 2026-12-01) | The drive takes only PDFs, so Office files need a new, quarantined intake; LibreOffice's import filters parse untrusted files with a long CVE history and must not share a container with the signing ID; a LibreOffice image with fonts is ~1 GB with slow cold starts, and quality depends on font licensing | Uploading .docx/.xlsx/.pptx and getting a PDF | Nothing yet | When asked for: its own `OfficeConverter` Container (no internet, no secrets), an intake route that stores only the converted PDF, a fonts decision |
 | Signed-in prod smoke | differently | Prod sends sign-in codes by email only (no inline codes) and has no email provider yet | Drive, sharing, review, sign, MCP, Ask, spaces flows run against prod | `prod-smoke.mjs` checks every public surface of prod; signed-in flows are verified on stage on the same commit before prod deploys | A prod test account with an email inbox, or an API key for a smoke org (PW11) |
 | `orun/compliance` check | blocked | Never reports on this repo | The provenance check on PRs | Branch, trailer, manifest and `orun task check` kept by hand on every PR | User side |

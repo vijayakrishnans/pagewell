@@ -5,12 +5,12 @@ Read this first on every resume. Then the notes file
 `task_get pagewell-pdf-workspace`, `specs/epics/pagewell-pdf-workspace/IMPLEMENTATION-STATUS.md`,
 `feature-matrix.md` and `gh pr list --state all`.
 
-## Status (2026-11-28)
+## Status (2026-12-01)
 
 Phase A done: workspace `ws_52SNF622` in `openproduct-6ny98czp` (the user's
 decision, superseding `openproduct-sms84q22`), cirrus-baseline bootstrapped
 in ~6 min, stage and prod healthy. Epic EP-2 minted with PW0–PW11.
-PW0 ✅, PW1 ✅, PW2 ✅ (#11–#18), PW3 ✅ (#19–#25, gaps register #26). PW4 (heavy jobs) built: runner image (#27), jobs worker live without a runner (#28), tools UI and Print (#29); running jobs on stage waits on W4 (Cloudflare Containers grant). PW5 ✅ (#33–#37): review data, review-worker + DocRoom, editor panel and lease; verified on stage. PW6 built (#38–#43): two of three done-when met; the seal on stage waits on W4.
+PW0 ✅, PW1 ✅, PW2 ✅ (#11–#18), PW3 ✅ (#19–#25, gaps register #26), PW4 ✅ (#27–#30; runner on Cloudflare Containers #71, capacity #72), PW5 ✅ (#33–#37), PW6 ✅ (#38–#43; sealed on stage after W4), PW7 ✅ (#44–#48; pdf_run on stage), PW8 ✅ (#49–#51), PW9 ✅ (#52–#56; MCP jobs on stage #72), PW10 ✅ (#56–#58). PW11 in progress (#59–#79): W4 closed 2026-11-30; review findings #4 #5 #8 #10 fixed and #12 found and fixed; Ask works without the editor (PW-67). Left for the owner: a product domain, an email provider.
 
 ## Inputs actually used
 
@@ -129,7 +129,17 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-57 | PW11 | #67 (465dbb3) | done: OWASP review recorded; signer OTP limits live (migration 301) |
 | PW-58 | PW11 | #68 (1dec2df) | merged; mcp-worker live; the console deploy failed its smoke (see PW-59) |
 | PW-59 | PW11 | #69 (5684b57) | done: console deploys again; prod-smoke 13/13; mcp-stage 48 checks and mcp-live 2/2 on stage with approvals |
-| PW-60 | PW11 | (this PR) | review #3 space cap, #6 no redirect before consent, #7 add_comment confirms, #8 30-day links, #9 code reuse ends the grant (migration 303) |
+| PW-60 | PW11 | #70 (74485c7) | review #3 space cap, #6 no redirect before consent, #7 add_comment confirms, #8 30-day links, #9 code reuse ends the grant (migration 303) |
+| PW-61 | PW4 | #71 (0118851) | done: PdfRunner Container on stage and prod; pinned tested image (runner-artifacts release, pushed to Cloudflare's registry on pre-deploy); project CLOUDFLARE_API_TOKEN from workers-containers-deploy; signing IDs as orun secrets; jobs-stage 22/22, sign-stage completed |
+| PW-62 | PW4 | #72 (3c6bba0) | done: instances stop 10 s after their job, stage max 5 (back-to-back jobs had failed runner_unavailable); sign-stage 43/43 with seal check, mcp-stage 51/51, new mcp-jobs-stage 24/24 |
+| PW-63 | PW11 | #73 (9917968) | done: review #4, the platform's H3 idempotency fix ported (replay only to the caller) |
+| PW-64 | PW11 | #74 (49a08a0) | done: review #5, DocRoom re-checks access every 5 min; revoked → 4003, downgraded → no edit/lease |
+| PW-65 | PW11 | #75 (234115e) | done: review #8, space visitors see only what the creator may still share |
+| PW-66 | PW11 | #76 (b2bc9d2) | done: review #10, invocation logs off on 21 workers (editor-web in PW-68) |
+| PW-67 | PW11 | #77 (abde2df) | done: text jobs with store; Ask starts one for documents without text |
+| PW-68 | PW11 | #78 | editor-web: invocation logs off (split from #76: batched CI lacks Rust sources for editor-artifact) |
+| PW-69 | PW11 | #79 | review #12 (new): editor token bodies may name only its document (jobs, ask, agent, envelopes); merge in the editor decided against |
+| PW-70 | PW4 | (this PR) | W4 close-out: PW4, PW6, PW7, PW9 ✅; GAPS, BACKLOG, ledger; Office → PDF deferred with a reason |
 
 ## Measured budgets
 
