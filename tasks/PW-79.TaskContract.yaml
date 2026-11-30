@@ -1,0 +1,18 @@
+# Task PW-79 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-79
+spec:
+  goal: "The console's drive list shows each document's page-1 thumbnail."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - a row fetches its current version's thumbnail with the bearer token into a blob: URL when it scrolls into view, and releases it when it goes
+    - a document without a thumbnail keeps the file icon; tests cover the fetch and the fallback
+  gates: []

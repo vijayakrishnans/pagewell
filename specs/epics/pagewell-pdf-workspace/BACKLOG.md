@@ -25,7 +25,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Undo of any assistant step, not only the latest (G, needs per-step snapshots)
 
 ## Drive and sharing
-- [ ] Thumbnails in the console's drive list (fetch-to-blob or signed URLs) (G)
+- [x] Thumbnails in the console's drive list — PW-79: fetched with the token into blob: URLs, when a row scrolls into view
 - [ ] Members' names and emails in the console; mention anyone with access by name (G)
 - [ ] Sharing with groups (G, if asked for)
 - [ ] `first-primary` D1 reads in files, identity and sign workers where a revocation must apply at once (G)
