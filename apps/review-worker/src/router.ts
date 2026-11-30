@@ -295,8 +295,10 @@ async function roomTicket(ctx: Ctx, docUuid: Uuid): Promise<Response> {
   if (!can(access, "files.read")) return notFound(ctx.requestId);
   const room = roomFor(ctx.env, ctx.orgId, docUuid);
   if (!room) return unavailable(ctx.requestId);
-  const person = { id: ctx.actor.subjectId, name: ctx.actor.email, canEdit: can(access, "files.write"), canBreak: can(access, "files.share") };
-  const res = await room.fetch("https://room/ticket", { method: "POST", body: JSON.stringify(person) });
+  const person = { id: ctx.actor.subjectId, type: ctx.actor.subjectType, name: ctx.actor.email, canEdit: can(access, "files.write"), canBreak: can(access, "files.share") };
+  // The room re-checks each person's access with the drive while they stay (review #5).
+  const where = { org: ctx.orgPublic, doc: toPublic("doc", docUuid) };
+  const res = await room.fetch("https://room/ticket", { method: "POST", body: JSON.stringify({ person, where }) });
   const { ticket, expiresAt } = (await res.json()) as { ticket: string; expiresAt: string };
   return ok({ ticket, expiresAt, canEdit: person.canEdit, canBreak: person.canBreak }, ctx.requestId, 201);
 }
