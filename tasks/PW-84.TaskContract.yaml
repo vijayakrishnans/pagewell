@@ -1,0 +1,15 @@
+# Task PW-84 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-84
+spec:
+  goal: "pdf-jobs-worker deploys with its own token: stack-tectonic 0.24.1 fixes 0.24.0's token switch, which did not parse as bash."
+  affects:
+    - intent.yaml
+    - tasks/**
+  deps: [PW-76]
+  doneWhen:
+    - "intent.yaml pins stack-tectonic 0.24.1; pdf-jobs-worker deploys green on stage and prod with CLOUDFLARE_CONTAINERS_TOKEN"
+    - "then the project-level CLOUDFLARE_API_TOKEN is removed and the runner still answers on stage"
+  gates: []
