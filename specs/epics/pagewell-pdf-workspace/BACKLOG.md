@@ -39,7 +39,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## MCP and agents
 - [ ] Admins seeing and ending everyone's connected apps (G)
 - [ ] OAuth client metadata documents (CIMD) (G, when clients need it)
-- [ ] `doc_ask` as an MCP tool, so agents can ask with citations (N)
+- [x] `doc_ask` as an MCP tool, so agents can ask with citations — PW-77
 - [ ] `tool_search` / `tool_call` over the full engine tool list for MCP (G)
 
 ## AI
@@ -65,17 +65,18 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 
 ## Platform and security
+- [ ] Jobs latency: ~8 s for a trivial job (container start ~5–6 s, alarm ~2 s); reuse an instance per org within `sleepAfter` and start the alarm at 0 ms (PW-75) (N)
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
-- [ ] Live rooms: drop a revoked person at once (files-worker tells the room on revoke) instead of within 5 minutes (N)
+- [x] Live rooms: drop a revoked person at once — PW-74: a grant, role, move or trash change on a document re-checks its room immediately (org-wide changes still wait for the 5-minute round)
 - [x] Spaces: re-check the creator's share right when a visitor opens the space (review #8) — PW-65
 - [x] Workers logs: confirm observability settings; redact tokens in paths (review #10) — PW-66: invocation logs off on every worker
 - [x] tests/config-worker: two service-binding checks failed since PW2 (#17) — PW-72 declared the edges (advisory on stage and prod, so deploy order is unchanged)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
-- [ ] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too (defence in depth) (N)
+- [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
 - [ ] zod 4 migration (advisory) (G)

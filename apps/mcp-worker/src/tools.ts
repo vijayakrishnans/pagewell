@@ -2,7 +2,7 @@ import { JOB_OPERATIONS } from "@saas/contracts/jobs";
 import type { Principal } from "./auth.js";
 import { PlatformError, type Platform } from "./platform.js";
 
-// The compact tool surface (PW7): about ten tools that cover finding, reading, sharing,
+// The compact tool surface (PW7): about a dozen tools that cover finding, reading, sharing,
 // commenting, signing and running PDF operations on stored documents. Each one is a thin
 // call to the worker that owns the data, as the session's principal; MCP adds no access.
 //
@@ -168,6 +168,33 @@ export const TOOLS: Tool[] = [
         }
       }
       return out;
+    },
+  },
+  {
+    name: "doc_ask",
+    title: "Ask documents",
+    description:
+      "Ask a question of up to 20 documents (or, with no documentIds, the recent ones the caller may read) and get an answer drawn only from them, with a citation (document and page) for each claim. Counts against the organization's daily questions. Documents without extracted text are listed in withoutText.",
+    inputSchema: object(
+      {
+        question: { type: "string", minLength: 1, maxLength: 1000 },
+        documentIds: { type: "array", items: { type: "string", pattern: "^doc_[0-9a-f]{32}$" }, minItems: 1, maxItems: 20 },
+      },
+      ["question"],
+    ),
+    annotations: RO,
+    async run({ platform }, args) {
+      const question = str(args, "question", 1000)!;
+      const raw = args.documentIds;
+      let documentIds: string[] | null = null;
+      if (raw !== undefined) {
+        if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20 || !raw.every((d) => typeof d === "string" && /^doc_[0-9a-f]{32}$/.test(d))) {
+          throw new ToolInputError("documentIds must be 1 to 20 document ids like doc_<32 hex>");
+        }
+        documentIds = [...new Set(raw as string[])];
+      }
+      const data = await platform.json<{ answer: string; citations: unknown[]; withoutText?: unknown[] }>("ai", "POST", "/ask", { question, documentIds });
+      return { answer: data.answer, citations: data.citations, withoutText: data.withoutText ?? [] };
     },
   },
   {

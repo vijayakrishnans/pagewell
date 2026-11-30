@@ -312,3 +312,49 @@ describe("text on upload (PW-73)", () => {
     expect(c.waits).toHaveLength(0);
   });
 });
+
+// PW-74: a sharing change on one document asks its live room to re-check who may stay, now.
+describe("room re-check after a sharing change (PW-74)", () => {
+  const DOC = "doc_" + "2".repeat(32);
+  const reviewFake = () => {
+    const calls: Array<{ url: string; actor: string | null }> = [];
+    const fetcher = {
+      async fetch(input: string | Request, init?: RequestInit) {
+        calls.push({ url: typeof input === "string" ? input : input.url, actor: new Headers(init?.headers).get("x-actor-subject-id") });
+        return new Response(null, { status: 204 });
+      },
+    } as unknown as Fetcher;
+    return { calls, fetcher };
+  };
+  const run = async (method: string, path: string, status: number) => {
+    const { fetcher: identity } = createSessionFetcher("usr_abc123");
+    const { fetcher: files } = createFakeFetcher(new Response(status === 204 ? null : "{}", { status }));
+    const review = reviewFake();
+    const waits: Promise<unknown>[] = [];
+    const req = new Request(`https://api.example.com${path}`, { method, headers: { authorization: "Bearer sps_ses_secret.token", "content-type": "application/json" }, ...(method === "GET" || method === "DELETE" ? {} : { body: "{}" }) });
+    const res = await handleFilesRoute(req, { ...env(files, identity), REVIEW_WORKER: review.fetcher }, "req_rc", path, { waitUntil: (p) => void waits.push(p) });
+    await Promise.all(waits);
+    return { res, calls: review.calls };
+  };
+  const roomUrl = `https://review.internal/v1/organizations/${ORG}/internal/documents/${DOC}/room/recheck`;
+
+  it.each([
+    ["DELETE", `/v1/organizations/${ORG}/documents/${DOC}/grants/grt_1`, 204],
+    ["POST", `/v1/organizations/${ORG}/documents/${DOC}/grants`, 201],
+    ["PATCH", `/v1/organizations/${ORG}/documents/${DOC}`, 200],
+    ["DELETE", `/v1/organizations/${ORG}/documents/${DOC}`, 204],
+  ])("%s %s re-checks the document's room as the person who changed it", async (method, path, status) => {
+    const { res, calls } = await run(method, path, status);
+    expect(res.status).toBe(status);
+    expect(calls).toEqual([{ url: roomUrl, actor: "usr_abc123" }]);
+  });
+
+  it.each([
+    ["GET", `/v1/organizations/${ORG}/documents/${DOC}/grants`, 200],
+    ["DELETE", `/v1/organizations/${ORG}/documents/${DOC}/grants/grt_1`, 404],
+    ["POST", `/v1/organizations/${ORG}/documents/${DOC}/versions`, 201],
+    ["POST", `/v1/organizations/${ORG}/documents`, 201],
+  ])("%s %s (%s) leaves the room alone", async (method, path, status) => {
+    expect((await run(method, path, status)).calls).toEqual([]);
+  });
+});

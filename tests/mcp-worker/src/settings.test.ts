@@ -40,7 +40,7 @@ describe("mcp-worker settings", () => {
   it("lists the tools for anyone signed in", async () => {
     const w = setup();
     const r = (await (await w.raw("GET", `/v1/organizations/${A}/mcp/tools`, as(VERA))).json()) as Json;
-    expect(r.data.tools).toHaveLength(10);
+    expect(r.data.tools).toHaveLength(11);
     expect(r.data.tools.find((t: Json) => t.name === "sign_request")).toMatchObject({ needsConfirmation: true, personOnly: true, readOnly: false });
     expect((await w.raw("GET", `/v1/organizations/${A}/mcp/tools`)).status).toBe(404);
   });
