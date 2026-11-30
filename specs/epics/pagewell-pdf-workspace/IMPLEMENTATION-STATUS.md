@@ -694,6 +694,7 @@ OAuth server, Ask, the assistant, spaces and the editor's rendering. Findings an
 | 9 | A reused OAuth code does not revoke tokens already issued from it | A07 | **Fixed in PW-60**: a reused code ends the grant it made (migration 303) |
 | 10 | Link tokens in URL paths reach Workers logs if observability is on | A09 | **Fixed in PW-66**: every worker sets observability explicitly with invocation logs off, so no request URL (and no link, space, signing or room token) is stored; our own logs stay on and name route families, never paths |
 | 11 | The provenance header is the client's claim | — | Accepted: attribution only, sanitised |
+| 12 | An editor token's routes were checked by path only: POST /jobs, /ask, /agent and /envelopes name their documents in the body, so a token for one document could run a text or render job on, or ask about, any other the user can read (found 2026-12-01) | A01 | **Fixed in PW-69**: for an editor token the edge reads those bodies (from a clone) and requires every documentId / documentIds entry to be the token's document, and at least one; otherwise 404 before any worker |
 
 Checked and sound: org scoping and 404s in every review, sign, MCP, AI and spaces handler;
 single-use hashed tickets, links, codes and confirmations; PKCE S256 only, exact redirect URIs,
