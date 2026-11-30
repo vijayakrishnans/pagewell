@@ -275,6 +275,34 @@ describe("the DocRoom", () => {
     }
   });
 
+  it("re-checks at once when the edge says sharing changed (PW-74): a revoked guest is out without waiting", async () => {
+    const w = setup();
+    const doc = await upload(w);
+    const docUuid = (await import("@review-worker/ids")).fromPublic("doc", doc.id)!;
+    const grant = (await json(await w.files.request("POST", `${A}/documents/${doc.id}/grants`, { user: ALICE, json: { email: GE, role: "commenter", notify: false } }))).data.grant;
+    const join = async (user: string, email: string) => (await w.connect(ORG_A, docUuid, (await ticket(w, doc.id, user, email)).body!.ticket))!;
+    const guest = await join(GUEST, GE);
+    const alice = await join(ALICE, AE);
+    const recheck = () => w.request("POST", `${A}/internal/documents/${doc.id}/room/recheck`, { user: ALICE, email: AE });
+    // Nothing changed: still here.
+    expect((await recheck()).status).toBe(204);
+    expect(guest.socket.closed).toBe(false);
+    // Revoked, then the edge's call: out now, not in five minutes.
+    await w.files.request("DELETE", `${A}/documents/${doc.id}/grants/${grant.id}`, { user: ALICE });
+    const realNow = Date.now;
+    Date.now = () => realNow() + 3_000; // past the 2 s gap between re-checks
+    try {
+      expect((await recheck()).status).toBe(204);
+    } finally {
+      Date.now = realNow;
+    }
+    expect([guest.socket.closed, guest.socket.closeCode]).toEqual([true, 4003]);
+    expect(alice.socket.closed).toBe(false);
+    // The route wants an actor and a real document id.
+    expect((await w.request("POST", `${A}/internal/documents/${doc.id}/room/recheck`)).status).toBe(404);
+    expect((await w.request("POST", `${A}/internal/documents/nonsense/room/recheck`, { user: ALICE })).status).toBe(404);
+  });
+
   it("fans out a new comment to everyone in the room, live", async () => {
     const w = setup();
     const doc = await upload(w);

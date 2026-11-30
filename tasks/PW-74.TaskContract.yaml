@@ -1,0 +1,22 @@
+# Task PW-74 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-74
+spec:
+  goal: "A person whose access to a document is revoked leaves its live room at once, not within five minutes."
+  affects:
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/review-worker
+    - default/pagewell/review-worker-tests
+    - apps/api-edge/**
+    - apps/review-worker/**
+    - tests/api-edge/**
+    - tests/review-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - after a successful grant, role, move or trash change on a document, the edge asks its room to re-check (internal route, not forwarded from outside)
+    - the room re-checks at once (at most every 2 s); a revoked guest is closed with 4003 without waiting; tests cover edge and room
+  gates: []
