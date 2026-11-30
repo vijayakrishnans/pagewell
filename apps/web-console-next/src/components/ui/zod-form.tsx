@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm, type DefaultValues, type FieldValues, type SubmitHandler, type Path } from "react-hook-form";
+import { useForm, type DefaultValues, type FieldValues, type Path, type Resolver, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z, ZodType } from "zod";
 import { Label } from "./label";
@@ -59,7 +59,9 @@ export function ZodForm<S extends ZodType<FieldValues>>({
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
-    resolver: zodResolver(schema),
+    // zodResolver's overloads cannot be picked for a generic schema `S`, so the resolver is typed
+    // by hand: it parses with `schema` and yields `z.infer<S>`, which is exactly `Values`.
+    resolver: zodResolver(schema as never) as unknown as Resolver<Values>,
     defaultValues,
   });
 
