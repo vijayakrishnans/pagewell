@@ -1,0 +1,16 @@
+# Task PW-75 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-75
+spec:
+  goal: "How long a pdf-runner job takes on stage is measured and recorded: idle, back-to-back and two at once, with a script anyone can rerun."
+  affects:
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  doneWhen:
+    - tooling/e2e/runner-cold-stage.mjs reports queue, run and total per job and p50/p95 per pattern
+    - the stage numbers are in the ledger's Measured budgets and the GAPS cold-start row
+  gates: []

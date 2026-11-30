@@ -193,6 +193,21 @@ Findings: a comment takes ~2.3 s because review-worker makes five calls one afte
 document, write, audit, broadcast) — fixed in PW-55. A read burst is not throttled: reads are
 limited per isolate by design (PERF5), only writes are limited exactly.
 
+### pdf-runner job latency on stage (PW-75, 2026-12-01)
+
+`node tooling/e2e/runner-cold-stage.mjs`: a 3-page `text` job (the work itself is milliseconds, so
+"run" is almost all container start), 16 jobs, **0 failed** (no `runner_unavailable` after PW-62).
+
+| pattern | n | run p50 | run max | total p50 | total p95 |
+|---|---:|---:|---:|---:|---:|
+| idle (45 s apart, pool stopped) | 5 | 5.4 s | 5.6 s | 7.7 s | 7.9 s |
+| back-to-back | 5 | 6.0 s | 7.2 s | 8.1 s | 9.2 s |
+| two at once (free plan limit) | 6 | 6.3 s | 15.6 s | 8.5 s | 17.8 s |
+
+Queue (created → started) is ~2 s in every pattern: the JobRunner alarm and the first poll. A
+warm pool would not help much here (each job gets its own instance by design); the next lever is
+reusing an instance for the same org within its `sleepAfter`, if latency matters.
+
 ## Upstream patches
 
 See `vendor/UPSTREAM-PATCHES.md`. P1 `Automation::open_bytes` (storytold/pdfcraft#8536, PR #8537);
