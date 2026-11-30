@@ -128,7 +128,14 @@ check("doc_share goes ahead with the confirmation", shared?.structuredContent?.s
 check("the confirmation is single-use", (await tool(key.secret, "doc_share", { documentId: invoice.id, email: `pw-mcp-rahul-${run}@example.com`, role: "viewer", confirmation: ask.structuredContent.error.confirmation }))?.structuredContent?.error?.code === "confirmation_invalid");
 check("sign_request is refused for an API key", (await tool(key.secret, "sign_request", { documentId: invoice.id, signers: [{ name: "X", email: "x@example.com" }] }))?.structuredContent?.error?.code === "person_required");
 const job = await tool(key.secret, "pdf_run", { operation: "extract", documentIds: [invoice.id], options: { pages: [2, 3] } });
-check("pdf_run reaches the jobs service (runner_unavailable until W4, or a queued job)", job?.structuredContent?.job?.status === "queued" || job?.structuredContent?.error?.code === "runner_unavailable", JSON.stringify(job?.structuredContent ?? {}));
+check("pdf_run queues the job", job?.structuredContent?.job?.status === "queued", JSON.stringify(job?.structuredContent ?? {}));
+// The pdf-runner runs it (PW-61): follow it with job_status until it ends.
+let jobEnd = job?.structuredContent?.job;
+for (let i = 0; jobEnd?.id && i < 60 && !["succeeded", "failed", "canceled"].includes(jobEnd.status); i++) {
+  await new Promise((r) => setTimeout(r, 3000));
+  jobEnd = (await tool(key.secret, "job_status", { jobId: jobEnd.id }))?.structuredContent?.job ?? jobEnd;
+}
+check("job_status follows pdf_run to succeeded", jobEnd?.status === "succeeded", JSON.stringify(jobEnd ?? {}).slice(0, 300));
 const theirs = await tool(otherKey.secret, "doc_get", { documentId: invoice.id });
 check("another org's key gets not_found", theirs?.structuredContent?.error?.code === "not_found");
 check("another org's key finds nothing", (await tool(otherKey.secret, "drive_search", { query: "acme" }))?.structuredContent?.documents?.length === 0);
@@ -171,10 +178,12 @@ if (meta.status !== 200) {
   const tok = await call(null, "POST", "/oauth/token", form({ grant_type: "authorization_code", code: again.searchParams.get("code"), redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier }));
   const tokens = await tok.json();
   check("exchange the code with PKCE", tok.status === 200 && /^pwo_at_/.test(tokens.access_token ?? "") && /^pwo_rt_/.test(tokens.refresh_token ?? "") && tokens.expires_in === 3600);
-  check("the code works once", (await call(null, "POST", "/oauth/token", form({ grant_type: "authorization_code", code: again.searchParams.get("code"), redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier }))).status === 400);
+  // The replay check comes at the end of this section: since PW-60 a replayed code ends its grant.
   const asPerson = await mcp(tokens.access_token, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "mcp-stage", version: "1" } });
   check("initialize with the OAuth access token", asPerson.status === 200);
-  check("drive_search as the person", (await tool(tokens.access_token, "drive_search", { query: "acme" }))?.structuredContent?.documents?.[0]?.id === invoice.id);
+  // The invoice and, since the runner is live, the pages pdf_run extracted from it ("… (pages 2, 3)").
+  const asPersonFound = (await tool(tokens.access_token, "drive_search", { query: "acme" }))?.structuredContent?.documents ?? [];
+  check("drive_search as the person", asPersonFound.some((d) => d.id === invoice.id) && asPersonFound.some((d) => /\(pages 2, 3\)/.test(d.name ?? "")), asPersonFound.map((d) => d.name).join(" | "));
   const signAsk = await tool(tokens.access_token, "sign_request", { documentId: invoice.id, signers: [{ name: "Ann Example", email: `pw-mcp-ann-${run}@example.com` }] });
   check("sign_request is open to a person (asks for a confirmation)", signAsk?.structuredContent?.error?.code === "confirmation_required");
   const refreshed = await (await call(null, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: client.client_id }))).json();
@@ -183,6 +192,13 @@ if (meta.status !== 200) {
   const reuse = await call(null, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: client.client_id }));
   check("reusing the old refresh token is refused…", reuse.status === 400);
   check("…and ends the whole grant", (await mcp(refreshed.access_token, "ping")).status === 401);
+  // A code works once, and replaying it ends the grant it issued (PW-60, RFC 6749 §4.1.2).
+  const fourth = new URL((await data(await call(owner.token, "POST", "/v1/mcp/oauth/approve", { json: { params, orgId: owner.orgId } }))).redirectTo);
+  const codeForm = form({ grant_type: "authorization_code", code: fourth.searchParams.get("code"), redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier });
+  const t4 = await (await call(null, "POST", "/oauth/token", codeForm)).json();
+  check("a fresh code's token works", (await mcp(t4.access_token, "ping")).status === 200);
+  check("the code works once", (await call(null, "POST", "/oauth/token", codeForm)).status === 400);
+  check("replaying the code ends the grant it issued", (await mcp(t4.access_token, "ping")).status === 401);
   // A fresh grant, then revoke it.
   const third = new URL((await data(await call(owner.token, "POST", "/v1/mcp/oauth/approve", { json: { params, orgId: owner.orgId } }))).redirectTo);
   const t3 = await (await call(null, "POST", "/oauth/token", form({ grant_type: "authorization_code", code: third.searchParams.get("code"), redirect_uri: redirect, client_id: client.client_id, code_verifier: verifier }))).json();
