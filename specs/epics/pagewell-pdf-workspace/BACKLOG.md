@@ -5,12 +5,13 @@ gap exists; this file says *what to do next*. Every PR adds what it found and ti
 finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while building.
 
 ## Waiting on the owner (W4 and friends)
-- [ ] Deploy the pdf-runner container (W4: Workers Paid ✅; `containers-deploy` template in orun-cloud#2428; Containers·Edit on the parent token; the secret); then:
-  - [ ] generate the production signing ID as runner secrets; run `sign-stage.mjs` to completed (PW6 ✅)
-  - [ ] run `mcp-stage.mjs` with a queued extract job (PW7 ✅)
-  - [ ] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅)
+- [x] Deploy the pdf-runner container (W4) — PW-61, 2026-11-30: `workers-containers-deploy` (orun-cloud #2431), project-level token, pinned tested image
+  - [x] generate the production signing ID as runner secrets; run `sign-stage.mjs` to completed (PW6 ✅) — 43/43, seal valid
+  - [x] run `mcp-stage.mjs` with a queued extract job (PW7 ✅) — 51/51, pdf_run to succeeded
+  - [x] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅) — `mcp-jobs-stage.mjs` 24/24
   - [x] a server-side text job, so Ask works on documents never opened in the editor (G) — PW-67: Ask starts a stored-text job; stored only for someone who may write
   - [ ] Ask from a space visitor or a reader who may not write: start the stored-text job as someone who may (e.g. on upload, as the uploader) (N)
+- [ ] stack-tectonic: a per-component deploy token key, so only pdf-jobs-worker holds Containers Edit (G)
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
 - [ ] The `orun/compliance` check on PRs (G, user side)
@@ -60,7 +61,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Review requests from the console (today API only), then say so on the site (N)
 - [ ] Site: point the product domain at it when there is one; a sitemap and Open Graph images (N)
 - [ ] Console: link to the help pages from the app (N)
-- [ ] Office → PDF: LibreOffice container behind a flag, or deferred with a reason (PW11 plan; needs W4) (N)
+- [x] Office → PDF: decided 2026-12-01 — deferred with a reason (GAPS: Office → PDF); what it would take is recorded there
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 
 ## Platform and security

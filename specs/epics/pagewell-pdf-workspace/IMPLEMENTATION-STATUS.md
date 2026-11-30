@@ -9,14 +9,14 @@ the code departed from `design.md`.
 | PW1 — editor on the web | ✅ done 2026-11-28: vendor subtree (PW-3), upstream hooks P1/P2 (PW-5, PW-6), Rust workspace + bridge (PW-4), editor-web on stage (PW-7), three browsers, budgets, brand check (PW-8). Both budgets missed and recorded (risk PW-C) | #5, #6, #7, #8, #9, #10 |
 | PW2 — drive | ✅ done 2026-11-28: data layer (PW-9), files worker (PW-10), R2 buckets (PW-11), api-edge facade (PW-12), the drive in the console (PW-13), the editor opens and saves drive documents (PW-14), files worker live on stage and prod (PW-15). Verified on stage: 44 API checks and the real editor (see "PW2 on stage") | #11–#18 |
 | PW3 — orgs and sharing | ✅ done 2026-11-28: sharing data and the access rules with the permission matrix (PW-16), files-worker enforces sharing with links, guests, activity and audit (PW-17), team profile on (PW-18), sharing at the edge, in the SDK and by email (PW-19), sharing in the console (PW-20), the share-link viewer and the stage run (PW-21). Verified on stage: 47 sharing checks and the real editor on a link (see "PW3 on stage") | #19–#25 |
-| PW4 — heavy jobs | in progress: the runner image (PW-23, #27), pdf-jobs-worker, its data, the edge and the SDK (PW-24, #28, live on stage without a runner), tools in the console and Print in the editor (PW-25). Running jobs waits on the Containers grant (WAITING W4) | #28 |
+| PW4 — heavy jobs | ✅ done 2026-11-30: the runner image (PW-23), pdf-jobs-worker, its data, the edge and the SDK (PW-24), tools in the console and Print in the editor (PW-25), the runner in Cloudflare Containers behind `PdfRunner` (PW-61) and its capacity fix (PW-62). Verified on stage: `jobs-stage.mjs` 22/22, every operation run in the container | #27–#30, #71, #72 |
 | PW5 — review | ✅ done 2026-11-28: review data and the anchor rule (PW-28), review-worker with the DocRoom (PW-29), the editor's panel, presence and lease (PW-30). Verified on stage: 30 review checks over real WebSockets and the two-browser editor test (see "PW5 on stage") | #33–#37 |
-| PW6 — e-sign | built 2026-11-28, ⛔ completion on stage waits on W4: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34). Two of three done-when met (see "PW6 status"); the third needs the runner on stage | #38–#42 |
-| PW7 — remote MCP | built 2026-11-29, ⛔ `pdf_run` on stage waits on W4: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38, 3 runs green on stage). Two of three done-when met (see "PW7 status"); the third needs the runner on stage for its extract step | #44–#48 |
+| PW6 — e-sign | ✅ done 2026-11-30: data and evidence chain (PW-31), the runner's `sign_complete` (PW-32), sign-worker (PW-33), signing page and console envelopes (PW-34), the production signing IDs and the runner on stage (PW-61). Verified on stage: `sign-stage.mjs` 43/43 to completed, the sealed PDF valid under poppler's `pdfsig` | #38–#43, #71, #72 |
+| PW7 — remote MCP | ✅ done 2026-11-30: mcp-worker with API keys and ten tools (PW-35), OAuth 2.1 with the console's consent page (PW-36), Settings → MCP (PW-37), conformance and the live consent test (PW-38), `pdf_run` on the live runner (PW-61, PW-62). Verified on stage: `mcp-stage.mjs` 51/51, `pdf_run` to succeeded | #44–#48, #71, #72 |
 | PW8 — chat with documents | ✅ done 2026-11-29: ai-worker — index, retrieval only from readable documents, Ask with page citations, quotas, metering (PW-39); Ask in the editor with highlighted citations, text on open, the golden eval (PW-40); the live Ask test (PW-41). All three done-when met (see "PW8 status") | #49–#51 |
-| PW9 — edit by chat | built 2026-11-29, ⛔ the MCP half of the scenarios on stage waits on W4: the agent step and catalog with version provenance (PW-42), the editor's assistant (PW-43), the live scenarios with the real model (PW-44, 18/18 over three runs), reorder / fill / redact-by-term as runner jobs for MCP (PW-45). See "PW9 status" | #52–#56 |
+| PW9 — edit by chat | ✅ done 2026-11-30: the agent step and catalog with version provenance (PW-42), the editor's assistant (PW-43), the live scenarios with the real model (PW-44), reorder / fill / redact-by-term as runner jobs for MCP (PW-45), and the MCP half on stage (PW-62). Verified on stage: `mcp-jobs-stage.mjs` 24/24 (move, rotate, fill, redact approved by a person) | #52–#56, #72 |
 | PW10 — Spaces-lite | ✅ done 2026-11-29: spaces, links, guest Ask with citations, views (PW-46); the visitor's page and the console's Spaces page with the bridge `replace()` (PW-47). Both done-when met on stage (see "PW10 status") | #56–#58 |
-| PW11 — prod, docs, launch | | |
+| PW11 — prod, docs, launch | in progress: editor in prod, prod smoke, editor tokens, site, load test, OWASP review and fixes (PW-49 to PW-60); review findings #4, #5, #8, #10 fixed (PW-63 to PW-66, PW-68), #12 found and fixed (PW-69); Ask without the editor (PW-67); W4 closed out (PW-70). Left: a product domain and an email provider (the owner), a signed-in prod smoke, split in the editor | #59–#79 |
 
 ## Departures from the design
 
@@ -231,7 +231,7 @@ multi-org by the brief, so PW3 turns the team profile on everywhere. What change
   a page count, a script naming paths outside `--root` refused with nothing written, and the
   page, memory and wall-clock limits each stopping a job. Also green locally against the same CLI
   and models (2026-11-28).
-- **Not deployed (WAITING W4).** A Cloudflare Container needs the Containers permission, which no
+- **Deployed 2026-11-30 (PW-61; W4 closed).** The paragraph below is how it stood until then. A Cloudflare Container needs the Containers permission, which no
   declared token template grants.
 ### D18 — Jobs act through the drive; a Durable Object instead of a Queue (PW-24)
 - **A job acts as the person who asked.** `apps/pdf-jobs-worker` keeps the job rows (migration
@@ -617,7 +617,7 @@ Every done-when of PW5, on the deployed stage:
 - **Every agent-made version shows its provenance**: done. A save after assistant changes is
   recorded as the agent's with its tools (no document content); the console's versions list says
   what the assistant did; the live redact scenario checks the saved version on stage.
-- PW9 gets its ✅ when the MCP job scenarios pass on stage after W4.
+- PW9 gets its ✅ when the MCP job scenarios pass on stage after W4. **✅ 2026-11-30**: `tooling/e2e/mcp-jobs-stage.mjs` on stage, 24/24: an agent's API key moves, rotates, fills and redacts (a person approves the redaction in the console) through `pdf_run`; each result is checked in the saved version (page order and the redacted term in the text, rotation and the form value with qpdf), and the finished jobs keep no values or terms.
 
 ### PW8 status (2026-11-29)
 - **The golden eval scores ≥ 90% citation correctness**: done. `tooling/e2e/ai-eval.mjs` on
@@ -659,7 +659,7 @@ Every done-when of PW5, on the deployed stage:
   accessibility tree, so "the list is gone" passed early). The test now waits for the outcome.
   mcp-worker also reads D1 through a `first-primary` session, a safeguard so revocations are seen
   at once if read replication is ever turned on; it was not the cause.
-- PW7 gets its ✅ when the extract step passes on stage after W4.
+- PW7 gets its ✅ when the extract step passes on stage after W4. **✅ 2026-11-30**: `mcp-stage.mjs` 51/51 on stage; `pdf_run` extract is followed with `job_status` to succeeded.
 
 ### PW6 status (2026-11-28)
 - **Two signers complete an envelope in both orders, end to end on stage**: partly. On stage, both
@@ -675,7 +675,7 @@ Every done-when of PW5, on the deployed stage:
   changed payload, a broken link and a gap (`tests/db`); the table refuses changes; stage's
   evidence verifies; one changed byte in a sealed PDF reads "Digest Mismatch" (pdfsig) and
   `invalid` (pdfcraft).
-- PW6 gets its ✅ when the first item passes on stage after W4.
+- PW6 gets its ✅ when the first item passes on stage after W4. **✅ 2026-11-30**: `sign-stage.mjs` 43/43 on stage waits for completed and checks the sealed PDF (a certifying PAdES signature and the certificate page); poppler's `pdfsig` says "Signature is Valid", signed by *Pagewell Signing (stage)*, total document signed. The certificate issuer is unknown to poppler, as expected of a self-issued ID (a CA/AATL certificate is in the backlog).
 
 ## OWASP review of PW5–PW10 (PW11, 2026-11-29)
 A review independent of the code's author read the comments and rooms, e-sign, MCP and its
@@ -782,3 +782,20 @@ Asked for by the user for every build from now on; each PR states the areas it t
   sends email). New users get one organization at sign-in, and a second is refused without a
   plan (403), so the checks use the provisioned org.
 
+## W4 closed (2026-11-30)
+
+- **The grant.** The connection's parent token already held Workers Containers Edit; the platform
+  template `workers-containers-deploy` (orun-cloud #2431) mints from it. The project has its own
+  `CLOUDFLARE_API_TOKEN` from that template, shadowing the workspace's `workers-deploy` one: the
+  stack binds one Cloudflare token per deploy lane and cannot give a single component its own, so
+  every Pagewell worker deploy now also holds Containers Edit (GAPS).
+- **The runner.** `PdfRunner` (Container class in pdf-jobs-worker, bound as `PDF_RUNNER`): one
+  instance per job, `standard-1`, no internet, stopped 10 s after its job, at most 5 (stage) or 10
+  (prod). The image is the tested one: the pdf-runner workflow publishes it to the
+  `runner-artifacts` release named by its source hash; `runner/runner-image.pin.json` pins it by
+  sha256 and pre-deploy pushes it to Cloudflare's registry (PW-61).
+- **The signing IDs.** One per environment, made with `sign_id_create`, stored as orun secrets
+  `SIGN_P12_B64` / `SIGN_P12_PASSWORD` on stage and prod, never printed or kept.
+- **Capacity.** The first live runs failed back-to-back jobs with `runner_unavailable`: finished
+  instances stayed awake 2 minutes and used up the instance cap. Fixed in PW-62.
+- **Verified on stage:** jobs 22/22, e-sign 43/43 with a valid seal, MCP 51/51, MCP jobs 24/24.

@@ -1,0 +1,16 @@
+# Task PW-70 (milestone PW4), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-70
+spec:
+  goal: "W4 is closed out in the record: PW4, PW6, PW7 and PW9 are done with their stage evidence, and GAPS, BACKLOG and the ledger say what is left and why."
+  affects:
+    - specs/epics/pagewell-pdf-workspace/**
+    - ai/context/**
+    - tasks/**
+  deps: [PW-62]
+  doneWhen:
+    - IMPLEMENTATION-STATUS marks PW4, PW6, PW7, PW9 done with the stage runs that proved them
+    - GAPS closes the W4 rows and records the per-lane token, cold starts and the Office to PDF deferral; BACKLOG and the ledger match
+  gates: []
