@@ -1,0 +1,18 @@
+# Task PW-81 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-81
+spec:
+  goal: "A space's owner adds and removes its documents from the space's page."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "the space page lists its documents with Remove, and Add documents picks from the drive up to the space's limit"
+    - "a space never goes empty or over 20; tests cover the list rules"
+  gates: []
