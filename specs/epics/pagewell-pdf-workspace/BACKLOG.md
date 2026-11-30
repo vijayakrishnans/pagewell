@@ -11,7 +11,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
   - [x] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅) — `mcp-jobs-stage.mjs` 24/24
   - [x] a server-side text job, so Ask works on documents never opened in the editor (G) — PW-67: Ask starts a stored-text job; stored only for someone who may write
   - [x] Ask from a space visitor or a reader who may not write: text extracted on upload as the uploader — PW-73
-- [ ] stack-tectonic: a per-component deploy token key, so only pdf-jobs-worker holds Containers Edit (G)
+- [x] stack-tectonic: a per-component deploy token key, so only pdf-jobs-worker holds Containers Edit — 0.24.0 `deployTokenEnv` (stack-tectonic #27), adopted in PW-76
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
 - [ ] The `orun/compliance` check on PRs (G, user side)
@@ -25,7 +25,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Undo of any assistant step, not only the latest (G, needs per-step snapshots)
 
 ## Drive and sharing
-- [ ] Thumbnails in the console's drive list (fetch-to-blob or signed URLs) (G)
+- [x] Thumbnails in the console's drive list — PW-79: fetched with the token into blob: URLs, when a row scrolls into view
 - [ ] Members' names and emails in the console; mention anyone with access by name (G)
 - [ ] Sharing with groups (G, if asked for)
 - [ ] `first-primary` D1 reads in files, identity and sign workers where a revocation must apply at once (G)
@@ -44,7 +44,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## AI
 - [ ] AI settings page: on/off per org, retention, BYOK provider keys (G)
-- [ ] Ask from the console's drive (G)
+- [x] Ask from the console's drive — PW-83: this folder's documents or recent ones, citations open the editor
 - [ ] Streaming answers (G)
 - [ ] Faster answers: median 7.3 s; profile the D1 and drive round-trips per ask (N)
 - [ ] A conversation history on the server (G, only if resuming across devices is wanted)
@@ -53,7 +53,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
 - [x] Admins listing and closing every space in the org — PW-82
 - [ ] View analytics: time on each document and page, not only opens (N)
-- [ ] Edit a space's documents from its page (add/remove) — the API takes it, the page does not yet (N)
+- [x] Edit a space's documents from its page (add/remove) — PW-81
 - [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
 
 ## Launch (PW11)

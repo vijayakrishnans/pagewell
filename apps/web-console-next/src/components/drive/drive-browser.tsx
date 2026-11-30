@@ -44,6 +44,8 @@ import { RequestReviewDialog } from "./request-review";
 import type { PublicJob } from "@saas/contracts/jobs";
 import { provenanceSummary } from "@/lib/provenance";
 import { HelpLink } from "@/components/ui/help-link";
+import { DocThumb } from "./doc-thumb";
+import { AskDrive } from "./ask-drive";
 
 type Item = { kind: "folder"; folder: PublicFolder } | { kind: "document"; doc: PublicDocument };
 
@@ -191,6 +193,8 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
         </div>
       </header>
 
+      <AskDrive orgId={orgId} folderDocIds={(data?.documents ?? []).map((d) => d.id)} />
+
       {quota.data && (
         <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-label="Storage used">
           <HardDrive className="h-4 w-4" />
@@ -263,7 +267,7 @@ export function DriveBrowser({ orgId, orgSlug, folderId }: Props) {
                 </>
               ) : (
                 <>
-                  <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
+                  <DocThumb files={client.files} orgId={orgId} docId={item.doc.id} version={item.doc.currentVersion} />
                   <button
                     type="button"
                     className="min-w-0 flex-1 truncate text-left font-medium hover:underline disabled:no-underline"

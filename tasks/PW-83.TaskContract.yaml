@@ -1,0 +1,18 @@
+# Task PW-83 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-83
+spec:
+  goal: "People ask their documents a question from the console's drive and get an answer with page citations."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "the drive page has Ask your documents: this folder (up to 20) or recent documents; the answer's markers link to citations that open the document in the editor"
+    - "quota and unavailable errors are worded; documents still being read are named; tests cover the markers and the scope"
+  gates: []

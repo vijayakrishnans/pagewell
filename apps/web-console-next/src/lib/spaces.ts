@@ -50,3 +50,17 @@ export function summarizeVisitors(views: PublicSpaceView[], docNames: Record<str
   }
   return [...byVisitor.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
 }
+
+/**
+ * A space's documents after adding or removing some (PW-81): order kept, new ones appended, no
+ * repeats, at most `max`. Null when the result would leave the space empty (a space holds 1 to
+ * `max` documents) or would go over `max`; the caller says why.
+ */
+export function nextSpaceDocuments(current: string[], change: { add?: string[]; remove?: string[] }, max: number): { ok: true; documentIds: string[] } | { ok: false; error: string } {
+  const removed = new Set(change.remove ?? []);
+  const next = current.filter((id) => !removed.has(id));
+  for (const id of change.add ?? []) if (!next.includes(id)) next.push(id);
+  if (next.length === 0) return { ok: false, error: "A space keeps at least one document. Delete the space instead." };
+  if (next.length > max) return { ok: false, error: `A space holds at most ${max} documents.` };
+  return { ok: true, documentIds: next };
+}

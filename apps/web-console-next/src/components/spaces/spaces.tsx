@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Library, Link2, Sparkles, Trash2 } from "lucide-react";
-import type { PublicSpace } from "@saas/contracts/spaces";
+import { Library, Link2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { SPACE_LIMITS, type PublicSpace } from "@saas/contracts/spaces";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,7 +20,7 @@ import { useApiQuery, qk } from "@/lib/query";
 import { wrap } from "@/lib/api";
 import { appConfig } from "@/lib/app-config";
 import { editorOrigin } from "@/lib/drive";
-import { spaceUrl, summarizeVisitors } from "@/lib/spaces";
+import { nextSpaceDocuments, spaceUrl, summarizeVisitors } from "@/lib/spaces";
 
 /** Spaces (PW10): the person's spaces, and a new one from their documents. */
 export function Spaces({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
@@ -162,6 +162,21 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
     setNewLink(spaceUrl(editorOrigin(appConfig(), target.name), r.data.token));
     links.reload();
   };
+  const [adding, setAdding] = React.useState(false);
+  const changeDocuments = async (change: { add?: string[]; remove?: string[] }) => {
+    const next = nextSpaceDocuments(s.documents.map((d) => d.id), change, SPACE_LIMITS.documents);
+    if (!next.ok) {
+      toast({ kind: "error", title: "Couldn't change the documents", description: next.error });
+      return false;
+    }
+    const r = await wrap(() => client.spaces.update(orgId, spaceId, { documentIds: next.documentIds }));
+    if (!r.ok) {
+      toast({ kind: "error", title: "Couldn't change the documents", description: r.error.code === "not_found" ? "You need to be able to share every document you put in a space." : r.error.message });
+      return false;
+    }
+    space.reload();
+    return true;
+  };
   const savePrompt = async () => {
     const r = await wrap(() => client.spaces.update(orgId, spaceId, { assistantPrompt: (prompt ?? "").trim() || null }));
     if (!r.ok) toast({ kind: "error", title: "Couldn't save", description: r.error.message });
@@ -185,6 +200,30 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
           <Trash2 className="h-4 w-4" />
         </Button>
       </header>
+
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+          <div>
+            <CardTitle className="text-base">Documents</CardTitle>
+            <CardDescription>What visitors can read and ask about. You need to be able to share each one.</CardDescription>
+          </div>
+          <Button variant="outline" size="sm" disabled={s.documents.length >= SPACE_LIMITS.documents} onClick={() => setAdding(true)}>
+            <Plus className="mr-1 h-4 w-4" /> Add documents…
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y text-sm" aria-label="Documents in the space">
+            {s.documents.map((d) => (
+              <li key={d.id} className="flex items-center justify-between gap-2 py-1.5">
+                <span className="truncate">{d.name}</span>
+                <Button variant="ghost" size="sm" disabled={s.documents.length <= 1} aria-label={`Remove ${d.name} from the space`} onClick={() => void changeDocuments({ remove: [d.id] })}>
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -281,6 +320,17 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
         </CardContent>
       </Card>
 
+      {adding && (
+        <AddDocumentsDialog
+          orgId={orgId}
+          have={s.documents.map((d) => d.id)}
+          room={SPACE_LIMITS.documents - s.documents.length}
+          onClose={() => setAdding(false)}
+          onAdd={async (ids) => {
+            if (await changeDocuments({ add: ids })) setAdding(false);
+          }}
+        />
+      )}
       <ConfirmDialog
         open={deleting}
         onOpenChange={(o) => !o && setDeleting(false)}
@@ -348,5 +398,58 @@ export function OrgSpaces({ orgId }: { orgId: string }) {
         }}
       />
     </section>
+  );
+}
+
+/** Pick documents from the drive to add to a space (PW-81): ones not in it yet, up to the room left. */
+function AddDocumentsDialog({ orgId, have, room, onClose, onAdd }: { orgId: string; have: string[]; room: number; onClose: () => void; onAdd: (ids: string[]) => Promise<void> }) {
+  const { client } = useSession();
+  const docs = useApiQuery(qk.recentDocuments(orgId), () => wrap(async () => (await client.files.listDocuments(orgId, { limit: 100 })).documents));
+  const [picked, setPicked] = React.useState<string[]>([]);
+  const [busy, setBusy] = React.useState(false);
+  const toggle = (id: string, on: boolean) => setPicked((cur) => (on ? [...cur, id].slice(0, room) : cur.filter((x) => x !== id)));
+  const choices = (docs.data ?? []).filter((d) => !have.includes(d.id));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Add documents</DialogTitle>
+          <DialogDescription>
+            Up to {room} more. Anyone with a link to the space can read them.
+          </DialogDescription>
+        </DialogHeader>
+        {docs.loading ? (
+          <Skeleton className="h-20 w-full" />
+        ) : choices.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Every recent document is already in this space.</p>
+        ) : (
+          <ul className="max-h-60 space-y-1 overflow-y-auto rounded-md border p-2 text-sm" aria-label="Documents to add">
+            {choices.map((d) => (
+              <li key={d.id}>
+                <label className="flex items-center gap-2">
+                  <Checkbox checked={picked.includes(d.id)} disabled={!picked.includes(d.id) && picked.length >= room} onCheckedChange={(v) => toggle(d.id, v === true)} aria-label={d.name} />
+                  <span className="truncate">{d.name}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            disabled={busy || picked.length === 0}
+            onClick={async () => {
+              setBusy(true);
+              await onAdd(picked);
+              setBusy(false);
+            }}
+          >
+            {busy ? "Adding…" : `Add ${picked.length || ""}`.trim()}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
