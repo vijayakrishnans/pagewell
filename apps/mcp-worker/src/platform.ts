@@ -16,9 +16,9 @@ export class PlatformError extends Error {
   }
 }
 
-export type Service = "files" | "review" | "sign" | "jobs";
+export type Service = "files" | "review" | "sign" | "jobs" | "ai";
 
-const BINDING: Record<Service, keyof Env> = { files: "FILES_WORKER", review: "REVIEW_WORKER", sign: "SIGN_WORKER", jobs: "JOBS_WORKER" };
+const BINDING: Record<Service, keyof Env> = { files: "FILES_WORKER", review: "REVIEW_WORKER", sign: "SIGN_WORKER", jobs: "JOBS_WORKER", ai: "AI_WORKER" };
 
 export interface Platform {
   json<T = Record<string, unknown>>(service: Service, method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<T>;

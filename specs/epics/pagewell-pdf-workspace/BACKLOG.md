@@ -39,7 +39,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## MCP and agents
 - [ ] Admins seeing and ending everyone's connected apps (G)
 - [ ] OAuth client metadata documents (CIMD) (G, when clients need it)
-- [ ] `doc_ask` as an MCP tool, so agents can ask with citations (N)
+- [x] `doc_ask` as an MCP tool, so agents can ask with citations — PW-77
 - [ ] `tool_search` / `tool_call` over the full engine tool list for MCP (G)
 
 ## AI
@@ -76,7 +76,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
-- [ ] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too (defence in depth) (N)
+- [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
 - [ ] zod 4 migration (advisory) (G)

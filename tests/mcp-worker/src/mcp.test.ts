@@ -79,7 +79,7 @@ describe("mcp-worker: the transport", () => {
     }
   });
 
-  it("initializes (echoing a supported version), lists ten tools with schemas and annotations, and pings", async () => {
+  it("initializes (echoing a supported version), lists eleven tools with schemas and annotations, and pings", async () => {
     const w = setup();
     const res = await w.post(KEY_A, rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "Inspector <x>", version: "1" } }));
     expect(res.status).toBe(200);
@@ -92,7 +92,7 @@ describe("mcp-worker: the transport", () => {
     expect(newer.result.protocolVersion).toBe("2025-11-25");
 
     const list = (await (await w.post(KEY_A, rpc("tools/list", {}, 2))).json()) as Json;
-    expect(list.result.tools.map((t: Json) => t.name)).toEqual(["drive_search", "drive_list", "doc_get", "doc_versions", "doc_share", "comment_list", "comment_add", "sign_request", "pdf_run", "job_status"]);
+    expect(list.result.tools.map((t: Json) => t.name)).toEqual(["drive_search", "drive_list", "doc_get", "doc_ask", "doc_versions", "doc_share", "comment_list", "comment_add", "sign_request", "pdf_run", "job_status"]);
     for (const t of list.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(typeof t.description).toBe("string");
@@ -250,6 +250,34 @@ describe("mcp-worker: review, sign and jobs", () => {
     expect(sent.isError).toBeUndefined();
     expect(sent.structuredContent).toMatchObject({ status: "sent", signers: [{ email: "ann@example.com" }, { email: "ben@example.com" }] });
     expect(sent.structuredContent.envelopeId).toMatch(/^env_/);
+  });
+
+  it("doc_ask asks ai-worker as the principal and returns the answer with its citations (PW-77)", async () => {
+    const w = setup();
+    const doc = await upload(w, "Invoice Acme.pdf", 2);
+    const asked: Array<{ url: string; actor: string | null; body: Json }> = [];
+    w.env.AI_WORKER = {
+      async fetch(input: string | Request, init?: RequestInit) {
+        const r = input instanceof Request ? input : new Request(input, init);
+        asked.push({ url: r.url, actor: r.headers.get("x-actor-subject-id"), body: (await r.json()) as Json });
+        return Response.json({ data: { answer: "Acme owes $1,200 [1].", citations: [{ documentId: doc, documentName: "Invoice Acme.pdf", page: 2, quote: "Total $1,200" }], withoutText: [] } });
+      },
+    } as unknown as Fetcher;
+    const r = await w.call(KEY_A, "doc_ask", { question: "How much does Acme owe?", documentIds: [doc, doc] });
+    expect(r.isError).toBeUndefined();
+    expect(r.structuredContent).toMatchObject({ answer: "Acme owes $1,200 [1].", citations: [{ documentId: doc, page: 2 }], withoutText: [] });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.url).toMatch(/^https:\/\/ai\.internal\/v1\/organizations\/org_[0-9a-f]{32}\/ask$/);
+    expect(asked[0]!.body).toEqual({ question: "How much does Acme owe?", documentIds: [doc] });
+    expect(asked[0]!.actor).toBeTruthy();
+    // No documentIds: the recent documents the principal may read.
+    await w.call(KEY_A, "doc_ask", { question: "Anything due?" });
+    expect(asked[1]!.body).toEqual({ question: "Anything due?", documentIds: null });
+    // Bad input never reaches ai-worker.
+    for (const bad of [{ question: "" }, { question: "q", documentIds: [] }, { question: "q", documentIds: ["nope"] }]) {
+      expect((await w.call(KEY_A, "doc_ask", bad)).isError).toBe(true);
+    }
+    expect(asked).toHaveLength(2);
   });
 
   it("pdf_run extracts pages 2–3 into a new document; job_status follows it; redact needs a confirmation", async () => {

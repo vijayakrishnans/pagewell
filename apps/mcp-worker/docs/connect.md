@@ -34,6 +34,7 @@ cannot send documents for signature.
 |---|---|
 | `drive_search`, `drive_list` | find documents by name, list a folder |
 | `doc_get`, `doc_versions` | a document's details and text, its versions |
+| `doc_ask` | ask a question of documents and get an answer with page citations (counts against the day's questions) |
 | `comment_list`, `comment_add` | read and add comments |
 | `doc_share` | share with someone by email (asks first) |
 | `sign_request` | send for signature (people only; asks first) |
