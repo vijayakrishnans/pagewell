@@ -1,0 +1,18 @@
+# Task PW-72 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-72
+spec:
+  goal: "Every wrangler service binding is a declared dependsOn edge again, so tests/config-worker passes on main."
+  affects:
+    - default/pagewell/api-edge
+    - default/pagewell/files-worker
+    - apps/api-edge/component.yaml
+    - apps/files-worker/component.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - api-edge declares files, pdf-jobs, review, sign, ai and mcp workers; files-worker declares notifications-worker
+    - tests/config-worker passes (208); orun plan accepts the graph
+  gates: []

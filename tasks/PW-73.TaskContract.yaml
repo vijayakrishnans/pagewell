@@ -1,0 +1,18 @@
+# Task PW-73 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-73
+spec:
+  goal: "Every upload and new version through the console, API or MCP gets its text extracted for Ask as the uploader, so readers and space visitors can ask about documents never opened in the editor."
+  affects:
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - apps/api-edge/**
+    - tests/api-edge/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - after a 201 upload or new version, the edge starts a stored-text job as the uploader via waitUntil; the response is unchanged
+    - editor tokens, refused uploads and other routes start nothing; tests cover each
+  gates: []

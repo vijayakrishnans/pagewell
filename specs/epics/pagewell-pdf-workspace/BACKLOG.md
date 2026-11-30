@@ -10,14 +10,14 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
   - [x] run `mcp-stage.mjs` with a queued extract job (PW7 ✅) — 51/51, pdf_run to succeeded
   - [x] run MCP `pdf_run` move / rotate / fill / redact(terms) on stage (PW9 ✅) — `mcp-jobs-stage.mjs` 24/24
   - [x] a server-side text job, so Ask works on documents never opened in the editor (G) — PW-67: Ask starts a stored-text job; stored only for someone who may write
-  - [ ] Ask from a space visitor or a reader who may not write: start the stored-text job as someone who may (e.g. on upload, as the uploader) (N)
+  - [x] Ask from a space visitor or a reader who may not write: text extracted on upload as the uploader — PW-73
 - [ ] stack-tectonic: a per-component deploy token key, so only pdf-jobs-worker holds Containers Edit (G)
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
 - [ ] The `orun/compliance` check on PRs (G, user side)
 
 ## Editor
-- [ ] Split in the editor UI as a runner job (W4 done; the console's Run a tool already splits and merges) (N)
+- [x] Split in the editor UI as a runner job — PW-71: the Split button beside Print (every N pages, beside it in the drive)
 - [x] ~~Merge in the editor~~ — decided 2026-12-01: merge stays in the console. It names other documents, which the editor's one-document token must not (PW-69); the console's Run a tool → Merge with… covers it
 - [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
 - [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;
@@ -71,7 +71,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Live rooms: drop a revoked person at once (files-worker tells the room on revoke) instead of within 5 minutes (N)
 - [x] Spaces: re-check the creator's share right when a visitor opens the space (review #8) — PW-65
 - [x] Workers logs: confirm observability settings; redact tokens in paths (review #10) — PW-66: invocation logs off on every worker
-- [ ] tests/config-worker: two service-binding checks fail since PW2 (#17) — api-edge's and files-worker's bindings are not declared as dependsOn edges; declare them (deploy order) or acknowledge them in the test (N)
+- [x] tests/config-worker: two service-binding checks failed since PW2 (#17) — PW-72 declared the edges (advisory on stage and prod, so deploy order is unchanged)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)

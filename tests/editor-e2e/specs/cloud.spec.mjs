@@ -267,10 +267,50 @@ test("Print says so when the server can't print yet", async ({ context, page }) 
   await expect(page.locator("#status")).toContainText("Printing from the server isn't available yet");
 });
 
+// ---- Split (PW-71): documents of N pages each, made on the server beside this one ----
+
+test("Split asks how many pages, runs a split job on the open version and says what it made", async ({ context, page }) => {
+  await fakeDrive(context);
+  const seen = { created: [], polls: 0 };
+  await context.route(`${base}/jobs**`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    const job = (status) => ({ id: "job_" + "2".repeat(32), operation: "split", status, documentIds: [DOC], output: "document", result: status === "succeeded" ? { documents: [{ id: "doc_" + "a".repeat(32), version: 1 }, { id: "doc_" + "b".repeat(32), version: 1 }], files: [] } : null, error: null });
+    if (req.method() === "POST") {
+      seen.created.push(JSON.parse(req.postData() ?? "{}"));
+      return route.fulfill(json(req, { data: { job: job("queued") } }, 202));
+    }
+    seen.polls++;
+    return route.fulfill(json(req, { data: { job: job(seen.polls >= 2 ? "succeeded" : "running") } }));
+  });
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.cloud, null, { timeout: 150_000 });
+  await expect(page.locator("#split")).toBeVisible();
+  page.once("dialog", (d) => d.accept("1"));
+  await page.locator("#split").click();
+  await expect(page.locator("#status")).toContainText("Split into 2 documents", { timeout: 30_000 });
+  expect(seen.created).toEqual([{ operation: "split", documentIds: [DOC], version: 1, options: { every: 1 } }]);
+  expect(await page.evaluate(() => window.pagewell.lastSplit.length)).toBe(2);
+});
+
+test("Split refuses a page count that is not a whole number, and asks nothing of the server", async ({ context, page }) => {
+  await fakeDrive(context);
+  const jobs = await fakeJobs(context);
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.cloud, null, { timeout: 150_000 });
+  page.once("dialog", (d) => d.accept("two"));
+  await page.locator("#split").click();
+  await expect(page.locator("#status")).toContainText("A whole number");
+  expect(jobs.created).toEqual([]);
+});
+
 test("Print is only offered for drive documents", async ({ page }) => {
   await page.goto("/edit/local");
   await page.waitForFunction(() => window.pagewell?.editor, null, { timeout: 150_000 });
   await expect(page.locator("#print")).toBeHidden();
+  await expect(page.locator("#split")).toBeHidden();
 });
 
 // ---- Review (PW5): the comments panel, presence and the edit lease, against a faked room ----
