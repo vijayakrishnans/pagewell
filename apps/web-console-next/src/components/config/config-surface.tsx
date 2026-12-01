@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { Plus, SlidersHorizontal, Flag, Lock } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ConfigScope } from "@saas/sdk";

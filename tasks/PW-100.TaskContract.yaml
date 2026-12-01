@@ -1,0 +1,18 @@
+# Task PW-100 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-100
+spec:
+  goal: "The console runs only scripts carrying its per-request nonce: no 'unsafe-inline' for scripts, no eval."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "middleware sets a fresh nonce per request: CSP script-src 'self' 'nonce-…' 'strict-dynamic'; the layout's inline script and next-themes carry it; next.config sets no second CSP"
+    - "the built console on workerd renders and hydrates its pages with no CSP violations in Chromium; unit tests cover the policy"
+  gates: []

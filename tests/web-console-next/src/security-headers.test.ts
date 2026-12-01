@@ -1,10 +1,21 @@
 // The console's security headers (PW-26, OWASP A05): every route, a CSP with no plugins or
 // framing, and an opener policy that still lets the editor tab ask the console for its session.
-import { CONSOLE_CSP, SECURITY_HEADERS } from "../../../apps/web-console-next/security-headers.mjs";
+import { consoleCsp, SECURITY_HEADERS } from "../../../apps/web-console-next/security-headers.mjs";
 
 const header = (k: string) => SECURITY_HEADERS.find((h: { key: string }) => h.key === k)?.value;
 
 describe("console security headers", () => {
+  const CONSOLE_CSP = consoleCsp("cmFuZG9tbm9uY2UxMjM0NQ==");
+
+  it("runs only scripts with this request's nonce: no unsafe-inline, no eval (PW-100)", () => {
+    const script = CONSOLE_CSP.split("; ").find((d: string) => d.startsWith("script-src "))!;
+    expect(script).toBe("script-src 'self' 'nonce-cmFuZG9tbm9uY2UxMjM0NQ==' 'strict-dynamic'");
+    expect(consoleCsp("b3RoZXJub25jZTk4NzY1NA==")).toContain("'nonce-b3RoZXJub25jZTk4NzY1NA=='");
+    for (const bad of ["", "short", "x' 'unsafe-inline", "abc;script-src *"]) expect(() => consoleCsp(bad)).toThrow();
+    // The static headers carry no CSP of their own: one policy, from the middleware.
+    expect(SECURITY_HEADERS.some((h: { key: string }) => h.key === "Content-Security-Policy")).toBe(false);
+  });
+
   it("frames nothing, loads no plugins, and keeps scripts to this origin", () => {
     for (const d of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "frame-ancestors 'none'", "frame-src 'none'", "base-uri 'self'", "form-action 'self'"]) expect(CONSOLE_CSP).toContain(d);
     expect(CONSOLE_CSP).not.toContain("unsafe-eval");

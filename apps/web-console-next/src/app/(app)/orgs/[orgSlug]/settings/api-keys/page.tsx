@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useParams } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import { Plus, KeyRound, Copy, Check } from "lucide-react";
 import { OrgScope } from "@/components/shell/org-scope";
 import { Button } from "@/components/ui/button";
