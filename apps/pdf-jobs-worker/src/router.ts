@@ -1,3 +1,4 @@
+import { ENGINE_TOOLS } from "@saas/contracts/engine-tools";
 import { FILE_OPERATIONS, JOB_OPERATIONS, VERSIONING_OPERATIONS, type JobOperation, type JobOutputMode } from "@saas/contracts/jobs";
 import { createSqlExecutor } from "@saas/db/d1";
 import { createEventsRepository } from "@saas/db/events";
@@ -28,6 +29,9 @@ const REQUEST_ID = /^[\w-]{1,128}$/;
 const ORG_ROUTE = /^\/v1\/organizations\/([^/]+)\/jobs(\/.*)?$/;
 const EMAIL = /^[^\s@]{1,200}@[^\s@]{1,200}$/;
 const OPTIONS_MAX_BYTES = 4096;
+/** A tool job's { tool, args } (PW-108): text to find and replace, form values, and so on. */
+const TOOL_OPTIONS_MAX_BYTES = 32 * 1024;
+const ENGINE_TOOL_BY_NAME = new Map(ENGINE_TOOLS.map((t) => [t.name, t]));
 
 export interface RouteDeps {
   /** Hand a new job to whatever runs it (the JobRunner Durable Object in the Worker). */
@@ -75,12 +79,19 @@ async function createJob(ctx: Ctx, request: Request): Promise<Response> {
   const version = body?.version === undefined || body?.version === null ? null : body.version;
   if (version !== null && (!Number.isInteger(version) || (version as number) < 1 || (docIds?.length ?? 0) !== 1)) fields.version = ["a version number, for a single document"];
   const options = body?.options === undefined ? {} : body.options;
-  if (!options || typeof options !== "object" || Array.isArray(options) || JSON.stringify(options).length > OPTIONS_MAX_BYTES) fields.options = ["an object"];
+  // A tool job (PW-108) carries one engine tool and its arguments: { tool, args }. The runner checks
+  // the arguments against the tool's schema; here, that the tool is one a stored document may run.
+  const engineTool = operation === "tool" ? ENGINE_TOOL_BY_NAME.get(String((options as { tool?: unknown } | null)?.tool)) : undefined;
+  if (!options || typeof options !== "object" || Array.isArray(options) || JSON.stringify(options).length > (operation === "tool" ? TOOL_OPTIONS_MAX_BYTES : OPTIONS_MAX_BYTES)) fields.options = ["an object"];
+  else if (operation === "tool" && !engineTool) fields.options = ["tool: an engine tool from tool_search"];
+  else if (operation === "tool" && "args" in options && (typeof (options as { args?: unknown }).args !== "object" || Array.isArray((options as { args?: unknown }).args) || (options as { args?: unknown }).args === null)) fields.options = ["args: an object"];
   // store (text jobs only): keep the extracted text on the version for Ask.
   else if ("store" in options && (typeof (options as { store?: unknown }).store !== "boolean" || operation !== "text")) fields.options = ["store is a boolean, for text jobs"];
-  let output: JobOutputMode | "files" = operation && FILE_OPERATIONS.includes(operation) ? "files" : operation && VERSIONING_OPERATIONS.includes(operation) ? "version" : "document";
+  // A read-only tool's report is a file; an editing tool's result is a version, as for rotate.
+  const versioning = (o: JobOperation | undefined) => Boolean(o && (VERSIONING_OPERATIONS.includes(o) || (o === "tool" && engineTool && !engineTool.readOnly)));
+  let output: JobOutputMode | "files" = operation && (FILE_OPERATIONS.includes(operation) || (operation === "tool" && engineTool?.readOnly)) ? "files" : versioning(operation) ? "version" : "document";
   if (body?.output !== undefined) {
-    if (!operation || !VERSIONING_OPERATIONS.includes(operation) || (body.output !== "version" && body.output !== "document")) fields.output = ["version or document, for ocr, compress, rotate, move, fill, flatten, redact and sanitize"];
+    if (!versioning(operation) || (body.output !== "version" && body.output !== "document")) fields.output = ["version or document, for ocr, compress, rotate, move, fill, flatten, redact, sanitize and editing tools"];
     else output = body.output as JobOutputMode;
   }
   if (Object.keys(fields).length || !operation || !docIds) return invalid(ctx.requestId, fields);
