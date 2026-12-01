@@ -116,9 +116,13 @@ async function build() {
   fs.mkdirSync(pkg, { recursive: true });
   execFileSync("tar", ["-xzf", tarball, "-C", pkg]);
 
+  // The engine's size once decompressed (what the page counts as it streams in, PW-116).
+  const wasmBr = fs.readdirSync(pkg).find((f) => f.endsWith(".wasm.br"));
+  const wasmBytes = wasmBr ? zlib.brotliDecompressSync(fs.readFileSync(path.join(pkg, wasmBr))).length : 0;
+
   for (const f of fs.readdirSync(path.join(APP, "public"))) {
     const src = path.join(APP, "public", f);
-    const text = f.endsWith(".html") ? fs.readFileSync(src, "utf8").replaceAll("__PKG__", pin.sourceHash) : null;
+    const text = f.endsWith(".html") ? fs.readFileSync(src, "utf8").replaceAll("__PKG__", pin.sourceHash).replaceAll("__WASM_BYTES__", String(wasmBytes)) : null;
     if (text !== null) fs.writeFileSync(path.join(dist, f), text);
     else fs.cpSync(src, path.join(dist, f), { recursive: true });
   }

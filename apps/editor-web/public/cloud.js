@@ -187,6 +187,26 @@ function keepRenewing(session) {
   });
 }
 
+/**
+ * The document's first page, as a blob URL, to show while the editor loads (PW-116): the thumbnail
+ * the last save stored. Null for anything but a drive document, without a session, or without a
+ * thumbnail (a document never saved from the editor has none).
+ */
+export async function firstPageThumbnail() {
+  if (!DOC_ID.test(pathDoc) || !ORG_ID.test(orgParam) || !API) return null;
+  const session = await early;
+  if (!session) return null;
+  try {
+    const api = client(session);
+    const doc = (await (await api(`/documents/${pathDoc}`)).json()).data.document;
+    const res = await api(`/documents/${pathDoc}/versions/${doc.currentVersion}/thumbnail`);
+    if (!(res.headers.get("content-type") ?? "").startsWith("image/")) return null;
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return null;
+  }
+}
+
 export async function openFromDrive({ docId, say, openBytes, automation, leave }) {
   if (!DOC_ID.test(docId) || !ORG_ID.test(orgParam)) {
     say("This link is missing its document or organization.", true);

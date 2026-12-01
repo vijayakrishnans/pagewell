@@ -50,8 +50,31 @@ if (!probe) {
 }
 probe.getExtension("WEBGL_lose_context")?.loseContext();
 
-await init();
+// While the engine downloads (PW-116): show the document's first page, if it has a thumbnail, and
+// how far the download is. The engine is about 10 MB the first time; after that it is cached.
+const boot = $("boot");
+const bootProgress = $("boot-progress");
+const wasmBytes = Number(document.querySelector("script[data-pkg]").dataset.wasmBytes) || 0;
+cloudModule
+  .then((m) => m.firstPageThumbnail?.())
+  .then((url) => {
+    if (!url || boot.hidden) return;
+    const img = $("boot-page");
+    img.src = url;
+    img.hidden = false;
+  })
+  .catch(() => undefined);
+await init({ module_or_path: loadWithProgress(`/pkg/${pkg}/pagewell_web_bridge_bg.wasm`, wasmBytes, (fraction) => {
+  bootProgress.value = Math.round(fraction * 100);
+  say(`Loading the editor… ${Math.round(fraction * 100)}%`);
+}) });
+say("Starting the editor…");
 const editor = await PagewellEditor.mount("editor");
+// The engine runs: the progress bar goes; the first page stays until the document itself shows
+// (and no longer than half a minute, if opening fails).
+bootProgress.hidden = true;
+if ($("boot-page").hidden) bootDone();
+else setTimeout(bootDone, 30_000);
 window.pagewell = { editor, open: openBytes, save: saveBytes, automation, docId, get cloud() { return cloud; }, get review() { return review; } };
 
 canvas.addEventListener("pagewell:dirty", (e) => {
@@ -82,6 +105,7 @@ async function store(bytes, name) {
 }
 
 function openBytes(bytes, name, { replace = false } = {}) {
+  bootDone();
   fileName = name || "document.pdf";
   if (replace) editor.replace(bytes, fileName);
   else editor.open(bytes, fileName);
@@ -260,3 +284,36 @@ if (spaceToken) {
   }
 }
 canvas.focus();
+
+
+/**
+ * Fetch the engine, calling `onProgress(fraction)` as it streams in (PW-116). The response stays a
+ * stream, so the browser still compiles it while it downloads. `total` is its decompressed size
+ * (stamped into the page at build time); without one, no progress is shown.
+ */
+export async function loadWithProgress(url, total, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok || !res.body || !(total > 0)) return res;
+  let got = 0;
+  let shown = -1;
+  const counter = new TransformStream({
+    transform(chunk, controller) {
+      got += chunk.byteLength;
+      const fraction = Math.min(1, got / total);
+      const step = Math.floor(fraction * 100);
+      if (step !== shown) {
+        shown = step;
+        onProgress(fraction);
+      }
+      controller.enqueue(chunk);
+    },
+  });
+  return new Response(res.body.pipeThrough(counter), { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
+/** The editor has a document to show: the loading view goes away. */
+function bootDone() {
+  boot.hidden = true;
+  const img = $("boot-page");
+  if (img.src.startsWith("blob:")) URL.revokeObjectURL(img.src);
+}

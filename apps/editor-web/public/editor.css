@@ -101,3 +101,10 @@ dialog input[type="password"] { width: 100%; box-sizing: border-box; margin: 0 0
 .sign-done { font-size: 15px; }
 #sign:not([hidden]) { width: 360px; }
 @media (max-width: 720px) { #sign:not([hidden]) { width: auto; max-height: 60vh; } }
+
+/* While the editor loads (PW-116): the first page and the download's progress, over the canvas. */
+.stage { position: relative; }
+.boot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; pointer-events: none; }
+.boot[hidden] { display: none; }
+.boot-page { max-width: min(320px, 80%); max-height: 70vh; box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); background: #fff; }
+.boot-progress { width: min(320px, 80vw); }

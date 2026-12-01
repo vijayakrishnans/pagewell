@@ -19,7 +19,9 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Editor
 - [x] Split in the editor UI as a runner job — PW-71: the Split button beside Print (every N pages, beside it in the drive)
 - [x] ~~Merge in the editor~~ — decided 2026-12-01: merge stays in the console. It names other documents, which the editor's one-document token must not (PW-69); the console's Run a tool → Merge with… covers it
-- [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
+- [x] First load feels faster — PW-116: a drive document's first page (its stored thumbnail) shows while the engine downloads, with the download's progress
+- [ ] First-load size: the engine is 10.3 MB brotli (44 MB raw: 30.8 MB code, 11 MB data). Measured 2026-12-01: the web profile is already the smallest; wasm-opt -Oz makes brotli larger (10.73 MB). Shrinking needs a lean browser build of the engine (without PDF JavaScript, XFA, 3D, OCR, compare) or loading those parts on demand (G)
+- [ ] Thumbnails for documents never saved from the editor (the upload's text job could render page 1 too), so the first page shows for them as well (N)
 - [x] An engine host hook to go to a page and select text — PW-114 (bridge goToPage, findText, viewState) and PW-115 (citations go to their page and highlight the quote in the editor; spaces count time per page)
 - [ ] Comments and signature fields placed by clicking on the page (G, upstream: needs a click-to-place hook)
 - [x] Undo of any assistant step, not only the latest — PW-98 (step back and make the later steps again; no snapshots needed)

@@ -97,6 +97,47 @@ async function fakeConsole(context, { token = TOKEN, from = CONSOLE, pushy = fal
   );
 }
 
+test("while the editor loads, a drive document shows its first page and the download's progress (PW-116)", async ({ context, page }) => {
+  await fakeDrive(context);
+  const PNG1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  let thumbnailsAsked = 0;
+  await context.route(`${base}/documents/${DOC}/versions/*/thumbnail`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    if (req.method() !== "GET") return route.fallback();
+    thumbnailsAsked++;
+    return route.fulfill({ status: 200, headers: { ...cors(req), "content-type": "image/png" }, body: PNG1 });
+  });
+  // Hold the engine back, so the loading view can be seen.
+  let release;
+  const held = new Promise((r) => (release = r));
+  await page.route("**/pkg/**/pagewell_web_bridge_bg.wasm", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  const first = page.locator("#boot-page");
+  await expect(first).toBeVisible({ timeout: 60_000 });
+  await expect(first).toHaveAttribute("src", /^blob:/);
+  await expect(page.locator("#boot-progress")).toBeVisible();
+  expect(thumbnailsAsked).toBe(1);
+  release();
+  await page.waitForFunction(() => window.pagewell?.cloud, null, { timeout: 150_000 });
+  // The document itself replaces the loading view.
+  await expect(page.locator("#boot")).toBeHidden();
+  await expect(page.locator("#status")).toContainText("Generated");
+});
+
+test("a document with no thumbnail loads with the progress alone (PW-116)", async ({ context, page }) => {
+  await fakeDrive(context);
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.cloud, null, { timeout: 150_000 });
+  await expect(page.locator("#boot")).toBeHidden();
+  await expect(page.locator("#boot-page")).toBeHidden();
+});
+
 test("a drive document opens from the console's handoff, saves as the next version with its thumbnail and text", async ({ context, page }) => {
   const drive = await fakeDrive(context);
   await fakeConsole(context);
