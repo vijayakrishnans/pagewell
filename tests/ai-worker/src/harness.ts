@@ -20,6 +20,8 @@ export interface FakeAi {
   toolReply: ((messages: Array<Record<string, unknown>>) => Record<string, unknown>) | null;
   toolInputs: Array<Record<string, unknown>>;
   failing: boolean;
+  /** Streamed answers break after this many pieces (null: they finish). */
+  streamFailAfter: number | null;
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -45,6 +47,7 @@ export function fakeAi(): FakeAi {
     toolReply: null,
     toolInputs: [],
     failing: false,
+    streamFailAfter: null,
     async run(model, input) {
       if (ai.failing) throw new Error("capacity");
       if (Array.isArray(input.text)) {
@@ -59,6 +62,27 @@ export function fakeAi(): FakeAi {
       const messages = input.messages as Array<{ role: string; content: string }>;
       const prompt = messages.find((m) => m.role === "user")!.content;
       ai.prompts.push(prompt);
+      // Streamed (PW-94): the same answer as server-sent events, a few words per event.
+      if (input.stream) {
+        const whole = answerFor(prompt);
+        const pieces = whole.response.match(/\S+\s*/g) ?? [];
+        const encoder = new TextEncoder();
+        const failAfter = ai.streamFailAfter;
+        let i = 0;
+        // One event per pull, so a failure midway comes after the pieces already read.
+        return new ReadableStream<Uint8Array>({
+          pull(controller) {
+            if (failAfter !== null && i === failAfter) return controller.error(new Error("dropped"));
+            if (i < pieces.length) return controller.enqueue(encoder.encode(`data: ${JSON.stringify({ response: pieces[i++] })}\n\n`));
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ response: "", usage: whole.usage })}\n\ndata: [DONE]\n\n`));
+            controller.close();
+          },
+        });
+      }
+      return answerFor(prompt);
+    },
+  };
+  const answerFor = (prompt: string): { response: string; usage: { total_tokens: number } } => {
       if (ai.reply) return { response: ai.reply(prompt), usage: { total_tokens: 321 } };
       const question = prompt.slice(prompt.lastIndexOf("Question:") + 9);
       const q = new Set(words(question));
@@ -68,7 +92,6 @@ export function fakeAi(): FakeAi {
         if (score > best.score) best = { n: Number(m[1]), score, text: m[2]! };
       }
       return { response: best.n ? `The documents say: ${best.text.split(/(?<=[.!?])\s/)[0]} [${best.n}]` : "I could not find it in these documents.", usage: { total_tokens: 321 } };
-    },
   };
   return ai;
 }
@@ -78,6 +101,8 @@ export interface AiWorld {
   ai: FakeAi;
   env: AiEnv;
   ask(user: string, org: string, body: unknown, email?: string): Promise<Response>;
+  /** The same, asking for a streamed answer (Accept: text/event-stream). */
+  askStream(user: string, org: string, body: unknown): Promise<Response>;
   usage(user: string, org: string): Promise<Response>;
   agent(user: string, org: string, body: unknown): Promise<Response>;
   /** The owner's spaces API (signed in). */
@@ -106,6 +131,8 @@ export function aiWorld(limits: Record<string, number | null> = {}): AiWorld {
     env,
     ask: (user, org, body, email) =>
       aiRoute(new Request(`http://ai/v1/organizations/${org}/ask`, { method: "POST", headers: { "content-type": "application/json", ...headers(user, email) }, body: JSON.stringify(body) }), env, files.now),
+    askStream: (user, org, body) =>
+      aiRoute(new Request(`http://ai/v1/organizations/${org}/ask`, { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream", ...headers(user) }, body: JSON.stringify(body) }), env, files.now),
     agent: (user, org, body) =>
       aiRoute(new Request(`http://ai/v1/organizations/${org}/agent`, { method: "POST", headers: { "content-type": "application/json", ...headers(user) }, body: JSON.stringify(body) }), env, files.now),
     owner: (method, path, user, body, email) =>

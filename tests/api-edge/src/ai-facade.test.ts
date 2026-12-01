@@ -27,4 +27,36 @@ describe("api-edge AI facade", () => {
     expect((await handleAiRoute(new Request(`https://api.example.com${path}`, { method: "POST", body: "{}" }), { AI_WORKER: ai, IDENTITY_WORKER: identity, ENVIRONMENT: "test" }, "req", path)).status).toBe(401);
     expect((await handleAiRoute(req(), { ENVIRONMENT: "test" }, "req", path)).status).toBe(503);
   });
+
+  it("passes a streamed answer through as it comes, with the Accept header (PW-94)", async () => {
+    let seenAccept: string | null = null;
+    let release!: () => void;
+    const later = new Promise<void>((r) => (release = r));
+    const ai = {
+      fetch: async (_url: string, init: RequestInit) => {
+        seenAccept = new Headers(init.headers as HeadersInit).get("accept");
+        const enc = new TextEncoder();
+        const body = new ReadableStream<Uint8Array>({
+          async start(c) {
+            c.enqueue(enc.encode('event: delta\ndata: {"text":"Hel"}\n\n'));
+            await later;
+            c.enqueue(enc.encode('event: done\ndata: {"answer":"Hello"}\n\n'));
+            c.close();
+          },
+        });
+        return new Response(body, { headers: { "content-type": "text/event-stream; charset=utf-8" } });
+      },
+    } as unknown as Fetcher;
+    const identity = { fetch: async () => Response.json({ data: { actor: { actorType: "user", actorId: "usr_alice" } } }) } as unknown as Fetcher;
+    const path = `/v1/organizations/${ORG}/ask`;
+    const req = new Request(`https://api.example.com${path}`, { method: "POST", headers: { authorization: `Bearer sps_ses_${"c".repeat(40)}`, "content-type": "application/json", accept: "text/event-stream" }, body: "{}" });
+    const res = await handleAiRoute(req, { AI_WORKER: ai, IDENTITY_WORKER: identity, ENVIRONMENT: "test" }, "req", path);
+    expect(seenAccept).toBe("text/event-stream");
+    expect(res.headers.get("content-type")).toMatch(/^text\/event-stream/);
+    // The first piece arrives before the answer is finished.
+    const reader = res.body!.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain('"Hel"');
+    release();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain("done");
+  });
 });

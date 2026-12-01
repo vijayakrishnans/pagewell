@@ -507,6 +507,53 @@ test("signing: a spent link says so; a signer waiting for their turn is told; de
   await context.close();
 });
 
+// ---- Streamed answers (PW-94): asked with Accept: text/event-stream, read piece by piece ----
+
+for (const ending of ["done", "error"]) {
+  test(`ask streams: pieces, then ${ending === "done" ? "the cited answer" : "the error, in words"}`, async ({ context, page }) => {
+    await fakeDrive(context);
+    const accepts = [];
+    await context.route(`${base}/ask`, async (route) => {
+      const req = route.request();
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+      accepts.push(req.headers()["accept"]);
+      const ev = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+      const final = {
+        answer: "It is page three [1].",
+        citations: [{ n: 1, documentId: DOC, documentName: "Generated.pdf", version: 1, page: 3, quote: "Page 3 of 5" }],
+        withoutText: [],
+        usage: { asksToday: 4, asksDailyLimit: 50 },
+      };
+      const body = ev("delta", { text: "It is " }) + ev("delta", { text: "page three [1" }) + ev("delta", { text: "]." }) + (ending === "done" ? ev("done", final) : ev("error", { code: "ai_unavailable", message: "stopped" }));
+      return route.fulfill({ status: 200, headers: { ...cors(req), "content-type": "text/event-stream; charset=utf-8" }, body });
+    });
+    await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+    await page.goto(`/edit/${DOC}?org=${ORG}`);
+    await page.waitForFunction(() => window.pagewell?.ask, null, { timeout: 150_000 });
+    await page.locator("#ask-toggle").click();
+    await page.locator("#ask-question").fill("Which page is this?");
+    await page.locator("#ask-form button[type=submit]").click();
+    const item = page.locator("#ask-log .ask-item").first();
+    if (ending === "done") {
+      await expect(item.locator("button.cite")).toHaveCount(1);
+      await expect(item.locator(".ask-a")).toContainText("It is page three");
+      await expect(item).toContainText("4 of 50 questions today");
+    } else {
+      await expect(item.locator(".error")).toContainText("isn't available right now");
+    }
+    expect(accepts).toEqual(["text/event-stream"]);
+  });
+}
+
+test("withoutMarkers hides citation markers, including one still being written", async ({ page }) => {
+  await page.goto(`/edit/local`);
+  const out = await page.evaluate(async () => {
+    const { withoutMarkers } = await import("/ask.js");
+    return [withoutMarkers("Due Friday [1]. Paid [2"), withoutMarkers("Total [12] is"), withoutMarkers("A [")];
+  });
+  expect(out).toEqual(["Due Friday. Paid", "Total is", "A"]);
+});
+
 // ---- Ask (PW8): the answer with citations; a citation shows its page with the quote highlighted ----
 
 test("ask: missing text is stored first, the answer shows as text with citations, and a citation shows its page highlighted", async ({ context, page }) => {

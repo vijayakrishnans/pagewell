@@ -267,3 +267,49 @@ describe("ai-worker: text helpers", () => {
     expect(parseCitations("A [1] B [3] C [1, 2]", new Set([1, 2]))).toEqual({ text: "A [1] B C [1][2]", cited: [1, 2] });
   });
 });
+
+describe("streamed answers (PW-94)", () => {
+  const events = async (res: Response) =>
+    (await res.text())
+      .split("\n\n")
+      .filter(Boolean)
+      .map((block) => ({ event: /^event: (.+)$/m.exec(block)?.[1], data: JSON.parse(/^data: (.+)$/m.exec(block)![1]!) as Record<string, unknown> }));
+
+  it("sends the answer as it is written, then the same answer the JSON route gives, metered once", async () => {
+    const w = setup();
+    const inv = await upload(w, A, ALICE, "Invoice.pdf", INVOICE);
+    const plain = (await json(await w.ask(ALICE, A, { question: "Who is the invoice from?", documentIds: [inv.id] }))).data;
+    const res = await w.askStream(ALICE, A, { question: "Who is the invoice from?", documentIds: [inv.id] });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toMatch(/^text\/event-stream/);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const got = await events(res);
+    const deltas = got.filter((e) => e.event === "delta");
+    expect(deltas.length).toBeGreaterThan(1);
+    const done = got.at(-1)!;
+    expect(done.event).toBe("done");
+    expect(deltas.map((d) => d.data.text).join("")).toContain("[1]");
+    const streamed = done.data as typeof plain;
+    expect(streamed.answer).toBe(plain.answer);
+    expect(streamed.citations).toEqual(plain.citations);
+    expect(streamed.usage.asksToday).toBe(plain.usage.asksToday + 1);
+  });
+
+  it("refusals before the answer starts are the usual JSON errors", async () => {
+    const w = setup();
+    const res = await w.askStream(ALICE, A, { question: "Anything?", documentIds: [`doc_${"7".repeat(32)}`] });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toMatch(/json/);
+  });
+
+  it("a model that stops midway ends with an error event, and nothing is metered", async () => {
+    const w = setup();
+    const inv = await upload(w, A, ALICE, "Invoice.pdf", INVOICE);
+    w.ai.streamFailAfter = 2;
+    const got = await events(await w.askStream(ALICE, A, { question: "Who is the invoice from?", documentIds: [inv.id] }));
+    expect(got.filter((e) => e.event === "delta")).toHaveLength(2);
+    expect(got.at(-1)).toMatchObject({ event: "error", data: { code: "ai_unavailable" } });
+    w.ai.streamFailAfter = null;
+    expect((await json(await w.usage(ALICE, A))).data.asksToday).toBe(0);
+  });
+});

@@ -1,0 +1,26 @@
+# Task PW-94 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-94
+spec:
+  goal: "An answer in the editor's Ask panel appears word by word as the model writes it, then becomes the cited answer."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/ai-worker/src/**
+    - apps/api-edge/src/**
+    - apps/editor-web/public/**
+    - tests/ai-worker/**
+    - tests/api-edge/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "POST /ask with Accept: text/event-stream answers with delta events then a done event carrying the same AskResponse as JSON; refusals before the first piece stay JSON errors; a model that stops midway ends with an error event and is not metered"
+    - "the edge forwards Accept and streams the body through; the editor shows the words as they arrive and the cited answer at the end; tests cover all three"
+  gates: []

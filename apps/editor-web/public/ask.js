@@ -123,8 +123,16 @@ export function startAsk({ cloud, automation }) {
     try {
       textReady ??= cloud.ensureText();
       await textReady;
-      const res = await cloud.api("/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, documentIds: [cloud.document.id] }) });
-      const data = (await res.json()).data;
+      // Streamed (PW-94): the words show as they are written; the cited answer replaces them at the end.
+      const res = await cloud.api("/ask", { method: "POST", headers: { "content-type": "application/json", accept: "text/event-stream" }, body: JSON.stringify({ question, documentIds: [cloud.document.id] }) });
+      let data;
+      if ((res.headers.get("content-type") ?? "").startsWith("text/event-stream")) {
+        const live = el("p", { class: "ask-a", "aria-busy": "true" });
+        pending.replaceChildren(el("p", { class: "ask-q" }, question), live);
+        data = await readAnswerStream(res, (soFar) => (live.textContent = withoutMarkers(soFar)));
+      } else {
+        data = (await res.json()).data;
+      }
       const body = el("p", { class: "ask-a" }, ...answerNodes(data.answer, data.citations, showCitation));
       const extra = data.withoutText.length ? el("p", { class: "muted" }, "This document has no text to read (a scanned page needs OCR first).") : null;
       const usage = data.usage.asksDailyLimit === null ? null : el("p", { class: "muted small" }, `${data.usage.asksToday} of ${data.usage.asksDailyLimit} questions today`);
@@ -141,4 +149,43 @@ export function startAsk({ cloud, automation }) {
   });
 
   return { showCitation };
+}
+
+/** The answer so far without its [n] markers (they become citation links once the answer is done). */
+export function withoutMarkers(text) {
+  return text.replace(/\s*\[\d*\]?$/, "").replace(/\s*\[\d+\]/g, "");
+}
+
+/**
+ * Read a streamed answer (PW-94): `delta` events add text (shown through `onText`), `done` carries
+ * the whole answer, as the JSON route returns it; `error` (the model stopped) throws with its code.
+ */
+export async function readAnswerStream(res, onText) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let end;
+    while ((end = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end + 2);
+      const event = /^event: (.*)$/m.exec(block)?.[1] ?? "message";
+      const raw = /^data: (.*)$/m.exec(block)?.[1];
+      if (raw === undefined) continue;
+      const data = JSON.parse(raw);
+      if (event === "delta") {
+        text += data.text;
+        onText(text);
+      } else if (event === "done") {
+        void reader.cancel().catch(() => undefined);
+        return data;
+      } else if (event === "error") {
+        throw Object.assign(new Error(data.message ?? "The answer stopped"), { code: data.code ?? "error" });
+      }
+    }
+    if (done) throw Object.assign(new Error("The answer stopped"), { code: "ai_unavailable" });
+  }
 }

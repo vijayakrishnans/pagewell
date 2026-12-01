@@ -27,7 +27,8 @@ export async function handleAiRoute(request: Request, env: Env, requestId: strin
   if ("error" in session) return session.error;
   const headers = new Headers({ "x-request-id": requestId, "x-actor-subject-id": session.subjectId, "x-actor-subject-type": session.subjectType });
   if (session.email) headers.set("x-actor-email", session.email);
-  for (const name of ["content-type", "content-length", "traceparent"]) {
+  // accept: a streamed answer (PW-94) passes through as it is written; the body is never buffered here.
+  for (const name of ["content-type", "content-length", "accept", "traceparent"]) {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);
   }
