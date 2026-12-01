@@ -110,13 +110,16 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
     return fail("validation_failed", "Validation failed", 422, requestId, { fields: { body: ["a JSON object"] } });
   }
   // The organization's AI switch (PW-93): refused before any document is read or model called.
+  // Ask's quota is read alongside it (PW-113); neither depends on the other.
+  const askQuota = m[2] === "agent" ? null : Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now)]);
+  askQuota?.catch(() => undefined);
   if (await aiDisabled(executor, orgId)) return fail("ai_disabled", AI_OFF_MESSAGE, 403, requestId);
   if (m[2] === "agent") return agentRoute(env, executor, orgId, orgPublic, person, requestId, now, body);
   const parsed = parseAsk(body);
   if (!("question" in parsed) || typeof parsed.question !== "string") return fail("validation_failed", "Validation failed", 422, requestId, { fields: parsed });
   const input = parsed as { question: string; documentIds: string[] | null };
 
-  const [limit, used] = await Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now)]);
+  const [limit, used] = await askQuota!;
   if (limit !== null && used >= limit) return fail("quota_exceeded", `This organization has used its ${limit} questions for today`, 402, requestId, { limit, used });
 
   const models = modelsFor(env);

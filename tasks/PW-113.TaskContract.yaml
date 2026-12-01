@@ -1,0 +1,17 @@
+# Task PW-113 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-113
+spec:
+  goal: "Answers arrive sooner: Ask's independent lookups run together instead of one after another."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - apps/ai-worker/src/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "ask reads its documents together, indexes them together, and loads chunks while embedding the question; the switch and quota are read together"
+    - "the ai-worker suite passes; the stage eval's median is compared in the PR"
+  gates: []

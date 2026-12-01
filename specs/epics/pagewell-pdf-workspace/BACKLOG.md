@@ -50,7 +50,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Streaming answers — PW-94 in the editor (server-sent events)
 - [x] Streaming answers on the console's drive Ask and in spaces — PW-96 (and `ai.askStream` in the SDK)
 - [x] The golden eval passes again — PW-112: since PW-73 an upload's text job replaces the text the eval stored, and its PDFs said only "Generated eval page N" (0/30 on stage 2026-12-01); they now hold their real text. 30/30, median 7.1 s
-- [ ] Faster answers: median 7.3 s; profile the D1 and drive round-trips per ask (N)
+- [x] Faster answers: Ask's lookups, indexing and the question's embedding run together; the switch and quota checks too — PW-113 (stage numbers in the PR)
 - [ ] A conversation history on the server (G, only if resuming across devices is wanted)
 
 ## Spaces

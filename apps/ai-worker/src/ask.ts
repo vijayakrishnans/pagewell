@@ -132,15 +132,14 @@ function claimFor(answer: string, n: number): string {
  */
 export async function ask(deps: AskDeps, input: AskInput, onDelta?: (text: string) => void | Promise<void>): Promise<Omit<AskResponse, "usage"> & { tokens: number; sources: number; documents: number }> {
   // 1. Which documents: each named one must be readable (any miss is a 404 for the whole ask).
+  // The lookups and indexing that do not depend on each other run together (PW-113): each is a
+  // round trip to files-worker, the database or the embedding model.
   let docs: DriveDoc[];
   if (input.documentIds) {
-    docs = [];
-    for (const id of input.documentIds) {
-      if (!fromPublic("doc", id)) throw new AskError("not_found", "Not found");
-      const d = await deps.drive.document(id);
-      if (!d || d.deletedAt) throw new AskError("not_found", "Not found");
-      docs.push(d);
-    }
+    if (input.documentIds.some((id) => !fromPublic("doc", id))) throw new AskError("not_found", "Not found");
+    const found = await Promise.all(input.documentIds.map((id) => deps.drive.document(id)));
+    if (found.some((d) => !d || d.deletedAt)) throw new AskError("not_found", "Not found");
+    docs = found as DriveDoc[];
   } else {
     docs = ((await deps.drive.recent(AI_LIMITS.driveDocuments)) ?? []).filter((d) => !d.deletedAt);
   }
@@ -148,11 +147,11 @@ export async function ask(deps: AskDeps, input: AskInput, onDelta?: (text: strin
   // 2. Indexed versions (current only).
   const withoutText: AskResponse["withoutText"] = [];
   const searchable: Array<{ doc: DriveDoc; docUuid: string }> = [];
-  for (const doc of docs) {
-    const docUuid = fromPublic("doc", doc.id)!;
-    if (await ensureIndexed(deps, doc, docUuid)) searchable.push({ doc, docUuid });
+  const indexed = await Promise.all(docs.map((doc) => ensureIndexed(deps, doc, fromPublic("doc", doc.id)!)));
+  docs.forEach((doc, i) => {
+    if (indexed[i]) searchable.push({ doc, docUuid: fromPublic("doc", doc.id)! });
     else withoutText.push({ documentId: doc.id, documentName: doc.name });
-  }
+  });
   if (!searchable.length) {
     const preparing = deps.requestText
       ? "None of these documents has extracted text yet. Pagewell is reading them now; ask again in a minute."
@@ -161,12 +160,14 @@ export async function ask(deps: AskDeps, input: AskInput, onDelta?: (text: strin
   }
 
   // 3. Score exactly these versions' chunks: meaning (embedding) plus the question's exact words.
-  const chunks: StoredChunk[] = await deps.repo.chunksFor(
-    deps.orgId,
-    deps.models.indexKey,
-    searchable.map((s) => ({ docId: s.docUuid, version: s.doc.currentVersion })),
-  );
-  const [qv] = await deps.models.embed([input.question]);
+  const [chunks, [qv]] = await Promise.all([
+    deps.repo.chunksFor(
+      deps.orgId,
+      deps.models.indexKey,
+      searchable.map((s) => ({ docId: s.docUuid, version: s.doc.currentVersion })),
+    ) as Promise<StoredChunk[]>,
+    deps.models.embed([input.question]),
+  ]);
   const q = dequantize(quantize(qv!));
   const qTerms = terms(input.question);
   const ranked = chunks
