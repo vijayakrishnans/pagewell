@@ -120,7 +120,7 @@ export async function startSpace({ token, say, openBytes, automation }) {
       const body = await r.json();
       if (!r.ok) {
         const code = body?.error?.code;
-        const msg = code === "quota_exceeded" ? "This space has answered all the questions it can today." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Couldn't get an answer.";
+        const msg = code === "ai_disabled" ? "Questions are turned off for this space." : code === "quota_exceeded" ? "This space has answered all the questions it can today." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Couldn't get an answer.";
         item.replaceChildren(el("p", { class: "ask-q" }, question), el("p", { class: "error", role: "alert" }, msg));
         return;
       }

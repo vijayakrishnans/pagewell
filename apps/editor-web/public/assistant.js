@@ -245,7 +245,7 @@ export function startAssistant({ cloud, automation, undo }) {
       }
     } catch (err) {
       const code = err?.code;
-      log.append(el("li", { class: "error", role: "alert" }, code === "quota_exceeded" ? "Your organization has used today's assistant steps." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Something went wrong."));
+      log.append(el("li", { class: "error", role: "alert" }, code === "ai_disabled" ? "AI is turned off for this organization. An admin can turn it on in Settings → AI." : code === "quota_exceeded" ? "Your organization has used today's assistant steps." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Something went wrong."));
     } finally {
       button.disabled = false;
       input.focus();

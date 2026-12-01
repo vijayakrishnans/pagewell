@@ -133,7 +133,7 @@ export function startAsk({ cloud, automation }) {
       if (data.citations[0]) void showCitation(data.citations[0]);
     } catch (err) {
       const code = err?.code;
-      const msg = code === "quota_exceeded" ? "Your organization has used today's questions. They reset at midnight UTC." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Couldn't get an answer.";
+      const msg = code === "ai_disabled" ? "AI is turned off for this organization. An admin can turn it on in Settings → AI." : code === "quota_exceeded" ? "Your organization has used today's questions. They reset at midnight UTC." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Couldn't get an answer.";
       pending.replaceChildren(el("p", { class: "ask-q" }, question), el("p", { class: "error", role: "alert" }, msg));
     } finally {
       button.disabled = false;

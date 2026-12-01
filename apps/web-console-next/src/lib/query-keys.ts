@@ -36,6 +36,7 @@ export const qk = {
   driveQuota: (orgId: string) => ["driveQuota", orgId] as const,
   envelopes: (orgId: string) => ["envelopes", orgId] as const,
   allEnvelopes: (orgId: string) => ["envelopes", orgId, "all"] as const,
+  aiFlags: (orgId: string) => ["aiFlags", orgId] as const,
   allSpaces: (orgId: string) => ["spaces", orgId, "all"] as const,
   spaces: (orgId: string) => ["spaces", orgId] as const,
   space: (orgId: string, spaceId: string) => ["space", orgId, spaceId] as const,

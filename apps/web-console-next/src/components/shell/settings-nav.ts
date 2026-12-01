@@ -124,6 +124,13 @@ export function buildSettingsNav(orgSlug: string, soloMode: boolean = SOLO_MODE)
           description: "Connect AI agents",
         },
         {
+          // Pagewell (PW-93): AI on or off for the organization.
+          href: `${base}/ai`,
+          label: "AI",
+          icon: "Sparkles",
+          description: "Ask and the assistant",
+        },
+        {
           href: `${base}/webhooks`,
           label: "Webhooks",
           icon: "Webhook",

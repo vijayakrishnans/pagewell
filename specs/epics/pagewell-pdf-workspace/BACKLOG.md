@@ -44,7 +44,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] `tool_search` / `tool_call` over the full engine tool list for MCP (G)
 
 ## AI
-- [ ] AI settings page: on/off per org, retention, BYOK provider keys (G)
+- [x] AI settings page: on/off per org — PW-93 (Settings → AI; the org flag ai.disabled)
+- [ ] AI settings: retention and BYOK provider keys (G)
 - [x] Ask from the console's drive — PW-83: this folder's documents or recent ones, citations open the editor
 - [ ] Streaming answers (G)
 - [ ] Faster answers: median 7.3 s; profile the D1 and drive round-trips per ask (N)
