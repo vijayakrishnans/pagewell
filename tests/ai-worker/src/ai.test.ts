@@ -313,3 +313,36 @@ describe("streamed answers (PW-94)", () => {
     expect((await json(await w.usage(ALICE, A))).data.asksToday).toBe(0);
   });
 });
+
+describe("the organization's AI switch (PW-93)", () => {
+  const setFlag = (w: AiWorld, enabled: 0 | 1) =>
+    w.files.db
+      .prepare(
+        `INSERT INTO config_feature_flags (id, org_id, project_id, environment_id, scope_kind, flag_key, enabled, created_at, updated_at)
+         VALUES ('ff_ai', ?, NULL, NULL, 'organization', 'ai.disabled', ?, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')
+         ON CONFLICT (id) DO UPDATE SET enabled = excluded.enabled`,
+      )
+      .run(ORG_A, enabled);
+
+  it("with ai.disabled on, Ask and the assistant are refused before any model call; off again, they answer", async () => {
+    const w = setup();
+    const inv = await upload(w, A, ALICE, "Invoice.pdf", INVOICE);
+    setFlag(w, 1);
+    const refused = await w.ask(ALICE, A, { question: "Who is the invoice from?", documentIds: [inv.id] });
+    expect(refused.status).toBe(403);
+    expect((await json(refused)).error.code).toBe("ai_disabled");
+    expect((await w.agent(ALICE, A, { documentId: inv.id, messages: [{ role: "user", content: "Rotate page 1" }], context: { pageCount: 1 } })).status).toBe(403);
+    expect(w.ai.prompts).toHaveLength(0);
+    setFlag(w, 0);
+    expect((await w.ask(ALICE, A, { question: "Who is the invoice from?", documentIds: [inv.id] })).status).toBe(200);
+  });
+
+  it("another organization's switch does not touch this one", async () => {
+    const w = setup();
+    const inv = await upload(w, A, ALICE, "Invoice.pdf", INVOICE);
+    w.files.db
+      .prepare(`INSERT INTO config_feature_flags (id, org_id, project_id, environment_id, scope_kind, flag_key, enabled, created_at, updated_at) VALUES ('ff_b', ?, NULL, NULL, 'organization', 'ai.disabled', 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`)
+      .run(ORG_B);
+    expect((await w.ask(ALICE, A, { question: "Who is the invoice from?", documentIds: [inv.id] })).status).toBe(200);
+  });
+});

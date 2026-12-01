@@ -14,6 +14,8 @@ const AUTH_ROUTES: Record<string, string> = {
   "/v1/auth/security-events": "GET",
   // PW11 (risk PW-N): a document-scoped token for the editor tab, minted from a session.
   "/v1/auth/editor-tokens": "POST",
+  // PW-91: the editor tab renews its own token before it runs out.
+  "/v1/auth/editor-tokens/renew": "POST",
 };
 
 const EDITOR_TOKENS_PATH = "/v1/auth/editor-tokens";

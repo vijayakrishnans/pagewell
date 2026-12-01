@@ -13,6 +13,7 @@ import { ModelError, modelsFor } from "./model.js";
 import { asksToday, dailyLimit } from "./quota.js";
 import { isSpacesRoute, spacesRoute } from "./spaces.js";
 import { textRequester } from "./jobs.js";
+import { AI_OFF_MESSAGE, aiDisabled } from "./org-ai.js";
 
 // Chat with documents (PW8), behind api-edge (which authenticates and sets the actor headers),
 // under /v1/organizations/{org}:
@@ -107,6 +108,8 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
   } catch {
     return fail("validation_failed", "Validation failed", 422, requestId, { fields: { body: ["a JSON object"] } });
   }
+  // The organization's AI switch (PW-93): refused before any document is read or model called.
+  if (await aiDisabled(executor, orgId)) return fail("ai_disabled", AI_OFF_MESSAGE, 403, requestId);
   if (m[2] === "agent") return agentRoute(env, executor, orgId, orgPublic, person, requestId, now, body);
   const parsed = parseAsk(body);
   if (!("question" in parsed) || typeof parsed.question !== "string") return fail("validation_failed", "Validation failed", 422, requestId, { fields: parsed });

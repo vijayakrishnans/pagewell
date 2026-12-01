@@ -420,6 +420,15 @@ export function createIdentityRepository(executor: SqlExecutor): IdentityReposit
       }
     },
 
+    async expireEditorToken(id: string, at: Date): Promise<IdentityResult<void>> {
+      try {
+        await executor.execute(`UPDATE identity_editor_tokens SET expires_at = $2 WHERE id = $1 AND expires_at > $2`, [id, at.toISOString()]);
+        return { ok: true, value: undefined };
+      } catch {
+        return safeError("Failed to expire editor token");
+      }
+    },
+
     async getEditorTokenWithUserByTokenHash(
       tokenHash: string,
     ): Promise<IdentityResult<{ token: EditorToken; session: Session; user: User }>> {

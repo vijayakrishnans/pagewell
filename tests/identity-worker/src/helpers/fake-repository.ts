@@ -219,6 +219,12 @@ export function createFakeRepository(): IdentityRepository & {
       return { ok: true, value: withoutHash(token) };
     },
 
+    async expireEditorToken(id: string, at: Date): Promise<IdentityResult<void>> {
+      const t = editorTokens.get(id);
+      if (t && t.expiresAt.getTime() > at.getTime()) t.expiresAt = at;
+      return { ok: true, value: undefined };
+    },
+
     async getEditorTokenWithUserByTokenHash(
       tokenHash: string,
     ): Promise<IdentityResult<{ token: EditorToken; session: Session; user: User }>> {

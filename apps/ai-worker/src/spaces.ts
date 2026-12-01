@@ -13,6 +13,7 @@ import { fromPublic, toPublic } from "./ids.js";
 import { ModelError, modelsFor } from "./model.js";
 import { asksToday, dailyLimit } from "./quota.js";
 import { isOrgAdmin } from "@saas/shared/org-admin";
+import { AI_OFF_MESSAGE, aiDisabled } from "./org-ai.js";
 
 // Spaces-lite (PW10).
 //
@@ -247,6 +248,7 @@ export async function spacesRoute(request: Request, env: Env, executor: SqlExecu
 
   if (section === "summary") {
     if (method !== "POST" || item) return fail("unsupported", "Method not allowed", 405, requestId);
+    if (await aiDisabled(executor, orgId)) return fail("ai_disabled", AI_OFF_MESSAGE, 403, requestId);
     const [limit, used] = await Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now)]);
     if (limit !== null && used >= limit) return fail("quota_exceeded", `This organization has used its ${limit} questions for today`, 402, requestId);
     try {
@@ -340,6 +342,7 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
   const body = (await readBody(request)) as { question?: unknown } | undefined;
   const question = typeof body?.question === "string" ? body.question.trim() : "";
   if (!question || question.length > AI_LIMITS.questionChars) return fail("validation_failed", "Validation failed", 422, requestId, { fields: { question: [`1 to ${AI_LIMITS.questionChars} characters`] } });
+  if (await aiDisabled(executor, space.orgId)) return fail("ai_disabled", "The assistant is turned off for this space's organization.", 403, requestId);
   // The org's daily questions, and this space's own share of them (PW-60: a link holder cannot use up the org's).
   const midnight = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const [limit, used, spaceUsed] = await Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now), repo.askedSince(space.orgId, space.id, midnight)]);

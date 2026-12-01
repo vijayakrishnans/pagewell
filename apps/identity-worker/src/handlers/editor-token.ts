@@ -46,3 +46,26 @@ export async function handleEditorToken(request: Request, env: Env, requestId: s
     await executor.dispose();
   }
 }
+
+/**
+ * POST /v1/auth/editor-tokens/renew with the editor token as bearer (PW-91): the editor tab renews
+ * its own token before it runs out, without the console. Returned once and never logged.
+ */
+export async function handleRenewEditorToken(request: Request, env: Env, requestId: string): Promise<Response> {
+  const token = extractBearerToken(request);
+  if (!token) return errorResponse("unauthenticated", "Missing or invalid Authorization header", 401, requestId);
+  if (!env.PLATFORM_DB) return errorResponse("internal_error", "Database not configured", 503, requestId);
+  const executor = createSqlExecutor(env.PLATFORM_DB);
+  try {
+    const auth = createAuthService({ repo: createIdentityRepository(executor), now: () => new Date(), ctx: extractRequestContext(request, requestId) });
+    const result = await auth.renewEditorToken(token);
+    if ("error" in result) return errorResponse(result.error, result.message, result.error === "unauthenticated" ? 401 : 500, requestId);
+    const response = successResponse({ token: result.token, expiresAt: result.expiresAt.toISOString() }, requestId, 201);
+    response.headers.set("cache-control", "no-store");
+    return response;
+  } catch {
+    return errorResponse("internal_error", "An unexpected error occurred", 500, requestId);
+  } finally {
+    await executor.dispose();
+  }
+}

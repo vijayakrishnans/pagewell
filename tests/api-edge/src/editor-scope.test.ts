@@ -189,3 +189,12 @@ describe("editorScopeAllowsBody (PW-69)", () => {
     expect(editorScopeAllowsBody(scope, JSON.stringify({ documentIds: [DOC], pad: "x".repeat(300 * 1024) }))).toBe(false);
   });
 });
+
+describe("an editor token renews itself (PW-91)", () => {
+  it("may POST /v1/auth/editor-tokens/renew and nothing else under /v1/auth", () => {
+    expect(editorScopeAllows(scope, "POST", "/v1/auth/editor-tokens/renew")).toBe(true);
+    expect(editorScopeAllows(scope, "GET", "/v1/auth/editor-tokens/renew")).toBe(false);
+    expect(editorScopeAllows(scope, "POST", "/v1/auth/editor-tokens")).toBe(false);
+    expect(editorScopeAllows(scope, "GET", "/v1/auth/session")).toBe(false);
+  });
+});

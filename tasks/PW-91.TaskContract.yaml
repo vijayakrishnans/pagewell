@@ -1,0 +1,28 @@
+# Task PW-91 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-91
+spec:
+  goal: "An editor tab keeps working past 8 hours: it renews its own editor token, never past the session, without going back to the console."
+  affects:
+    - default/pagewell/identity-worker
+    - default/pagewell/identity-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - default/pagewell/db
+    - apps/identity-worker/src/**
+    - apps/api-edge/src/**
+    - apps/editor-web/public/**
+    - packages/db/src/identity/**
+    - tests/identity-worker/**
+    - tests/api-edge/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "POST /v1/auth/editor-tokens/renew with a live editor token returns a new one for the same document; the old one ends a minute later; sessions, expired tokens and signed-out sessions cannot renew"
+    - "the edge lets an editor token call only that auth route; the editor renews every two hours in place; tests cover identity, edge and the editor"
+  gates: []

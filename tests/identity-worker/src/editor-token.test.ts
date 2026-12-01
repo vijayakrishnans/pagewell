@@ -115,3 +115,38 @@ describe("editor tokens", () => {
     }
   });
 });
+
+describe("renewing an editor token (PW-91)", () => {
+  it("gives a fresh token for the same document; the old one works a minute more, then stops", async () => {
+    const { auth, session, at } = await signedIn();
+    const minted = await auth.mintEditorToken(session, ORG, DOC);
+    if ("error" in minted) throw new Error(minted.message);
+    at(new Date(T0.getTime() + 7 * 3_600_000)); // an hour before it would run out
+    const renewed = await auth.renewEditorToken(minted.token);
+    if ("error" in renewed) throw new Error(renewed.message);
+    expect(renewed.token).not.toBe(minted.token);
+    expect(renewed.expiresAt.getTime()).toBeGreaterThan(minted.expiresAt.getTime());
+    const fresh = await auth.resolveBearer(renewed.token);
+    if ("error" in fresh) throw new Error(fresh.message);
+    expect(fresh.scope).toEqual({ kind: "editor", orgId: ORG, documentId: DOC });
+    // The old token: still good for in-flight requests, gone after the grace minute.
+    expect("error" in (await auth.resolveBearer(minted.token))).toBe(false);
+    at(new Date(T0.getTime() + 7 * 3_600_000 + 61_000));
+    expect("error" in (await auth.resolveBearer(minted.token))).toBe(true);
+    expect("error" in (await auth.resolveBearer(renewed.token))).toBe(false);
+  });
+
+  it("only a live editor token renews: not a session, not an expired one, not after sign-out", async () => {
+    const { auth, session, at } = await signedIn();
+    expect(await auth.renewEditorToken(session)).toMatchObject({ error: "unauthenticated" });
+    const minted = await auth.mintEditorToken(session, ORG, DOC);
+    if ("error" in minted) throw new Error(minted.message);
+    at(new Date(minted.expiresAt.getTime() + 1));
+    expect(await auth.renewEditorToken(minted.token)).toMatchObject({ error: "unauthenticated" });
+    at(T0);
+    const again = await auth.mintEditorToken(session, ORG, DOC);
+    if ("error" in again) throw new Error(again.message);
+    await auth.logout(session);
+    expect(await auth.renewEditorToken(again.token)).toMatchObject({ error: "unauthenticated" });
+  });
+});

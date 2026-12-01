@@ -174,7 +174,7 @@ async function fakeLink(context, { kind = "document", password = null, allowDown
     const link = { role: "viewer", allowDownload, expiresAt: null };
     if (kind === "document") return route.fulfill(json(req, { data: { link, document: doc(DOC, "Shared.pdf", 4), folder: null, folders: [], documents: [] } }));
     const folder = { id: "fld_" + "f".repeat(32), orgId: ORG, parentId: null, name: "Shared folder", createdAt: "", updatedAt: "", deletedAt: null };
-    return route.fulfill(json(req, { data: { link, document: null, folder, folders: [], documents: [doc(DOC, "In the folder.pdf", 2)] } }));
+    return route.fulfill(json(req, { data: { link, document: null, folder, folders: [], documents: [doc(DOC, "In the folder.pdf", 2), doc("doc_" + "9".repeat(32), "Second.pdf", 1)] } }));
   });
   return seen;
 }
@@ -206,6 +206,27 @@ test("a folder link lists its documents and opens the one chosen, with a downloa
   await dialog.getByRole("button", { name: "In the folder.pdf" }).click();
   await expect(page.locator("#status")).toContainText("In the folder.pdf — view only");
   await expect(page.locator("#download")).toBeVisible();
+});
+
+test("a folder link switches to another document in the same tab (PW-92)", async ({ context, page }) => {
+  const seen = await fakeLink(context, { kind: "folder", allowDownload: true });
+  await page.goto(`/l/${LINK}`);
+  const dialog = page.locator("#link-folder");
+  await expect(dialog).toBeVisible({ timeout: 150_000 });
+  await dialog.getByRole("button", { name: "In the folder.pdf" }).click();
+  await expect(page.locator("#status")).toContainText("In the folder.pdf — view only");
+  const pages = context.pages().length;
+  await page.locator("#link-other").click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Second.pdf" }).click();
+  await expect(page.locator("#status")).toContainText("Second.pdf — view only");
+  expect(seen.urls.some((u) => u.includes(`documentId=doc_${"9".repeat(32)}`))).toBe(true);
+  expect(context.pages().length).toBe(pages);
+  await expect(page.locator("#download")).toBeVisible();
+  // Closing the picker keeps what is open.
+  await page.locator("#link-other").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#status")).toContainText("Second.pdf — view only");
 });
 
 test("a turned-off link says so", async ({ context, page }) => {
@@ -304,6 +325,32 @@ test("Split refuses a page count that is not a whole number, and asks nothing of
   await page.locator("#split").click();
   await expect(page.locator("#status")).toContainText("A whole number");
   expect(jobs.created).toEqual([]);
+});
+
+// ---- Editor token renewal (PW-91): the tab renews its own token, in place ----
+
+test("the editor renews its token and uses the new one from then on", async ({ context, page }) => {
+  const drive = await fakeDrive(context);
+  const renewals = [];
+  const NEW = "pwe_" + "b".repeat(64);
+  await context.route(`${API}/v1/auth/editor-tokens/renew`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    renewals.push(req.headers()["authorization"]);
+    return route.fulfill(json(req, { data: { token: NEW, expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString() } }, 201));
+  });
+  await page.clock.install();
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.cloud, null, { timeout: 150_000 });
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => renewals.length, { timeout: 20_000 }).toBe(1);
+  expect(renewals[0]).toBe(`Bearer ${TOKEN}`);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("pagewell.session")).token)).toBe(NEW);
+  // The next call to the drive carries the new token, and only it.
+  drive.auth.clear();
+  await page.evaluate((doc) => window.pagewell.cloud.api(`/documents/${doc}`).catch(() => undefined), DOC);
+  expect([...drive.auth]).toEqual([`Bearer ${NEW}`]);
 });
 
 test("Print is only offered for drive documents", async ({ page }) => {

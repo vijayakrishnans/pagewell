@@ -44,7 +44,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] `tool_search` / `tool_call` over the full engine tool list for MCP (G)
 
 ## AI
-- [ ] AI settings page: on/off per org, retention, BYOK provider keys (G)
+- [x] AI settings page: on/off per org — PW-93 (Settings → AI; the org flag ai.disabled)
+- [ ] AI settings: retention and BYOK provider keys (G)
 - [x] Ask from the console's drive — PW-83: this folder's documents or recent ones, citations open the editor
 - [x] Streaming answers — PW-94 in the editor (server-sent events)
 - [ ] Streaming answers on the console's drive Ask and in spaces (N)
@@ -56,7 +57,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Admins listing and closing every space in the org — PW-82
 - [ ] View analytics: time on each document and page, not only opens (N)
 - [x] Edit a space's documents from its page (add/remove) — PW-81
-- [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
+- [x] Use bridge `replace()` for the share-link folder viewer too — PW-92: Other documents… switches in place
 
 ## Launch (PW11)
 - [ ] Paid plans for Pagewell's own quotas (storage, asks, steps, jobs) and a way to ask for more from Billing (N)
@@ -78,7 +79,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] tests/config-worker: two service-binding checks failed since PW2 (#17) — PW-72 declared the edges (advisory on stage and prod, so deploy order is unchanged)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
-- [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
+- [x] Editor tokens: renew from the editor before 8 h without the console — PW-91 (every 2 h, in place; never past the session)
 - [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)

@@ -148,6 +148,45 @@ function copyName(name) {
  * Open the drive document this page names. Resolves to the cloud handle `{ save }` the page
  * uses for saves, or null (after saying why) when it cannot.
  */
+/** How often the editor renews its token (PW-91); a token lives 8 hours and never past its session. */
+export const RENEW_EVERY_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Renew this tab's editor token (PW-91): a fresh one for the same document replaces it in place,
+ * here and in sessionStorage, so the tab keeps working past 8 hours without going back to the
+ * console. A 401 means the token or its session has ended: nothing more to do here.
+ */
+export async function renewToken(session, fetchImpl = fetch) {
+  const res = await fetchImpl(`${API}/v1/auth/editor-tokens/renew`, { method: "POST", headers: { authorization: `Bearer ${session.token}` } });
+  if (!res.ok) return false;
+  const body = await res.json().catch(() => null);
+  const token = body?.data?.token;
+  if (typeof token !== "string" || !token.startsWith("pwe_")) return false;
+  session.token = token;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify(session));
+  } catch {
+    /* the tab still has it in memory */
+  }
+  return true;
+}
+
+function keepRenewing(session) {
+  let last = 0;
+  const due = () => Date.now() - last >= RENEW_EVERY_MS;
+  const renew = async () => {
+    last = Date.now();
+    if (!(await renewToken(session).catch(() => false))) last = 0;
+  };
+  // Once now (a kept token may be hours old), then every two hours, checked every five minutes
+  // and when the tab comes back (timers sleep in background tabs).
+  setTimeout(() => void renew(), 30_000);
+  setInterval(() => due() && void renew(), 5 * 60_000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && last !== 0 && due()) void renew();
+  });
+}
+
 export async function openFromDrive({ docId, say, openBytes, automation, leave }) {
   if (!DOC_ID.test(docId) || !ORG_ID.test(orgParam)) {
     say("This link is missing its document or organization.", true);
@@ -164,6 +203,7 @@ export async function openFromDrive({ docId, say, openBytes, automation, leave }
     return null;
   }
   const api = client(session);
+  keepRenewing(session);
   let doc;
   let base;
 
@@ -479,41 +519,54 @@ export async function openFromLink({ token, say, openBytes }) {
     /* keep it in memory only */
   }
 
-  let opened = (await res.json()).data;
-  let doc = opened.document;
-  if (!doc) {
-    const browse = async (folderId) => {
-      const r = await get(`?folderId=${encodeURIComponent(folderId)}`);
-      return r.ok ? { listing: (await r.json()).data } : { listing: null };
-    };
+  const opened = (await res.json()).data;
+  const browse = async (folderId) => {
+    const r = await get(`?folderId=${encodeURIComponent(folderId)}`);
+    return r.ok ? { listing: (await r.json()).data } : { listing: null };
+  };
+  /** A document chosen from the shared folder, starting at its top; null when the person closes the dialog. */
+  const choose = async () => {
     let listing = opened;
     for (;;) {
       say("Choose a document from the shared folder.");
       const choice = await pickFromFolder(listing, browse);
-      if (!choice) {
-        say("Nothing opened. Reload the page to choose again.");
-        return null;
-      }
+      if (!choice) return null;
       const resolved = await choice;
-      if (resolved.document) {
-        doc = resolved.document;
-        break;
-      }
+      if (resolved.document) return resolved.document;
       if (!resolved.listing) {
         say("That folder isn't available.", true);
         return null;
       }
       listing = resolved.listing;
     }
-  }
+  };
+  const shared = { allowDownload: false, name: "", bytes: null, another: null };
+  /** Open `doc` (replacing what is open, after the first): one document at a time, read-only. */
+  const show = async (doc, replace) => {
+    const content = await get(`/content?documentId=${encodeURIComponent(doc.id)}`);
+    if (!content.ok) {
+      say(content.status === 404 ? "This document isn't shared any more." : `Couldn't open it (${content.status}).`, true);
+      return false;
+    }
+    const bytes = new Uint8Array(await content.arrayBuffer());
+    openBytes(bytes, doc.name, { replace });
+    say(`${doc.name} — view only`);
+    Object.assign(shared, { allowDownload: opened.link.allowDownload && content.headers.get("x-pagewell-allow-download") !== "0", name: doc.name, bytes });
+    return true;
+  };
 
-  const content = await get(`/content?documentId=${encodeURIComponent(doc.id)}`);
-  if (!content.ok) {
-    say(content.status === 404 ? "This document isn't shared any more." : `Couldn't open it (${content.status}).`, true);
+  if (opened.document) return (await show(opened.document, false)) ? shared : null;
+  // A folder link (PW-92): choose one, and later another, switching in place in this tab.
+  const first = await choose();
+  if (!first) {
+    say("Nothing opened. Reload the page to choose again.");
     return null;
   }
-  const bytes = new Uint8Array(await content.arrayBuffer());
-  openBytes(bytes, doc.name);
-  say(`${doc.name} — view only`);
-  return { allowDownload: opened.link.allowDownload && content.headers.get("x-pagewell-allow-download") !== "0", name: doc.name, bytes };
+  if (!(await show(first, false))) return null;
+  shared.another = async () => {
+    const next = await choose();
+    if (next) await show(next, true);
+    else say(`${shared.name} — view only`);
+  };
+  return shared;
 }
