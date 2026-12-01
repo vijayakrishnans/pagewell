@@ -1,0 +1,30 @@
+# Task PW-95 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-95
+spec:
+  goal: "A commenter mentions anyone with access to the document by name, and that person is emailed; strangers never are."
+  affects:
+    - default/pagewell/files-worker
+    - default/pagewell/files-worker-tests
+    - default/pagewell/review-worker
+    - default/pagewell/review-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/files-worker/src/**
+    - apps/review-worker/src/**
+    - apps/api-edge/src/**
+    - apps/editor-web/public/**
+    - tests/files-worker/**
+    - tests/review-worker/**
+    - tests/api-edge/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "GET /documents/{id}/people (files.comment) lists who has access by name: members whose role reads all and grant holders for a member, grant holders only for a guest; 404 for anyone who cannot comment"
+    - "a mention emails anyone on that list or already in the conversation and no one else; the editor suggests people on @; tests cover files, review, edge and the editor"
+  gates: []

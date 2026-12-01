@@ -1,5 +1,6 @@
 import type { DriveAction } from "@saas/contracts/sharing";
 import { createSqlExecutor } from "@saas/db/d1";
+import * as mention from "./handlers/people.js";
 import { createEventsRepository } from "@saas/db/events";
 import { createFilesRepository, createSharingRepository, type ResourceRef } from "@saas/db/files";
 import type { Uuid } from "@saas/db/ids";
@@ -96,6 +97,9 @@ const ROUTES: Route[] = [
   { method: "PUT", pattern: /^\/documents\/([^/]+)\/versions\/(\d+)\/text$/, scope: { on: "files.write" }, build: (m) => onDocVersion(m, (id, n) => (ctx, req) => docs.putText(ctx, req, id, n)) },
   { method: "GET", pattern: /^\/documents\/([^/]+)\/versions\/(\d+)\/text$/, scope: { on: "files.read" }, build: (m) => onDocVersion(m, (id, n) => (ctx) => docs.getText(ctx, id, n)) },
   { method: "GET", pattern: /^\/documents\/([^/]+)\/activity$/, scope: { on: "files.read" }, build: (m) => onDoc(m, (id) => (ctx, _req, url) => share.activity(ctx, url, id)) },
+
+  // Who can be mentioned on a document (PW-95): anyone who may comment asks; see handlers/people.ts.
+  { method: "GET", pattern: /^\/(documents)\/([^/]+)\/people$/, scope: { on: "files.comment" }, build: (m) => onShared(m, (r) => (ctx) => mention.people(ctx, r)) },
 
   // Sharing, on a folder or a document.
   { method: "GET", pattern: /^\/(folders|documents)\/([^/]+)\/access$/, scope: { on: "files.read" }, build: (m) => onShared(m, (r) => (ctx) => share.myAccess(ctx, r)) },

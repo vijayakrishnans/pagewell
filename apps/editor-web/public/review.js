@@ -52,6 +52,17 @@ export function startReview({ cloud, say, setEditable, reload }) {
     toggle.setAttribute("aria-expanded", String(!side.hidden));
   });
 
+  // ---- mentions (PW-95): @ and a few letters suggests people with access, by name ----
+  let peopleLoad = null;
+  const loadPeople = () =>
+    (peopleLoad ??= cloud
+      .api(`/documents/${docId}/people`)
+      .then(async (res) => (await res.json()).data.people)
+      .catch(() => {
+        peopleLoad = null;
+        return [];
+      }));
+
   // ---- threads ----
   function render() {
     const list = $("threads");
@@ -67,6 +78,7 @@ export function startReview({ cloud, say, setEditable, reload }) {
       el("div", { class: "comment" }, el("span", { class: "who" }, `${c.author.name ?? "Someone"} · ${when(c.createdAt)}${c.editedAt ? " · edited" : ""}`), c.deleted ? el("em", {}, "Deleted") : c.body),
     );
     const reply = el("textarea", { rows: "2", maxlength: "10000", "aria-label": "Reply", placeholder: "Reply" });
+    const replyMentions = attachMentions(reply, loadPeople);
     const row = el(
       "div",
       { class: "row" },
@@ -81,6 +93,7 @@ export function startReview({ cloud, say, setEditable, reload }) {
       el("header", {}, el("span", {}, `Page ${t.anchor.page}${t.anchor.quote ? ` · “${t.anchor.quote}”` : ""}`), el("span", {}, label)),
       ...comments,
       reply,
+      replyMentions,
       row,
     );
   }
@@ -114,6 +127,7 @@ export function startReview({ cloud, say, setEditable, reload }) {
     }
   }
 
+  $("comment-body").after(attachMentions($("comment-body"), loadPeople));
   $("comment-page").max = String(cloud.document.pageCount ?? 9999);
   $("comment-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -240,4 +254,58 @@ export function startReview({ cloud, say, setEditable, reload }) {
     },
   };
   return handle;
+}
+
+/** The @word being typed just before the caret, or null: `{ start, query }` (start is the @). */
+export function mentionToken(text, caret) {
+  const m = /(?:^|[\s(])@([^\s@()]{0,64})$/.exec(text.slice(0, caret));
+  return m ? { start: caret - m[1].length - 1, query: m[1] } : null;
+}
+
+/** Up to five people whose name (any word) or email starts with the query. */
+export function matchPeople(people, query) {
+  const q = query.toLowerCase();
+  return people
+    .filter((p) => p.email.startsWith(q) || (p.name ?? "").toLowerCase().split(/\s+/).some((w) => w.startsWith(q)))
+    .slice(0, 5);
+}
+
+/**
+ * Suggestions under a comment box (PW-95): typing @ and a few letters lists people with access by
+ * name; choosing one (click, Enter or Tab picks the first) writes @their-email, which the server
+ * turns into an email to them. Returns the list element for the caller to place.
+ */
+function attachMentions(textarea, loadPeople) {
+  const list = el("ul", { class: "mention-list", role: "listbox", "aria-label": "People to mention" });
+  list.hidden = true;
+  let hits = [];
+  const pick = (p) => {
+    const tok = mentionToken(textarea.value, textarea.selectionStart);
+    if (!tok) return;
+    const end = textarea.selectionStart;
+    textarea.value = `${textarea.value.slice(0, tok.start)}@${p.email} ${textarea.value.slice(end)}`;
+    const at = tok.start + p.email.length + 2;
+    textarea.setSelectionRange(at, at);
+    list.hidden = true;
+    textarea.focus();
+  };
+  const update = async () => {
+    const tok = mentionToken(textarea.value, textarea.selectionStart);
+    hits = tok ? matchPeople(await loadPeople(), tok.query) : [];
+    list.replaceChildren(...hits.map((p) => el("li", { role: "option" }, el("button", { type: "button", tabindex: "-1", onmousedown: (e) => e.preventDefault(), onclick: () => pick(p) }, p.name ? `${p.name} · ${p.email}` : p.email))));
+    list.hidden = hits.length === 0;
+  };
+  textarea.addEventListener("input", () => void update());
+  textarea.addEventListener("keydown", (e) => {
+    if (list.hidden) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      list.hidden = true;
+    } else if ((e.key === "Enter" || e.key === "Tab") && hits[0]) {
+      e.preventDefault();
+      pick(hits[0]);
+    }
+  });
+  textarea.addEventListener("blur", () => setTimeout(() => (list.hidden = true), 150));
+  return list;
 }

@@ -198,3 +198,13 @@ describe("an editor token renews itself (PW-91)", () => {
     expect(editorScopeAllows(scope, "GET", "/v1/auth/session")).toBe(false);
   });
 });
+
+describe("the editor reads who can be mentioned on its document (PW-95)", () => {
+  it("GET people on its own document only", () => {
+    expect(editorScopeAllows(scope, "GET", `${A}/documents/${DOC}/people`)).toBe(true);
+    expect(editorScopeAllows(scope, "GET", `${A}/documents/${OTHER_DOC}/people`)).toBe(false);
+    expect(editorScopeAllows(scope, "POST", `${A}/documents/${DOC}/people`)).toBe(false);
+    expect(editorScopeAllows(scope, "GET", `/v1/organizations/${OTHER_ORG}/documents/${DOC}/people`)).toBe(false);
+    expect(editorScopeAllows(scope, "GET", `${A}/members`)).toBe(false);
+  });
+});

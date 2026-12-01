@@ -27,7 +27,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Drive and sharing
 - [x] Thumbnails in the console's drive list — PW-79: fetched with the token into blob: URLs, when a row scrolls into view
 - [x] Members' names and emails in the console — PW-89 (Members page and the share dialog's suggestions)
-- [ ] Mention anyone with access by name in comments (G)
+- [x] Mention anyone with access by name in comments — PW-95 (@ suggestions in the editor; emails anyone with access)
 - [ ] Sharing with groups (G, if asked for)
 - [ ] `first-primary` D1 reads in files, identity and sign workers where a revocation must apply at once (G)
 
