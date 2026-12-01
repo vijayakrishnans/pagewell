@@ -76,7 +76,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] tests/config-worker: two service-binding checks failed since PW2 (#17) — PW-72 declared the edges (advisory on stage and prod, so deploy order is unchanged)
 - [ ] Read rate limits are per isolate (approximate by design); a durable read cap for share links if abuse shows up (N)
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
-- [ ] Editor tokens: renew from the editor before 8 h without the console (today the tab asks to reopen) (N)
+- [x] Editor tokens: renew from the editor before 8 h without the console — PW-91 (every 2 h, in place; never past the session)
 - [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)

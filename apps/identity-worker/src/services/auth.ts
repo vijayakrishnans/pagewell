@@ -116,6 +116,8 @@ export interface MintEditorTokenError {
 
 /** An editor token lives at most this long, and never past the session it was minted from. */
 export const EDITOR_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
+/** How long a renewed editor token still works, so requests already in flight finish (PW-91). */
+export const EDITOR_RENEW_GRACE_MS = 60_000;
 export const EDITOR_TOKEN_PREFIX = "pwe_";
 const ORG_PUBLIC_ID = /^org_[0-9a-f]{32}$/;
 const DOC_PUBLIC_ID = /^doc_[0-9a-f]{32}$/;
@@ -595,6 +597,47 @@ export function createAuthService(deps: AuthServiceDeps) {
         userId: session.userId,
         sessionId: session.id,
         metadata: { orgId, documentId, expiresAt: expiresAt.toISOString() },
+      });
+      return { token, expiresAt };
+    },
+
+    /**
+     * Renew an editor token from the editor tab (PW-91): a fresh token for the same session,
+     * organization and document, never past the session, and the old one retired a minute later
+     * (so requests already in flight finish). Only a live editor token can renew itself.
+     */
+    async renewEditorToken(editorToken: string): Promise<MintEditorTokenResult | MintEditorTokenError> {
+      if (!editorToken.startsWith(EDITOR_TOKEN_PREFIX) || !EDITOR_TOKEN_SHAPE.test(editorToken)) {
+        return { error: "unauthenticated", message: "Only an editor token can be renewed" };
+      }
+      const found = await repo.getEditorTokenWithUserByTokenHash(await hashSha256(editorToken));
+      if (!found.ok) return { error: "unauthenticated", message: "Invalid editor token" };
+      const { token: old, session } = found.value;
+      const at = now();
+      if (session.revokedAt !== null || session.expiresAt.getTime() <= at.getTime() || old.expiresAt.getTime() <= at.getTime()) {
+        return { error: "unauthenticated", message: "Editor token has expired" };
+      }
+      const token = `${EDITOR_TOKEN_PREFIX}${generateTokenSecret()}`;
+      const expiresAt = new Date(Math.min(at.getTime() + EDITOR_TOKEN_TTL_MS, session.expiresAt.getTime()));
+      const created = await repo.createEditorToken({
+        id: crypto.randomUUID(),
+        sessionId: session.id,
+        userId: session.userId,
+        tokenHash: await hashSha256(token),
+        orgId: old.orgId,
+        documentId: old.documentId,
+        expiresAt,
+        createdAt: at,
+      });
+      if (!created.ok) return { error: "internal_error", message: "Failed to create editor token" };
+      await repo.expireEditorToken(old.id, new Date(at.getTime() + EDITOR_RENEW_GRACE_MS));
+      await repo.recordSecurityEvent({
+        ...eventBase(),
+        eventType: "editor_token.renewed",
+        outcome: "success",
+        userId: session.userId,
+        sessionId: session.id,
+        metadata: { orgId: old.orgId, documentId: old.documentId, expiresAt: expiresAt.toISOString() },
       });
       return { token, expiresAt };
     },

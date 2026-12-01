@@ -43,7 +43,11 @@ function routes(documentId: string): Array<[ReadonlySet<string>, RegExp]> {
 }
 
 /** Whether an editor token with this scope may make this request. */
+/** The one route outside the org an editor token may call: renewing itself (PW-91). */
+export const EDITOR_RENEW_PATH = "/v1/auth/editor-tokens/renew";
+
 export function editorScopeAllows(scope: EditorScope, method: string, pathname: string): boolean {
+  if (method === "POST" && pathname === EDITOR_RENEW_PATH) return true;
   const prefix = `/v1/organizations/${scope.orgId}`;
   if (!pathname.startsWith(`${prefix}/`)) return false;
   const rest = pathname.slice(prefix.length);
