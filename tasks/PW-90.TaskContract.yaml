@@ -1,0 +1,18 @@
+# Task PW-90 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-90
+spec:
+  goal: "identity-worker is no longer reachable on its public workers.dev URL, so nobody can forge the actor headers its API-key routes trust."
+  affects:
+    - default/pagewell/identity-worker
+    - default/pagewell/config-worker-tests
+    - apps/identity-worker/wrangler.template.jsonc
+    - tests/config-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "identity-worker sets workers_dev false on stage and prod; its workers.dev /health answers 404 after deploy"
+    - "a config test fails if any internal worker leaves workers_dev on for stage or prod"
+  gates: []
