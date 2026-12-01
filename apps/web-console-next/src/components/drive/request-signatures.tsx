@@ -14,6 +14,8 @@ import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/lib/session";
 import { wrap } from "@/lib/api";
 import { SPOTS, envelopeRequest, type SignerRow, type Spot } from "@/lib/sign";
+import { useApiQuery, qk } from "@/lib/query";
+import { SIGN_LIMITS } from "@saas/contracts/sign";
 
 /**
  * Request signatures on a document (PW6): who signs, in what order, where each signs, then send.
@@ -30,11 +32,17 @@ export function RequestSignaturesDialog({ orgId, orgSlug, doc, onClose }: { orgI
   const [reminders, setReminders] = React.useState(true);
   const [signers, setSigners] = React.useState<SignerRow[]>([blank()]);
   const [error, setError] = React.useState<string | null>(null);
+  // More documents in the same envelope (PW-87): each signer also signs the last page of each.
+  const recent = useApiQuery(qk.recentDocuments(orgId), () => wrap(async () => (await client.files.listDocuments(orgId, { limit: 100 })).documents));
+  const [alsoIds, setAlsoIds] = React.useState<string[]>([]);
+  const maxAlso = SIGN_LIMITS.documents - 1;
+  const toggleAlso = (id: string, on: boolean) => setAlsoIds((cur) => (on ? [...cur, id].slice(0, maxAlso) : cur.filter((x) => x !== id)));
   const [busy, setBusy] = React.useState(false);
   const set = (i: number, patch: Partial<SignerRow>) => setSigners((cur) => cur.map((s, j) => (j === i ? { ...s, ...patch } : s)));
 
   const send = async () => {
-    const built = envelopeRequest(doc.id, doc.pageCount, { title, message, orderMode, reminderDays: reminders ? 3 : null, signers });
+    const also = (recent.data ?? []).filter((d) => alsoIds.includes(d.id)).map((d) => ({ documentId: d.id, pageCount: d.pageCount ?? null }));
+    const built = envelopeRequest(doc.id, doc.pageCount, { title, message, orderMode, reminderDays: reminders ? 3 : null, signers }, also);
     if (!built.ok) {
       setError(built.error);
       return;
@@ -123,6 +131,24 @@ export function RequestSignaturesDialog({ orgId, orgSlug, doc, onClose }: { orgI
               Remind signers every 3 days
             </label>
           </div>
+          <details className="rounded-md border p-2 text-sm">
+            <summary className="cursor-pointer">
+              Also include other documents{alsoIds.length ? ` (${alsoIds.length})` : ""}
+            </summary>
+            <p className="mt-1 text-xs text-muted-foreground">Each signer also signs the last page of each, in the same spot. Up to {maxAlso} more.</p>
+            <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto" aria-label="Other documents to include">
+              {(recent.data ?? [])
+                .filter((d) => d.id !== doc.id)
+                .map((d) => (
+                  <li key={d.id}>
+                    <label className="flex items-center gap-2">
+                      <Checkbox checked={alsoIds.includes(d.id)} disabled={!alsoIds.includes(d.id) && alsoIds.length >= maxAlso} onCheckedChange={(v) => toggleAlso(d.id, v === true)} aria-label={d.name} />
+                      <span className="truncate">{d.name}</span>
+                    </label>
+                  </li>
+                ))}
+            </ul>
+          </details>
           <p className="text-xs text-muted-foreground">
             A simple electronic signature with an audit trail: each signer confirms their email address with a code, and the finished PDF is sealed with a digital signature and a certificate page. The
             document is sent as it is now; later edits don&apos;t change it. <Link className="underline" href={`/orgs/${orgSlug}/envelopes`}>Your envelopes</Link>

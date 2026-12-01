@@ -52,3 +52,25 @@ describe("sign helpers", () => {
     expect(actions({ status: "completed" })).toEqual({ resend: false, void: false, open: true });
   });
 });
+
+describe("more documents in one request (PW-87)", () => {
+  it("puts each document in the envelope and has every signer sign the last page of each added one", () => {
+    const r = envelopeRequest("doc_1", 2, form(), [
+      { documentId: "doc_2", pageCount: 5 },
+      { documentId: "doc_3", pageCount: null },
+      { documentId: "doc_2", pageCount: 5 },
+      { documentId: "doc_1", pageCount: 2 },
+    ]);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.request.documents).toEqual([{ documentId: "doc_1" }, { documentId: "doc_2" }, { documentId: "doc_3" }]);
+    const on = (doc: string) => r.request.fields.filter((f) => f.documentId === doc).map((f) => `${f.signer}:${f.kind}:p${f.page}`);
+    expect(on("doc_2")).toEqual(["s1:signature:p5", "s1:date:p5", "s2:signature:p5"]);
+    expect(on("doc_3")).toEqual(["s1:signature:p1", "s1:date:p1", "s2:signature:p1"]);
+    expect(on("doc_1")).toEqual(["s1:signature:p2", "s1:date:p2", "s2:signature:p2"]);
+  });
+
+  it("refuses more than the envelope can hold", () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ documentId: `doc_x${i}`, pageCount: 1 }));
+    expect(envelopeRequest("doc_1", 2, form(), many)).toMatchObject({ ok: false, error: expect.stringMatching(/At most 10 documents/) });
+  });
+});

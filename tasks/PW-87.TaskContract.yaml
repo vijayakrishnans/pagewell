@@ -1,0 +1,18 @@
+# Task PW-87 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-87
+spec:
+  goal: "One signature request from the console can carry several documents."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "Request signatures has Also include other documents (up to 9 more); each signer signs the last page of each added document"
+    - "the envelope never holds more than 10 documents or a document twice; tests cover the fields"
+  gates: []

@@ -31,7 +31,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] `first-primary` D1 reads in files, identity and sign workers where a revocation must apply at once (G)
 
 ## E-sign
-- [ ] Several documents per signature request from the console (G)
+- [x] Several documents per signature request from the console — PW-87: Also include other documents; each signer signs the last page of each
 - [x] Admins listing every envelope in the org — PW-82 (who sent it, status, progress; no filled-in fields)
 - [ ] Exactly one sealed document per envelope after a crash mid-completion (G)
 - [ ] A trusted (CA/AATL) signing certificate and a timestamp (PAdES B-T) (G)
