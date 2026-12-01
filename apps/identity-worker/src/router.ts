@@ -19,6 +19,7 @@ const ORG_API_KEY_ID_RE = /^\/v1\/organizations\/[^/]+\/api-keys\/[^/]+$/;
 const OAUTH_START_RE = /^\/v1\/auth\/oauth\/[^/]+\/start$/;
 const OAUTH_CALLBACK_RE = /^\/v1\/auth\/oauth\/[^/]+\/callback$/;
 import { generateRequestId } from "./ids.js";
+import { handleUsersLookup } from "./handlers/users-lookup.js";
 
 const REQUEST_ID_RE = /^[\w-]{1,128}$/;
 
@@ -57,6 +58,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
       return handleResolveBearer(request, env, requestId);
     }
 
+    // Internal (PW-89): names and emails for user ids, asked by api-edge for an authorized members list.
+    if (url.pathname === "/v1/internal/users/lookup") {
+      return handleUsersLookup(request, env, requestId);
+    }
     if (url.pathname === "/v1/auth/editor-tokens") {
       if (request.method !== "POST") return methodNotAllowed(requestId);
       return handleEditorToken(request, env, requestId);

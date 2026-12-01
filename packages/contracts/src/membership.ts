@@ -41,6 +41,9 @@ export interface PublicMember {
   id: string;
   subjectType: string;
   subjectId: string;
+  /** The person's email and name, for user members (added by api-edge, PW-89). */
+  email?: string | null;
+  displayName?: string | null;
   status: string;
   joinedAt: string;
   roles: PublicMemberRoleAssignment[];

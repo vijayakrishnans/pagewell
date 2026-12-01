@@ -1327,3 +1327,49 @@ describe("api-edge org facade", () => {
     });
   });
 });
+
+// PW-89: the members list carries each person's email and name, from identity-worker.
+describe("members list with names (PW-89)", () => {
+  const ORG = "org_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const ANA = `usr_${"1".repeat(32)}`;
+  const members = { data: { members: [
+    { id: "mem_1", subjectType: "user", subjectId: ANA, status: "active", joinedAt: "2026-12-01T00:00:00Z", roles: [{ role: "owner", scopeKind: "organization" }] },
+    { id: "mem_2", subjectType: "service_principal", subjectId: "sp_x", status: "active", joinedAt: "2026-12-01T00:00:00Z", roles: [] },
+  ] }, meta: { requestId: "r", cursor: null } };
+  const identity = (lookup: Response) => {
+    const calls: string[] = [];
+    const fetcher = {
+      fetch(input: string | Request) {
+        const url = typeof input === "string" ? input : input.url;
+        calls.push(url);
+        if (url.includes("/v1/auth/resolve")) return Promise.resolve(Response.json({ data: { actor: { actorType: "user", actorId: ANA, email: "ana@example.com" } }, meta: { requestId: "r", cursor: null } }));
+        return Promise.resolve(lookup.clone());
+      },
+      connect() {
+        throw new Error("not implemented");
+      },
+    } as unknown as Fetcher;
+    return { fetcher, calls };
+  };
+  const list = () => new Request(`https://api.example.com/v1/organizations/${ORG}/members`, { headers: { authorization: "Bearer sps_ses_abc.secret" } });
+
+  it("adds email and display name to user members, and leaves the rest as they were", async () => {
+    const id = identity(Response.json({ data: { users: [{ id: ANA, email: "ana@example.com", displayName: "Ana" }] } }));
+    const { fetcher: membership } = createFakeFetcher(Response.json(members));
+    const res = await handleOrgRoute(list(), { IDENTITY_WORKER: id.fetcher, MEMBERSHIP_WORKER: membership, ENVIRONMENT: "test" }, "req", `/v1/organizations/${ORG}/members`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as typeof members & { data: { members: Array<Record<string, unknown>> } };
+    expect(body.data.members[0]).toMatchObject({ subjectId: ANA, email: "ana@example.com", displayName: "Ana" });
+    expect(body.data.members[1]!.email).toBeUndefined();
+    expect(id.calls.some((u) => u.endsWith("/v1/internal/users/lookup"))).toBe(true);
+  });
+
+  it("returns the list unchanged when the lookup fails", async () => {
+    const id = identity(new Response("boom", { status: 500 }));
+    const { fetcher: membership } = createFakeFetcher(Response.json(members));
+    const res = await handleOrgRoute(list(), { IDENTITY_WORKER: id.fetcher, MEMBERSHIP_WORKER: membership, ENVIRONMENT: "test" }, "req", `/v1/organizations/${ORG}/members`);
+    const body = (await res.json()) as { data: { members: Array<Record<string, unknown>> } };
+    expect(body.data.members[0]!.email).toBeUndefined();
+    expect(body.data.members).toHaveLength(2);
+  });
+});
