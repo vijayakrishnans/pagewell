@@ -59,7 +59,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Launch (PW11)
 - [ ] Paid plans for Pagewell's own quotas (storage, asks, steps, jobs) and a way to ask for more from Billing (N)
 - [x] Review requests from the console, then say so on the site — PW-80: Request review… in the drive, with each request's answers and cancel; the site's compare and comments pages updated
-- [ ] Site: point the product domain at it when there is one; a sitemap and Open Graph images (N)
+- [x] Site: a sitemap and Open Graph images — PW-88 (sitemap.xml, robots.txt, canonical and OG tags, a social card; absolute URLs from the request's origin, so a domain needs nothing more)
+- [ ] Site: point the product domain at it when there is one (N)
 - [x] Console: link to the help pages from the app — PW-78: the sidebar, Drive, Spaces, Envelopes and MCP settings
 - [x] Office → PDF: decided 2026-12-01 — deferred with a reason (GAPS: Office → PDF); what it would take is recorded there
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)

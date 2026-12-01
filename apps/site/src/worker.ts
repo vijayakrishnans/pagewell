@@ -30,9 +30,18 @@ export function peers(host: string, env: Pick<Env, "EDITOR_ORIGIN" | "CONSOLE_OR
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export function fill(html: string, p: Peers): string {
-  return html.replaceAll("__EDITOR__", escapeHtml(p.editor)).replaceAll("__CONSOLE__", escapeHtml(p.console)).replaceAll("__API__", escapeHtml(p.api));
+/** Fill the build's placeholders: the peers, and __SITE__ (this deploy's own origin, for the
+ *  canonical and Open Graph URLs, the sitemap and robots.txt, PW-88). */
+export function fill(html: string, p: Peers, site = ""): string {
+  return html
+    .replaceAll("__EDITOR__", escapeHtml(p.editor))
+    .replaceAll("__CONSOLE__", escapeHtml(p.console))
+    .replaceAll("__API__", escapeHtml(p.api))
+    .replaceAll("__SITE__", escapeHtml(site));
 }
+
+/** The responses that carry placeholders: pages, the sitemap, robots.txt. */
+const FILLED = /^(text\/html|application\/xml|text\/xml|text\/plain)\b/;
 
 export const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy": "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
@@ -52,10 +61,10 @@ export default {
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) headers.set(k, v);
-    if (!(headers.get("content-type") ?? "").startsWith("text/html") || request.method === "HEAD" || !asset.body) {
+    if (!FILLED.test(headers.get("content-type") ?? "") || request.method === "HEAD" || !asset.body) {
       return new Response(asset.body, { status: asset.status, headers });
     }
-    const html = fill(await asset.text(), peers(url.host, env));
+    const html = fill(await asset.text(), peers(url.host, env), url.origin);
     headers.delete("content-length");
     headers.delete("etag");
     headers.set("cache-control", "public, max-age=300");

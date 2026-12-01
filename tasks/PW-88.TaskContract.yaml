@@ -1,0 +1,16 @@
+# Task PW-88 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-88
+spec:
+  goal: "The site has a sitemap, robots.txt, canonical and Open Graph tags and a social card, with absolute URLs for whichever origin serves it."
+  affects:
+    - default/pagewell/site
+    - apps/site/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "the build writes sitemap.xml, robots.txt and a 1200x630 social-card.png; every page has canonical and Open Graph tags"
+    - "the worker fills __SITE__ with the request's origin in pages, the sitemap and robots.txt; tests cover the build"
+  gates: []
