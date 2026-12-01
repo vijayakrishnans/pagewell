@@ -22,7 +22,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
 - [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;
       comments and signature fields placed by clicking on the page (G, upstream)
-- [ ] Undo of any assistant step, not only the latest (G, needs per-step snapshots)
+- [x] Undo of any assistant step, not only the latest — PW-98 (step back and make the later steps again; no snapshots needed)
 
 ## Drive and sharing
 - [x] Thumbnails in the console's drive list — PW-79: fetched with the token into blob: URLs, when a row scrolls into view

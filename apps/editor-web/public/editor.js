@@ -135,6 +135,8 @@ function undoLast() {
   return undone;
 }
 undoButton.addEventListener("click", () => {
+  // Not while the assistant is changing the document or making steps again (PW-98).
+  if (window.pagewell.assistant?.busy) return;
   undoLast();
   window.pagewell.assistant?.undone();
 });

@@ -755,8 +755,8 @@ test("assistant: reorder and rotate run on the document, each step can be undone
   await expect(steps.nth(0)).toContainText("Move page 4 to position 1");
   await expect(steps.nth(1)).toContainText("Rotate page 2 by 90°");
   await expect(steps.nth(0).locator(".step-state")).toHaveText("Changed");
-  // Only the latest change can be undone.
-  await expect(steps.nth(0).locator("button.undo-step")).toBeDisabled();
+  // Any change can be undone (PW-98).
+  await expect(steps.nth(0).locator("button.undo-step")).toBeEnabled();
   await expect(steps.nth(1).locator("button.undo-step")).toBeEnabled();
   expect(await pageText(page, 1)).toContain("Page 4 of 5");
   // The second step got both results, and the page count.
@@ -772,6 +772,39 @@ test("assistant: reorder and rotate run on the document, each step can be undone
   expect(drive.saves[0].provenance).toEqual({ agent: "assistant", conversation: expect.stringMatching(/^conv_[0-9a-f]{24}$/), tools: [{ name: "move_pages", args: { pages: [4], to: 1 } }] });
   // After the save the record starts again: a plain save carries none.
   await expect(steps.nth(0).locator("button.undo-step")).toBeDisabled();
+});
+
+test("assistant: undoing an earlier step makes the later ones again, and the save records what is left (PW-98)", async ({ context, page }) => {
+  const drive = await fakeDrive(context);
+  await fakeAgent(context, [
+    { content: "", tool_calls: [{ name: "move_pages", arguments: { pages: [4], to: 1 } }, { name: "move_pages", arguments: { pages: [5], to: 2 } }, { name: "rotate_pages", arguments: { pages: [3], degrees: 90 } }] },
+    { content: "Done." },
+  ]);
+  await openAssistant(page);
+  await tell(page, "Rearrange it");
+  const steps = page.locator("#edit-log .step");
+  await expect(steps).toHaveCount(3);
+  await expect(page.locator("#edit-log .assistant")).toHaveText("Done.");
+  // 4,1,2,3,5 then 4,5,1,2,3.
+  expect(await pageText(page, 2)).toContain("Page 5 of 5");
+  await expect(steps.nth(0).locator("button.undo-step")).toHaveAttribute("title", "Undo this change; the 2 changes after it will be made again");
+
+  await steps.nth(0).locator("button.undo-step").click();
+  await expect(steps.nth(0)).toHaveClass(/undone/);
+  await expect(steps.nth(1).locator(".step-state")).toHaveText("Changed (made again)");
+  await expect(steps.nth(2).locator(".step-state")).toHaveText("Changed (made again)");
+  // Without the first move: 1,5,2,3,4.
+  expect(await pageText(page, 1)).toContain("Page 1 of 5");
+  expect(await pageText(page, 2)).toContain("Page 5 of 5");
+  expect(await pageText(page, 5)).toContain("Page 4 of 5");
+  await expect(steps.nth(2).locator("button.undo-step")).toHaveAttribute("title", "Undo this change");
+
+  await page.locator("#save").click();
+  await expect.poll(() => drive.saves.length).toBe(1);
+  expect(drive.saves[0].provenance.tools).toEqual([
+    { name: "move_pages", args: { pages: [5], to: 2 } },
+    { name: "rotate_pages", args: { pages: [3], degrees: 90 } },
+  ]);
 });
 
 test("assistant: fills a form after reading its fields", async ({ context, page }) => {
