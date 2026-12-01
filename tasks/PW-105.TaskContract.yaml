@@ -1,0 +1,15 @@
+# Task PW-105 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-105
+spec:
+  goal: "The stage jobs check reports how long each job takes, so job latency can be compared over time."
+  affects:
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "jobs-stage prints each job's total, start and run time from the job's own timestamps, and a median at the end"
+    - "the first numbers after PW-99 are in BACKLOG"
+  gates: []
