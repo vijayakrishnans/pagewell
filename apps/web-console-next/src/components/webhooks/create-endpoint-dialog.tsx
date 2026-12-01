@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { z } from "zod";
+import { z } from "@/lib/zod";
 import {
   Dialog,
   DialogContent,

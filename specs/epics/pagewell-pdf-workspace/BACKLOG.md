@@ -82,7 +82,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Editor tokens: renew from the editor before 8 h without the console — PW-91 (every 2 h, in place; never past the session)
 - [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
-- [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
+- [x] Console CSP without `unsafe-inline` for scripts — PW-100 (a nonce per request from middleware, `strict-dynamic`; zod's JIT off so nothing asks for eval)
+- [ ] Console styles without `unsafe-inline` (React `style` attributes would need hashes or classes) (N)
 - [x] zod 4 migration (advisory) — PW-85
 
 ## Done (moved here when finished)

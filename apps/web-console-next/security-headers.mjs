@@ -1,16 +1,24 @@
 // The console's security headers (OWASP A05, PW-26), applied to every route by next.config.mjs.
 //
-// - CSP: scripts and styles from this origin only ('unsafe-inline' because Next's runtime inlines
-//   its bootstrap; there is no eval), no plugins, no framing, no <base> or form posts elsewhere.
+// - CSP (set per request by src/middleware.ts, PW-100): scripts only with this request's nonce
+//   ('strict-dynamic' lets those load Next's chunks; no 'unsafe-inline', no eval). Styles keep
+//   'unsafe-inline': React's style attributes cannot carry a nonce. No plugins, no framing, no
+//   <base> or form posts elsewhere.
 //   connect-src is any https origin: the console talks to the API of the environment it targets,
 //   whose origin is chosen at runtime (lib/app-config.ts).
 // - COOP same-origin-allow-popups: the console opens the editor in a new tab and answers its
 //   hello over window.opener (lib/drive.ts); plain same-origin would cut that link.
 // - No camera, microphone or location; HSTS; nosniff; a strict referrer.
 
-export const CONSOLE_CSP = [
+/** The console's CSP for one response; `nonce` is fresh per request (src/middleware.ts). */
+export function consoleCsp(nonce) {
+  if (!/^[A-Za-z0-9+/=_-]{16,}$/.test(nonce)) throw new Error("a nonce of at least 16 base64 characters");
+  return CSP_BASE.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+}
+
+const CSP_BASE = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
@@ -22,8 +30,8 @@ export const CONSOLE_CSP = [
   "form-action 'self'",
 ].join("; ");
 
+/** Every response's other security headers (next.config.mjs); the CSP comes from the middleware. */
 export const SECURITY_HEADERS = [
-  { key: "Content-Security-Policy", value: CONSOLE_CSP },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

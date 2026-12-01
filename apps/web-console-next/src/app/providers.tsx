@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { CommandPaletteProvider } from "@/components/shell/command-palette";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { setAppConfig, type AppConfig } from "@/lib/app-config";
+import "@/lib/zod"; // zod's JIT off before any schema is built (PW-100)
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -44,7 +45,7 @@ function CacheResetOnAuthChange() {
 
 const QueryClientCtx = React.createContext<QueryClient | null>(null);
 
-export function Providers({ config, children }: { config: AppConfig; children: React.ReactNode }) {
+export function Providers({ config, nonce, children }: { config: AppConfig; nonce?: string | undefined; children: React.ReactNode }) {
   // Install the runtime config the root layout resolved on the server
   // (saas-console-artifact CA1) before anything below reads it: the session's
   // state initializers pick the API target and storage keys from it on this
@@ -55,7 +56,7 @@ export function Providers({ config, children }: { config: AppConfig; children: R
   const [queryClient] = React.useState(makeQueryClient);
 
   return (
-    <NextThemesProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+    <NextThemesProvider attribute="class" defaultTheme="dark" enableSystem={false} {...(nonce ? { nonce } : {})}>
       <QueryClientProvider client={queryClient}>
         <QueryClientCtx.Provider value={queryClient}>
           <SessionProvider>
