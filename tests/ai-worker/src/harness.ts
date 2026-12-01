@@ -108,7 +108,7 @@ export interface AiWorld {
   /** The owner's spaces API (signed in). */
   owner(method: string, path: string, user: string, body?: unknown, email?: string): Promise<Response>;
   /** A visitor with a link (no account). */
-  guest(method: string, path: string, init?: { visitor?: string; name?: string; body?: unknown }): Promise<Response>;
+  guest(method: string, path: string, init?: { visitor?: string; name?: string; body?: unknown; accept?: string }): Promise<Response>;
   housekeeping(): ReturnType<typeof housekeeping>;
 }
 
@@ -141,7 +141,7 @@ export function aiWorld(limits: Record<string, number | null> = {}): AiWorld {
       aiRoute(
         new Request(`http://ai${path}`, {
           method,
-          headers: { "content-type": "application/json", ...(init.visitor ? { "x-pagewell-visitor": init.visitor } : {}), ...(init.name ? { "x-pagewell-visitor-name": init.name } : {}) },
+          headers: { "content-type": "application/json", ...(init.visitor ? { "x-pagewell-visitor": init.visitor } : {}), ...(init.name ? { "x-pagewell-visitor-name": init.name } : {}), ...(init.accept ? { accept: init.accept } : {}) },
           body: init.body === undefined ? null : JSON.stringify(init.body),
         }),
         env,

@@ -14,6 +14,7 @@ import { ModelError, modelsFor } from "./model.js";
 import { asksToday, dailyLimit } from "./quota.js";
 import { isOrgAdmin } from "@saas/shared/org-admin";
 import { AI_OFF_MESSAGE, aiDisabled } from "./org-ai.js";
+import { streamAnswer } from "./stream.js";
 
 // Spaces-lite (PW10).
 //
@@ -348,18 +349,31 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
   const [limit, used, spaceUsed] = await Promise.all([dailyLimit(env, orgPublic, requestId), asksToday(executor, orgPublic, now), repo.askedSince(space.orgId, space.id, midnight)]);
   if ((limit !== null && used >= limit) || spaceUsed >= SPACE_LIMITS.asksDaily) return fail("quota_exceeded", "This space has answered all the questions it can today; try again tomorrow", 402, requestId);
   const models = modelsFor(env);
+  const failure = (e: unknown, rid: string): Response => {
+    if (e instanceof AskError) return notFound(rid);
+    if (e instanceof ModelError) return fail("ai_unavailable", "The assistant is not available right now; try again shortly", 503, rid);
+    if (e instanceof DriveError) return fail("internal_error", "Service unavailable", 503, rid);
+    throw e;
+  };
+  let docs: string[];
   try {
     // Only the space's documents the creator may still share.
-    const docs = (await sharedDocumentsOf(space, drive)).map((d) => d.id);
-    if (!docs.length) return ok({ answer: "This space has no documents to read right now.", citations: [] } satisfies GuestAskResponse, requestId);
-    const out = await ask({ orgId: space.orgId, drive, models, repo: createAiRepository(executor), now }, { question, documentIds: docs, assistantPrompt: space.assistantPrompt });
+    docs = (await sharedDocumentsOf(space, drive)).map((d) => d.id);
+  } catch (e) {
+    return failure(e, requestId);
+  }
+  if (!docs.length) return ok({ answer: "This space has no documents to read right now.", citations: [] } satisfies GuestAskResponse, requestId);
+  const run = (onDelta?: (text: string) => Promise<void>) => ask({ orgId: space.orgId, drive, models, repo: createAiRepository(executor), now }, { question, documentIds: docs, assistantPrompt: space.assistantPrompt }, onDelta);
+  const finish = async (out: Awaited<ReturnType<typeof ask>>): Promise<GuestAskResponse> => {
     await meterAsk(executor, orgPublic, requestId, now, out.tokens, models.chatModel);
     await view("asked", null, { cited: out.citations.map((c) => ({ doc: fromPublic("doc", c.documentId), page: c.page })) });
-    return ok({ answer: out.answer, citations: out.citations } satisfies GuestAskResponse, requestId);
+    return { answer: out.answer, citations: out.citations };
+  };
+  // Streamed (PW-96), as Ask in the editor: delta events, then done with the same answer.
+  if ((request.headers.get("accept") ?? "").includes("text/event-stream")) return streamAnswer(requestId, run, finish, failure, ok);
+  try {
+    return ok(await finish(await run()), requestId);
   } catch (e) {
-    if (e instanceof AskError) return notFound(requestId);
-    if (e instanceof ModelError) return fail("ai_unavailable", "The assistant is not available right now; try again shortly", 503, requestId);
-    if (e instanceof DriveError) return fail("internal_error", "Service unavailable", 503, requestId);
-    throw e;
+    return failure(e, requestId);
   }
 }

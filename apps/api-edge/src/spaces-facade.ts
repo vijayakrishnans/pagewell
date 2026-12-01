@@ -10,7 +10,7 @@ import { resolveActor } from "./resolve-actor.js";
 
 const OWNER_RE = /^\/v1\/organizations\/[^/]+\/spaces(?:\/spc_[0-9a-f]{32}(?:\/(?:summary|views|links(?:\/sln_[0-9a-f]{32})?))?)?$/;
 const GUEST_RE = /^\/v1\/spaces\/[A-Za-z0-9_-]{32,100}(?:\/ask|\/documents\/doc_[0-9a-f]{32}\/content)?$/;
-const GUEST_HEADERS = ["content-type", "content-length", "user-agent", "cf-connecting-ip", "traceparent", "x-pagewell-visitor", "x-pagewell-visitor-name"];
+const GUEST_HEADERS = ["content-type", "content-length", "accept", "user-agent", "cf-connecting-ip", "traceparent", "x-pagewell-visitor", "x-pagewell-visitor-name"];
 const BODY_MAX = 32 * 1024;
 
 export const isSpacesRoute = (p: string) => OWNER_RE.test(p) || GUEST_RE.test(p);
@@ -48,7 +48,7 @@ export async function handleSpacesRoute(request: Request, env: Env, requestId: s
   if ("error" in session) return session.error;
   const headers = new Headers({ "x-request-id": requestId, "x-actor-subject-id": session.subjectId, "x-actor-subject-type": session.subjectType });
   if (session.email) headers.set("x-actor-email", session.email);
-  for (const name of ["content-type", "content-length", "traceparent"]) {
+  for (const name of ["content-type", "content-length", "accept", "traceparent"]) {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);
   }

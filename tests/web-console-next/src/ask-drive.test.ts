@@ -20,3 +20,10 @@ describe("Ask from the drive", () => {
     expect(askScope([], "folder")).toBeNull();
   });
 });
+
+describe("withoutMarkers (PW-96)", () => {
+  it("hides citation markers while the answer streams, including a half-written one", async () => {
+    const { withoutMarkers } = await import("@web-console-next/lib/ask");
+    expect([withoutMarkers("Due Friday [1]. Paid [2"), withoutMarkers("Total [12] is"), withoutMarkers("A [")]).toEqual(["Due Friday. Paid", "Total is", "A"]);
+  });
+});
