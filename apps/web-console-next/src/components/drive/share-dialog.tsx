@@ -160,7 +160,7 @@ export function ShareDialog({ orgId, resource, onClose }: Props) {
                 <datalist id="share-members">
                   {(members.data ?? []).map((m) => (
                     <option key={m.id} value={m.subjectId}>
-                      {m.roles.map((r) => r.role).join(", ")}
+                      {[m.displayName || m.email, m.roles.map((r) => r.role).join(", ")].filter(Boolean).join(" · ")}
                     </option>
                   ))}
                 </datalist>

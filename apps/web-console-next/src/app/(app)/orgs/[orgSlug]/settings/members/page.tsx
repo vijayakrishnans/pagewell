@@ -89,7 +89,7 @@ function Inner({ orgId }: { orgId: string }) {
               <Card key={m.id} className="space-y-3 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1.5">
-                    <div className="break-all font-mono text-xs">{m.subjectId}</div>
+                    <MemberName member={m} />
                     <div className="flex flex-wrap gap-1">
                       <Badge variant="secondary">{m.subjectType}</Badge>
                       <Badge variant={m.status === "active" ? "success" : "warning"}>{m.status}</Badge>
@@ -120,7 +120,7 @@ function Inner({ orgId }: { orgId: string }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Subject</TableHead>
+                  <TableHead>Member</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Roles</TableHead>
                   <TableHead>Status</TableHead>
@@ -131,7 +131,9 @@ function Inner({ orgId }: { orgId: string }) {
               <TableBody>
                 {members.data.map((m) => (
                   <TableRow key={m.id}>
-                    <TableCell className="font-mono text-xs">{m.subjectId}</TableCell>
+                    <TableCell>
+                      <MemberName member={m} />
+                    </TableCell>
                     <TableCell>
                       <Badge variant="secondary">{m.subjectType}</Badge>
                     </TableCell>
@@ -162,6 +164,18 @@ function Inner({ orgId }: { orgId: string }) {
           </Card>
         </>
       )}
+    </div>
+  );
+}
+
+/** A member by name and email when they are a person (PW-89), with the id underneath; else the id. */
+function MemberName({ member: m }: { member: { subjectId: string; email?: string | null; displayName?: string | null } }) {
+  if (!m.email) return <div className="break-all font-mono text-xs">{m.subjectId}</div>;
+  return (
+    <div className="min-w-0">
+      <div className="truncate font-medium">{m.displayName || m.email}</div>
+      {m.displayName && <div className="truncate text-xs text-muted-foreground">{m.email}</div>}
+      <div className="break-all font-mono text-[10px] text-muted-foreground">{m.subjectId}</div>
     </div>
   );
 }
