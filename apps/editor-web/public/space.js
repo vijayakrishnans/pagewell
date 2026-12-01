@@ -69,10 +69,20 @@ export async function startSpace({ token, say, openBytes, automation }) {
 
   // Time read (PW-97): seconds the open document is on screen in a visible tab, sent every half
   // minute, when the tab is hidden or closed, and when another document opens.
-  const clock = readingClock((documentId, seconds) =>
-    fetch(`${base}/time`, { method: "POST", keepalive: true, headers: { ...headers(), "content-type": "application/json" }, body: JSON.stringify({ documentId, pages: [{ page: 0, seconds }] }) }).catch(() => undefined),
+  const clock = readingClock((documentId, pages) =>
+    fetch(`${base}/time`, { method: "POST", keepalive: true, headers: { ...headers(), "content-type": "application/json" }, body: JSON.stringify({ documentId, pages }) }).catch(() => undefined),
   );
   setInterval(() => clock.flush(), READ_REPORT_MS);
+  // Which page is showing (PW-115), where the engine can say (bridge PW-114); else page 0.
+  const editor = window.pagewell?.editor;
+  const checkPage = () =>
+    typeof editor?.viewState === "function"
+      ? editor
+          .viewState()
+          .then((v) => clock.page(v?.page ?? 0))
+          .catch(() => undefined)
+      : Promise.resolve();
+  if (typeof editor?.viewState === "function") setInterval(() => void checkPage(), PAGE_CHECK_MS);
   document.addEventListener("visibilitychange", () => clock.visibility(document.visibilityState === "visible"));
   addEventListener("pagehide", () => clock.flush());
 
@@ -100,6 +110,7 @@ export async function startSpace({ token, say, openBytes, automation }) {
     }
     current = doc.id;
     clock.switchTo(doc.id);
+    await checkPage(); // its page from the start, not after the next check
     for (const b of list.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.doc === doc.id));
     say(`${doc.name} — view only`);
   }
@@ -165,26 +176,37 @@ export async function startSpace({ token, say, openBytes, automation }) {
 
 /** How often the space page reports time read (PW-97); the server takes at most a minute per report. */
 export const READ_REPORT_MS = 30_000;
+/** How often the space page asks the editor which page is showing (PW-115). */
+export const PAGE_CHECK_MS = 2_000;
 
 /**
- * Seconds a document is read (PW-97): counted only while a document is open and the tab visible.
- * `send(documentId, seconds)` gets whole seconds, at most 60 at a time (a longer gap, such as a
- * sleeping laptop, is not counted beyond that).
+ * Seconds a document is read (PW-97), per page (PW-115): counted only while a document is open and
+ * the tab visible, on the page `page()` last named (0: not known, an engine without viewState).
+ * `send(documentId, [{page, seconds}])` gets whole seconds, at most 60 in all and 20 pages at a
+ * time (a longer gap, such as a sleeping laptop, is not counted beyond that).
  */
 export function readingClock(send, now = () => Date.now(), visibleAtStart = typeof document === "undefined" || document.visibilityState === "visible") {
   let doc = null;
+  let page = 0;
   let visible = visibleAtStart;
   let since = null;
-  let pending = 0;
+  let pending = new Map();
   const take = () => {
-    if (doc && since !== null) pending += Math.max(0, now() - since) / 1000;
+    if (doc && since !== null) pending.set(page, (pending.get(page) ?? 0) + Math.max(0, now() - since) / 1000);
     since = doc && visible ? now() : null;
   };
   const flush = () => {
     take();
-    const seconds = Math.min(60, Math.floor(pending));
-    if (doc && seconds >= 1) send(doc, seconds);
-    pending = pending > 60 ? 0 : pending - Math.floor(pending);
+    const total = [...pending.values()].reduce((n, s) => n + s, 0);
+    const scale = total > 60 ? 60 / total : 1;
+    const pages = [...pending.entries()]
+      .map(([p, s]) => ({ page: p, seconds: Math.floor(s * scale) }))
+      .filter((e) => e.seconds >= 1)
+      .sort((a, b) => b.seconds - a.seconds || a.page - b.page)
+      .slice(0, 20);
+    if (doc && pages.length) send(doc, pages);
+    // Keep the part-seconds for next time; a gap longer than a report is dropped.
+    pending = total > 60 ? new Map() : new Map([...pending.entries()].map(([p, s]) => [p, s - Math.floor(s)]).filter(([, s]) => s > 0));
   };
   return {
     flush,
@@ -192,8 +214,15 @@ export function readingClock(send, now = () => Date.now(), visibleAtStart = type
       if (id === doc) return;
       flush();
       doc = id;
-      pending = 0;
+      page = 0;
+      pending = new Map();
       since = visible ? now() : null;
+    },
+    page(p) {
+      const next = Number.isInteger(p) && p >= 0 && p <= 100_000 ? p : 0;
+      if (next === page) return;
+      take();
+      page = next;
     },
     visibility(isVisible) {
       if (!isVisible) flush();

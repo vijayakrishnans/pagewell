@@ -20,10 +20,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Split in the editor UI as a runner job — PW-71: the Split button beside Print (every N pages, beside it in the drive)
 - [x] ~~Merge in the editor~~ — decided 2026-12-01: merge stays in the console. It names other documents, which the editor's one-document token must not (PW-69); the console's Run a tool → Merge with… covers it
 - [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
-- [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;
-      comments and signature fields placed by clicking on the page (G, upstream) — the bridge has
-      goToPage, findText and viewState (PW-114, through the engine's control channel); the editor
-      uses them once the new bundle is pinned (PW-115). Clicking to place stays open
+- [x] An engine host hook to go to a page and select text — PW-114 (bridge goToPage, findText, viewState) and PW-115 (citations go to their page and highlight the quote in the editor; spaces count time per page)
+- [ ] Comments and signature fields placed by clicking on the page (G, upstream: needs a click-to-place hook)
 - [x] Undo of any assistant step, not only the latest — PW-98 (step back and make the later steps again; no snapshots needed)
 
 ## Drive and sharing
@@ -59,7 +57,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
 - [x] Admins listing and closing every space in the org — PW-82
 - [x] View analytics: time on each document — PW-97 (space page reports seconds read; console shows per document and visitor)
-- [ ] View analytics per page: needs the engine host hook that reports the page showing (N)
+- [x] View analytics per page — PW-115 (the space page asks the editor which page shows)
 - [x] Edit a space's documents from its page (add/remove) — PW-81
 - [x] Use bridge `replace()` for the share-link folder viewer too — PW-92: Other documents… switches in place
 
