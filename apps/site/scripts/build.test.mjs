@@ -61,3 +61,24 @@ test("the built site: filled pages, live internal links, no scripts or inline st
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test("the sitemap, robots.txt, the social card and each page's Open Graph tags (PW-88)", () => {
+  const out = mkdtempSync(join(tmpdir(), "pagewell-site-"));
+  try {
+    const built = build(out);
+    const xml = readFileSync(join(out, "sitemap.xml"), "utf8");
+    const locs = [...xml.matchAll(/<loc>__SITE__([^<]*)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(locs, built.filter((p) => p !== "/404"));
+    assert.match(readFileSync(join(out, "robots.txt"), "utf8"), /^Sitemap: __SITE__\/sitemap\.xml$/m);
+    const card = readFileSync(join(out, "social-card.png"));
+    assert.deepEqual([...card.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    assert.deepEqual([card.readUInt32BE(16), card.readUInt32BE(20)], [1200, 630]);
+    const pricing = readFileSync(join(out, "pricing/index.html"), "utf8");
+    assert.match(pricing, /<link rel="canonical" href="__SITE__\/pricing\/">/);
+    assert.match(pricing, /<meta property="og:url" content="__SITE__\/pricing\/">/);
+    assert.match(pricing, /<meta property="og:image" content="__SITE__\/social-card\.png">/);
+    assert.match(pricing, /<meta property="og:title" content="[^"]+">/);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
