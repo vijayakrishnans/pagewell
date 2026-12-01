@@ -8,6 +8,7 @@
  */
 
 import type { EnvelopeInput, EnvelopeStatus, FieldKind, PublicEnvelope, Rect, SignerStatus } from "@saas/contracts/sign";
+import { SIGN_LIMITS } from "@saas/contracts/sign";
 
 export type Spot = "bottom-left" | "bottom-right" | "middle-left" | "top-right";
 export const SPOTS: ReadonlyArray<{ id: Spot; label: string }> = [
@@ -49,12 +50,23 @@ export interface RequestForm {
 const EMAIL = /^[^\s@]{1,200}@[^\s@]{1,200}\.[^\s@]{1,63}$/;
 
 /** The envelope to create for one document, or what is wrong with the form. */
-export function envelopeRequest(documentId: string, pageCount: number | null, form: RequestForm): { ok: true; request: EnvelopeInput } | { ok: false; error: string } {
+/**
+ * The envelope for the form. `also` are more documents in the same envelope (PW-87): every signer
+ * signs each of them too, on its last page, in the spot chosen for the first document.
+ */
+export function envelopeRequest(
+  documentId: string,
+  pageCount: number | null,
+  form: RequestForm,
+  also: Array<{ documentId: string; pageCount: number | null }> = [],
+): { ok: true; request: EnvelopeInput } | { ok: false; error: string } {
   const title = form.title.trim();
   if (!title || title.length > 200) return { ok: false, error: "Give it a title (up to 200 characters)." };
   if (form.message.length > 2000) return { ok: false, error: "The message can be up to 2000 characters." };
   if (form.signers.length === 0) return { ok: false, error: "Add at least one signer." };
   if (form.signers.length > 20) return { ok: false, error: "At most 20 signers." };
+  const extra = also.filter((d, i) => d.documentId !== documentId && also.findIndex((x) => x.documentId === d.documentId) === i);
+  if (1 + extra.length > SIGN_LIMITS.documents) return { ok: false, error: `At most ${SIGN_LIMITS.documents} documents in one request.` };
   const seen = new Set<string>();
   const signers: EnvelopeInput["signers"] = [];
   const fields: EnvelopeInput["fields"] = [];
@@ -71,10 +83,15 @@ export function envelopeRequest(documentId: string, pageCount: number | null, fo
     signers.push({ key, name, email, order: form.orderMode === "sequential" ? i + 1 : 1 });
     fields.push({ signer: key, documentId, page: s.page, rect: spotRect(s.spot, "signature"), kind: "signature" as FieldKind });
     if (s.withDate) fields.push({ signer: key, documentId, page: s.page, rect: spotRect(s.spot, "date"), kind: "date" as FieldKind });
+    for (const d of extra) {
+      const last = d.pageCount ?? 1;
+      fields.push({ signer: key, documentId: d.documentId, page: last, rect: spotRect(s.spot, "signature"), kind: "signature" as FieldKind });
+      if (s.withDate) fields.push({ signer: key, documentId: d.documentId, page: last, rect: spotRect(s.spot, "date"), kind: "date" as FieldKind });
+    }
   }
   return {
     ok: true,
-    request: { title, message: form.message.trim() || null, orderMode: form.orderMode, reminderDays: form.reminderDays, documents: [{ documentId }], signers, fields },
+    request: { title, message: form.message.trim() || null, orderMode: form.orderMode, reminderDays: form.reminderDays, documents: [{ documentId }, ...extra.map((d) => ({ documentId: d.documentId }))], signers, fields },
   };
 }
 
