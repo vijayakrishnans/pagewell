@@ -15,6 +15,11 @@ export interface Models {
   chatModel: string;
   embed(texts: string[]): Promise<number[][]>;
   chat(messages: Array<{ role: "system" | "user"; content: string }>, maxTokens: number): Promise<{ text: string; tokens: number }>;
+  /**
+   * The same answer as `chat`, streamed (PW-94): `onDelta` gets each piece of text as the model
+   * writes it; resolves to the whole text and the tokens used.
+   */
+  chatStream(messages: Array<{ role: "system" | "user"; content: string }>, maxTokens: number, onDelta: (text: string) => void | Promise<void>): Promise<{ text: string; tokens: number }>;
   /** One turn with tools: text, and the tool calls the model asks for (arguments parsed). */
   chatWithTools(messages: unknown[], tools: unknown[], maxTokens: number): Promise<{ text: string; calls: Array<{ id: string | null; name: string; arguments: unknown }>; tokens: number }>;
 }
@@ -66,6 +71,41 @@ export function modelsFor(env: Env): Models {
       if (text === null) throw new ModelError("The answer model answered unexpectedly");
       return { text, tokens: tokensOf(res) };
     },
+    async chatStream(messages, maxTokens, onDelta) {
+      if (!ai) throw new ModelError("AI is not bound");
+      let body: unknown;
+      try {
+        const thinking = env.AI_CHAT_THINKING === "on";
+        body = await ai.run(chatModel, { messages, max_tokens: maxTokens, temperature: 0.1, stream: true, chat_template_kwargs: { enable_thinking: thinking } }, { gateway });
+      } catch {
+        throw new ModelError("The answer model is unavailable");
+      }
+      if (!(body instanceof ReadableStream)) throw new ModelError("The answer model answered unexpectedly");
+      let text = "";
+      let tokens = 0;
+      try {
+        for await (const event of serverSentData(body as ReadableStream<Uint8Array>)) {
+          if (event === "[DONE]") break;
+          let data: Record<string, unknown>;
+          try {
+            data = JSON.parse(event) as Record<string, unknown>;
+          } catch {
+            continue;
+          }
+          // Workers AI's { response } pieces, or chat-completions' { choices: [{ delta: { content } }] }.
+          const choice = (data.choices as Array<{ delta?: { content?: unknown } }> | undefined)?.[0];
+          const piece = typeof data.response === "string" ? data.response : typeof choice?.delta?.content === "string" ? choice.delta.content : "";
+          if (data.usage) tokens = tokensOf(data) || tokens;
+          if (piece) {
+            text += piece;
+            await onDelta(piece);
+          }
+        }
+      } catch {
+        throw new ModelError("The answer model stopped answering");
+      }
+      return { text, tokens };
+    },
     async chatWithTools(messages, tools, maxTokens) {
       if (!ai) throw new ModelError("AI is not bound");
       let res: Record<string, unknown>;
@@ -94,4 +134,35 @@ export function modelsFor(env: Env): Models {
       return { text, calls, tokens: tokensOf(res) };
     },
   };
+}
+
+/** The `data:` payloads of a server-sent-events byte stream, in order. */
+export async function* serverSentData(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let end: number;
+    while ((end = buffer.search(/\r?\n\r?\n/)) >= 0) {
+      const block = buffer.slice(0, end);
+      buffer = buffer.slice(end).replace(/^\r?\n\r?\n/, "");
+      const data = block
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).replace(/^ /, ""))
+        .join("\n");
+      if (data) yield data;
+    }
+    if (done) {
+      const data = buffer
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).replace(/^ /, ""))
+        .join("\n");
+      if (data) yield data;
+      return;
+    }
+  }
 }

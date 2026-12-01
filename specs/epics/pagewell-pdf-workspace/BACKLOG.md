@@ -47,7 +47,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] AI settings page: on/off per org — PW-93 (Settings → AI; the org flag ai.disabled)
 - [ ] AI settings: retention and BYOK provider keys (G)
 - [x] Ask from the console's drive — PW-83: this folder's documents or recent ones, citations open the editor
-- [ ] Streaming answers (G)
+- [x] Streaming answers — PW-94 in the editor (server-sent events)
+- [ ] Streaming answers on the console's drive Ask and in spaces (N)
 - [ ] Faster answers: median 7.3 s; profile the D1 and drive round-trips per ask (N)
 - [ ] A conversation history on the server (G, only if resuming across devices is wanted)
 

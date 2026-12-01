@@ -119,19 +119,76 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
   if (limit !== null && used >= limit) return fail("quota_exceeded", `This organization has used its ${limit} questions for today`, 402, requestId, { limit, used });
 
   const models = modelsFor(env);
-  try {
-    const requestText = textRequester(env, orgPublic, person, requestId);
-    const out = await ask({ orgId, drive: driveFor(env, orgPublic, person, requestId), models, repo: createAiRepository(executor), now, ...(requestText ? { requestText } : {}) }, input);
+  const requestText = textRequester(env, orgPublic, person, requestId);
+  const deps = { orgId, drive: driveFor(env, orgPublic, person, requestId), models, repo: createAiRepository(executor), now, ...(requestText ? { requestText } : {}) };
+  const finish = async (out: Awaited<ReturnType<typeof ask>>): Promise<AskResponse> => {
     await record(executor, orgId, orgPublic, person, requestId, now, { documents: out.documents, sources: out.sources, citations: out.citations.length, tokens: out.tokens, model: models.chatModel });
-    const res: AskResponse = { answer: out.answer, citations: out.citations, withoutText: out.withoutText, usage: { asksToday: used + 1, asksDailyLimit: limit } };
-    return ok(res, requestId);
+    return { answer: out.answer, citations: out.citations, withoutText: out.withoutText, usage: { asksToday: used + 1, asksDailyLimit: limit } };
+  };
+
+  // Streaming (PW-94): asked with Accept: text/event-stream, the answer comes as server-sent events.
+  if ((request.headers.get("accept") ?? "").includes("text/event-stream")) return streamAsk(requestId, (onDelta) => ask(deps, input, onDelta), finish);
+
+  try {
+    return ok(await finish(await ask(deps, input)), requestId);
   } catch (e) {
-    if (e instanceof AskError) return fail(e.code, e.message, e.code === "not_found" ? 404 : 422, requestId);
-    if (e instanceof ModelError) return fail("ai_unavailable", "The assistant is not available right now; try again shortly", 503, requestId);
-    if (e instanceof DriveError) return fail("internal_error", "Service unavailable", 503, requestId);
-    console.error(JSON.stringify({ level: "error", msg: "ask failed", requestId }));
-    return fail("internal_error", "Something went wrong", 500, requestId);
+    return askFailure(e, requestId);
   }
+}
+
+/** The JSON error for a failed ask (the same with or without streaming, before the first piece). */
+function askFailure(e: unknown, requestId: string): Response {
+  if (e instanceof AskError) return fail(e.code, e.message, e.code === "not_found" ? 404 : 422, requestId);
+  if (e instanceof ModelError) return fail("ai_unavailable", "The assistant is not available right now; try again shortly", 503, requestId);
+  if (e instanceof DriveError) return fail("internal_error", "Service unavailable", 503, requestId);
+  console.error(JSON.stringify({ level: "error", msg: "ask failed", requestId }));
+  return fail("internal_error", "Something went wrong", 500, requestId);
+}
+
+/**
+ * An answer as server-sent events (PW-94): `delta` events carry the model's text as it is written
+ * (with its raw [n] markers), then one `done` event carries the whole AskResponse, exactly as the
+ * JSON route returns it; or one `error` event if the model stops midway (nothing is metered then).
+ * Anything refused before the first piece (a missing document, the quota) is the usual JSON error,
+ * and an answer with nothing to stream (no text to search) is the usual JSON answer.
+ */
+async function streamAsk<T>(
+  requestId: string,
+  run: (onDelta: (text: string) => Promise<void>) => Promise<T>,
+  finish: (out: T) => Promise<AskResponse>,
+): Promise<Response> {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const encoder = new TextEncoder();
+  const send = (event: string, data: unknown) => writer.write(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+  let started!: () => void;
+  const firstPiece = new Promise<"streaming">((resolve) => (started = () => resolve("streaming")));
+  const running = run(async (text) => {
+    started();
+    await send("delta", { text });
+  });
+  const first = await Promise.race([running.then((out) => ({ out }), (error: unknown) => ({ error })), firstPiece]);
+  if (first !== "streaming") {
+    void writer.close().catch(() => undefined);
+    if ("error" in first) return askFailure(first.error, requestId);
+    try {
+      return ok(await finish(first.out), requestId);
+    } catch (e) {
+      return askFailure(e, requestId);
+    }
+  }
+  void (async () => {
+    try {
+      await send("done", await finish(await running));
+    } catch (e) {
+      const unavailable = e instanceof ModelError;
+      if (!unavailable) console.error(JSON.stringify({ level: "error", msg: "streamed ask failed", requestId }));
+      await send("error", { code: unavailable ? "ai_unavailable" : "internal_error", message: unavailable ? "The assistant stopped answering; try again shortly" : "Something went wrong" }).catch(() => undefined);
+    } finally {
+      await writer.close().catch(() => undefined);
+    }
+  })();
+  return new Response(readable, { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-request-id": requestId } });
 }
 
 async function agentRoute(env: Env, executor: SqlExecutor, orgId: string, orgPublic: string, person: Person, requestId: string, now: Date, body: unknown): Promise<Response> {

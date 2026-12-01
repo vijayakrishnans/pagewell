@@ -125,7 +125,12 @@ function claimFor(answer: string, n: number): string {
   return answer.slice(before + 1, at);
 }
 
-export async function ask(deps: AskDeps, input: AskInput): Promise<Omit<AskResponse, "usage"> & { tokens: number; sources: number; documents: number }> {
+/**
+ * Answer `input.question` from the documents. With `onDelta` (PW-94), the model's text is passed on
+ * as it is written (raw, with its [n] markers); the result is the same as without it. Everything
+ * that can refuse (a missing document, no text) happens before the first piece.
+ */
+export async function ask(deps: AskDeps, input: AskInput, onDelta?: (text: string) => void | Promise<void>): Promise<Omit<AskResponse, "usage"> & { tokens: number; sources: number; documents: number }> {
   // 1. Which documents: each named one must be readable (any miss is a 404 for the whole ask).
   let docs: DriveDoc[];
   if (input.documentIds) {
@@ -172,13 +177,11 @@ export async function ask(deps: AskDeps, input: AskInput): Promise<Omit<AskRespo
   const sources = ranked.map((r, i) => ({ n: i + 1, chunk: r.c, doc: byUuid.get(r.c.docId)! }));
 
   // 4. The answer, from those sources only.
-  const reply = await deps.models.chat(
-    [
-      { role: "system", content: systemPrompt(input.assistantPrompt ?? null) },
-      { role: "user", content: buildPrompt(input.question, sources.map((s) => ({ n: s.n, name: s.doc.name, page: s.chunk.page, text: s.chunk.text }))) },
-    ],
-    MAX_TOKENS,
-  );
+  const messages: Array<{ role: "system" | "user"; content: string }> = [
+    { role: "system", content: systemPrompt(input.assistantPrompt ?? null) },
+    { role: "user", content: buildPrompt(input.question, sources.map((s) => ({ n: s.n, name: s.doc.name, page: s.chunk.page, text: s.chunk.text }))) },
+  ];
+  const reply = onDelta ? await deps.models.chatStream(messages, MAX_TOKENS, onDelta) : await deps.models.chat(messages, MAX_TOKENS);
   const { text, cited } = parseCitations(reply.text, new Set(sources.map((s) => s.n)));
   const citations: Citation[] = cited.map((n) => {
     const s = sources[n - 1]!;
