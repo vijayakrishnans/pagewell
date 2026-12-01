@@ -248,3 +248,18 @@ describe("the organization's AI switch in spaces (PW-93)", () => {
     expect((await w.guest("GET", `/v1/spaces/${token}/documents/${ids[0]}/content`, { visitor: VISITOR })).status).toBe(200);
   });
 });
+
+describe("a space's answers stream (PW-96)", () => {
+  it("a visitor asking with Accept: text/event-stream gets pieces, then the same cited answer", async () => {
+    const w = setup();
+    const { token } = await spaceWithLink(w);
+    const q = { question: "How much does the Pro plan cost per seat?" };
+    const plain = (await json(await w.guest("POST", `/v1/spaces/${token}/ask`, { visitor: VISITOR, body: q }))).data;
+    const res = await w.guest("POST", `/v1/spaces/${token}/ask`, { visitor: VISITOR, body: q, accept: "text/event-stream" });
+    expect(res.headers.get("content-type")).toMatch(/^text\/event-stream/);
+    const blocks = (await res.text()).split("\n\n").filter(Boolean);
+    const events = blocks.map((b) => ({ event: /^event: (.+)$/m.exec(b)?.[1], data: JSON.parse(/^data: (.+)$/m.exec(b)![1]!) }));
+    expect(events.filter((e) => e.event === "delta").length).toBeGreaterThan(1);
+    expect(events.at(-1)).toEqual({ event: "done", data: plain });
+  });
+});

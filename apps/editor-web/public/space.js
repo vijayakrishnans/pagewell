@@ -4,7 +4,7 @@
 // browser keeps (and may give a name); the owner sees which documents they opened and which
 // pages answers cited, never the questions. Everything shown is text, never HTML.
 
-import { answerNodes, showCitationIn } from "/ask.js";
+import { answerNodes, readAnswerStream, showCitationIn, withoutMarkers } from "/ask.js";
 
 const $ = (id) => document.getElementById(id);
 const API = document.querySelector('meta[name="pagewell-api"]')?.content?.replace(/\/$/, "") ?? "";
@@ -116,15 +116,30 @@ export async function startSpace({ token, say, openBytes, automation }) {
     const item = el("li", { class: "ask-item" }, el("p", { class: "ask-q" }, question), el("p", { class: "muted" }, "Reading the documents…"));
     log.prepend(item);
     try {
-      const r = await fetch(`${base}/ask`, { method: "POST", headers: { ...headers(), "content-type": "application/json" }, body: JSON.stringify({ question }) });
-      const body = await r.json();
-      if (!r.ok) {
-        const code = body?.error?.code;
+      const failed = (code) => {
         const msg = code === "ai_disabled" ? "Questions are turned off for this space." : code === "quota_exceeded" ? "This space has answered all the questions it can today." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Couldn't get an answer.";
         item.replaceChildren(el("p", { class: "ask-q" }, question), el("p", { class: "error", role: "alert" }, msg));
-        return;
+      };
+      // Streamed (PW-96): the words show as they are written; the cited answer replaces them.
+      const r = await fetch(`${base}/ask`, { method: "POST", headers: { ...headers(), "content-type": "application/json", accept: "text/event-stream" }, body: JSON.stringify({ question }) });
+      let data;
+      if (r.ok && (r.headers.get("content-type") ?? "").startsWith("text/event-stream")) {
+        const live = el("p", { class: "ask-a", "aria-busy": "true" });
+        item.replaceChildren(el("p", { class: "ask-q" }, question), live);
+        try {
+          data = await readAnswerStream(r, (soFar) => (live.textContent = withoutMarkers(soFar)));
+        } catch (err) {
+          failed(err?.code);
+          return;
+        }
+      } else {
+        const body = await r.json();
+        if (!r.ok) {
+          failed(body?.error?.code);
+          return;
+        }
+        data = body.data;
       }
-      const data = body.data;
       item.replaceChildren(el("p", { class: "ask-q" }, question), el("p", { class: "ask-a" }, ...answerNodes(data.answer, data.citations, (c) => void showCitation(c))));
       input.value = "";
       if (data.citations[0]) await showCitation(data.citations[0]);

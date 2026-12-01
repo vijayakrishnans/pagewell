@@ -24,3 +24,8 @@ export function askScope(folderDocIds: string[], scope: "folder" | "recent"): st
   if (scope === "recent" || folderDocIds.length === 0) return null;
   return folderDocIds.slice(0, 20);
 }
+
+/** The answer so far without its [n] markers, including one still being written (PW-96). */
+export function withoutMarkers(text: string): string {
+  return text.replace(/\s*\[\d*\]?$/, "").replace(/\s*\[\d+\]/g, "");
+}

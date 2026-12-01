@@ -10,6 +10,7 @@ import { driveFor, DriveError, type Person } from "./drive.js";
 import type { Env } from "./env.js";
 import { fromPublic, generateRequestId } from "./ids.js";
 import { ModelError, modelsFor } from "./model.js";
+import { streamAnswer } from "./stream.js";
 import { asksToday, dailyLimit } from "./quota.js";
 import { isSpacesRoute, spacesRoute } from "./spaces.js";
 import { textRequester } from "./jobs.js";
@@ -127,7 +128,7 @@ export async function route(request: Request, env: Env, now: Date = new Date()):
   };
 
   // Streaming (PW-94): asked with Accept: text/event-stream, the answer comes as server-sent events.
-  if ((request.headers.get("accept") ?? "").includes("text/event-stream")) return streamAsk(requestId, (onDelta) => ask(deps, input, onDelta), finish);
+  if ((request.headers.get("accept") ?? "").includes("text/event-stream")) return streamAnswer(requestId, (onDelta) => ask(deps, input, onDelta), finish, askFailure, ok);
 
   try {
     return ok(await finish(await ask(deps, input)), requestId);
@@ -145,51 +146,6 @@ function askFailure(e: unknown, requestId: string): Response {
   return fail("internal_error", "Something went wrong", 500, requestId);
 }
 
-/**
- * An answer as server-sent events (PW-94): `delta` events carry the model's text as it is written
- * (with its raw [n] markers), then one `done` event carries the whole AskResponse, exactly as the
- * JSON route returns it; or one `error` event if the model stops midway (nothing is metered then).
- * Anything refused before the first piece (a missing document, the quota) is the usual JSON error,
- * and an answer with nothing to stream (no text to search) is the usual JSON answer.
- */
-async function streamAsk<T>(
-  requestId: string,
-  run: (onDelta: (text: string) => Promise<void>) => Promise<T>,
-  finish: (out: T) => Promise<AskResponse>,
-): Promise<Response> {
-  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-  const writer = writable.getWriter();
-  const encoder = new TextEncoder();
-  const send = (event: string, data: unknown) => writer.write(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-  let started!: () => void;
-  const firstPiece = new Promise<"streaming">((resolve) => (started = () => resolve("streaming")));
-  const running = run(async (text) => {
-    started();
-    await send("delta", { text });
-  });
-  const first = await Promise.race([running.then((out) => ({ out }), (error: unknown) => ({ error })), firstPiece]);
-  if (first !== "streaming") {
-    void writer.close().catch(() => undefined);
-    if ("error" in first) return askFailure(first.error, requestId);
-    try {
-      return ok(await finish(first.out), requestId);
-    } catch (e) {
-      return askFailure(e, requestId);
-    }
-  }
-  void (async () => {
-    try {
-      await send("done", await finish(await running));
-    } catch (e) {
-      const unavailable = e instanceof ModelError;
-      if (!unavailable) console.error(JSON.stringify({ level: "error", msg: "streamed ask failed", requestId }));
-      await send("error", { code: unavailable ? "ai_unavailable" : "internal_error", message: unavailable ? "The assistant stopped answering; try again shortly" : "Something went wrong" }).catch(() => undefined);
-    } finally {
-      await writer.close().catch(() => undefined);
-    }
-  })();
-  return new Response(readable, { status: 200, headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", "x-request-id": requestId } });
-}
 
 async function agentRoute(env: Env, executor: SqlExecutor, orgId: string, orgPublic: string, person: Person, requestId: string, now: Date, body: unknown): Promise<Response> {
   const b = body as { documentId?: unknown; messages?: unknown; context?: { pageCount?: unknown; hasForm?: unknown } } | null;

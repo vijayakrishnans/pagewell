@@ -864,7 +864,12 @@ test("space: a visitor sees the documents, asks, and a citation opens the cited 
     }
     if (path === "/ask") {
       seen.asks.push(JSON.parse(req.postData() ?? "{}"));
-      return route.fulfill({ status: 200, contentType: "application/json", headers: spaceCors(req), body: JSON.stringify({ data: { answer: "It is on page two of the security document [1].", citations: [{ n: 1, documentId: D2, documentName: "Security.pdf", version: 1, page: 2, quote: "Page 2 of 3" }] } }) });
+      seen.accepts = [...(seen.accepts ?? []), req.headers()["accept"]];
+      const answer = { answer: "It is on page two of the security document [1].", citations: [{ n: 1, documentId: D2, documentName: "Security.pdf", version: 1, page: 2, quote: "Page 2 of 3" }] };
+      // Streamed (PW-96): pieces, then the cited answer.
+      const ev = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+      const body = ev("delta", { text: "It is on page two " }) + ev("delta", { text: "of the security document [1]." }) + ev("done", answer);
+      return route.fulfill({ status: 200, contentType: "text/event-stream; charset=utf-8", headers: spaceCors(req), body });
     }
     return route.fulfill({ status: 404, headers: spaceCors(req), body: "{}" });
   });
@@ -886,6 +891,7 @@ test("space: a visitor sees the documents, asks, and a citation opens the cited 
   const frame = page.locator('#space-preview .ask-page[data-page="2"]');
   await expect(frame.locator(".ask-mark").first()).toBeVisible();
   expect(seen.asks).toEqual([{ question: "Where is the security page?" }]);
+  expect(seen.accepts).toEqual(["text/event-stream"]);
   expect(seen.opened).toEqual([D1, D2]);
   // The visitor's id and name go with each request; no session or token ever does.
   const visitors = new Set(seen.headers.map((h) => h["x-pagewell-visitor"]));

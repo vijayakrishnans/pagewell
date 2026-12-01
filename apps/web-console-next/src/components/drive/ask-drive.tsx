@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSession } from "@/lib/session";
 import { wrap } from "@/lib/api";
-import { answerParts, askScope } from "@/lib/ask";
+import { answerParts, askScope, withoutMarkers } from "@/lib/ask";
 import { useOpenInEditor } from "./open-in-editor";
 
 /**
@@ -25,6 +25,8 @@ export function AskDrive({ orgId, folderDocIds }: { orgId: string; folderDocIds:
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<AskResponse | null>(null);
+  // The answer so far while it streams in (PW-96); the cited answer replaces it.
+  const [live, setLive] = React.useState<string | null>(null);
 
   const ask = async () => {
     const q = question.trim();
@@ -32,8 +34,11 @@ export function AskDrive({ orgId, folderDocIds }: { orgId: string; folderDocIds:
     setBusy(true);
     setError(null);
     const ids = askScope(folderDocIds, scope);
-    const r = await wrap(() => client.ai.ask(orgId, ids ? { question: q, documentIds: ids } : { question: q }));
+    setResult(null);
+    setLive("");
+    const r = await wrap(() => client.ai.askStream(orgId, ids ? { question: q, documentIds: ids } : { question: q }, (soFar) => setLive(soFar)));
     setBusy(false);
+    setLive(null);
     if (!r.ok) {
       setError(r.error.code === "quota_exceeded" ? "Your organization has used today's questions." : r.error.code === "ai_unavailable" ? "The assistant isn't available right now; try again shortly." : r.error.message);
       return;
@@ -95,6 +100,11 @@ export function AskDrive({ orgId, folderDocIds }: { orgId: string; folderDocIds:
         {error && (
           <p className="text-destructive" role="alert">
             {error}
+          </p>
+        )}
+        {live !== null && !result && (
+          <p className="whitespace-pre-wrap leading-relaxed text-muted-foreground" aria-busy="true" data-testid="ask-live">
+            {withoutMarkers(live)}
           </p>
         )}
         {result && (
