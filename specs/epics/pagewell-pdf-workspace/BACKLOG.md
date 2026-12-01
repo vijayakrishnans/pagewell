@@ -79,7 +79,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [ ] Console CSP without `unsafe-inline` (nonce middleware) (G)
-- [ ] zod 4 migration (advisory) (G)
+- [x] zod 4 migration (advisory) — PW-85
 
 ## Done (moved here when finished)
 - [x] Golden eval ≥ 90% citation correctness (PW-40)

@@ -1,0 +1,16 @@
+# Task PW-85 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-85
+spec:
+  goal: "The console runs on zod 4, closing the zod 3 advisory on oversized collections."
+  affects:
+    - default/pagewell/web-console-next
+    - apps/web-console-next/**
+    - pnpm-lock.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "zod 4.6.7 and @hookform/resolvers 5 in the console; typecheck, lint, tests and the console build pass"
+  gates: []
