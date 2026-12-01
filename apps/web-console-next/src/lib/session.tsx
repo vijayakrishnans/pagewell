@@ -9,7 +9,7 @@ import {
   createClient,
   type ApiTarget,
 } from "./api";
-import { appConfig } from "./app-config";
+import { appConfig, type AppConfig } from "./app-config";
 
 // Keys are built per call, not at import: the storage prefix is runtime config
 // (saas-console-artifact CA1), installed by <AppConfigProvider> before any of
@@ -45,14 +45,21 @@ interface SessionCtx {
 
 const Ctx = React.createContext<SessionCtx | null>(null);
 
-export function SessionProvider({ children }: { children: React.ReactNode }) {
+/**
+ * `config` is the one the root layout resolved for this request (PW-102). Server rendering reads
+ * it from here, not from module state: client components render on the server in a module graph
+ * that never saw the request's host, so a locked deploy rendered "target: stage" there and
+ * "locked to stage" in the browser (React error 418 on every page).
+ */
+export function SessionProvider({ config, children }: { config?: AppConfig | undefined; children: React.ReactNode }) {
+  const cfg = config ?? appConfig();
   // Read persisted session synchronously in the initializer (client only). This
   // means the token is already present on the *first* client render, so the auth
   // guard never observes a false `null` and bounces an authenticated user to
   // /login on a hard refresh or deep link. SSR returns null and the shell gates
   // on `ready` (set in an effect), so the committed markup stays consistent.
   const [target, setTargetState] = React.useState<ApiTarget>(() => {
-    const targets = apiTargets();
+    const targets = apiTargets(cfg);
     if (typeof window === "undefined") return targets[0]!;
     try {
       const saved = window.localStorage.getItem(targetKey());
@@ -95,11 +102,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       token,
       setToken,
       setTarget,
-      availableTargets: apiTargets(),
-      isLocked: isLocked(),
-      deployEnv: deployEnv(),
+      availableTargets: apiTargets(cfg),
+      isLocked: isLocked(cfg),
+      deployEnv: deployEnv(cfg),
     }),
-    [client, target, token, setToken, setTarget],
+    [client, target, token, setToken, setTarget, cfg],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

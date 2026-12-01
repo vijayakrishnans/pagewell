@@ -59,7 +59,7 @@ export function Providers({ config, nonce, children }: { config: AppConfig; nonc
     <NextThemesProvider attribute="class" defaultTheme="dark" enableSystem={false} {...(nonce ? { nonce } : {})}>
       <QueryClientProvider client={queryClient}>
         <QueryClientCtx.Provider value={queryClient}>
-          <SessionProvider>
+          <SessionProvider config={config}>
             <CacheResetOnAuthChange />
             <ToastProvider>
               <TooltipProvider delayDuration={200}>
