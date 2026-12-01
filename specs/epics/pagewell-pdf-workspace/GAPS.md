@@ -73,7 +73,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Several documents per request from the console | closed (PW-87) | — | — | Request signatures… → Also include other documents (up to 9 more); every signer signs the last page of each, in the spot chosen for the first | Done 2026-12-01 |
 | Signing page on its own `sign.` domain | differently | No custom domain yet | `sign.<domain>/s/…` | The editor's origin `/s/<token>` (D26) | With the custom domain |
 | Admins seeing every envelope | closed (PW-82) | — | — | `GET /envelopes?all=1` for owners and admins (policy `organization.settings.update`): who sent it, status and progress, never the signers' filled-in fields; the console's Envelopes page lists them | Done 2026-12-01 |
-| A retried completion can upload twice | partial | The upload and the status change are two steps | Exactly one sealed document per envelope after a crash between them | Rare (a crash in that gap); the envelope records the first, a second copy is harmless | Later |
+| A retried completion can upload twice | closed (PW-104) | — | — | The sealed PDF is uploaded with the upload key `sign-envelope:<env>`; files-worker makes a document once per org, uploader and key, so a retry gets the first one back | Done 2026-12-01 |
 | Timestamp (PAdES B-T) | not done | Needs a timestamp authority | A trusted time in the signature | Signing time is the server's clock, as the signature says | Later |
 
 ## Remote MCP (PW7)
@@ -138,7 +138,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
 | Signer code brute force | closed (PW-57) | The per-code count reset with each code | — | Atomic tries; 10 wrong and 10 sent per link | Done |
-| MCP self-confirmation | closed (PW-58) | The token went back to the agent | — | A person approves in the console; the agent's token waits until then. MCP elicitation, when clients support it, could show the same in the app | Done |
+| MCP self-confirmation | closed (PW-58) | The token went back to the agent | — | A person approves in the console; the agent's token waits until then. MCP elicitation was considered and declined by the owner (2026-12-01): approval stays outside the agent's own client | Done |
 | Lower findings 3–10 | partial (PW-60) | Found in the review | #4 idempotency scope, #5 room sockets after revocation, #8 share re-check, #10 log settings | #3, #6, #7, #8 (expiry), #9 fixed in PW-60 | BACKLOG |
 
 ## Outside the code

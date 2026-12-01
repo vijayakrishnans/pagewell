@@ -392,3 +392,42 @@ describe("cross-org isolation", () => {
     expect([...w.bucket.objects.keys()].every((k) => k.startsWith(`org/${ORG_A}/`) || k.startsWith(`org/${ORG_B}/`))).toBe(true);
   });
 });
+
+describe("upload keys (PW-104)", () => {
+  const put = (w: World, key: string | null, user = ALICE, name = "Signed.pdf") =>
+    w.request("POST", `${A}/documents?name=${name}`, { user, body: fixturePdf(1, name), headers: { "content-type": "application/pdf", ...(key ? { "x-pagewell-upload-key": key } : {}) } });
+
+  it("the same uploader and key make one document; again returns it (200), not a copy", async () => {
+    const w = setup();
+    const first = await put(w, "sign-envelope:env_1111");
+    expect(first.status).toBe(201);
+    const id = (await json(first)).data.document.id;
+    const again = await put(w, "sign-envelope:env_1111");
+    expect(again.status).toBe(200);
+    expect((await json(again)).data).toMatchObject({ document: { id }, replayed: true });
+    const listed = (await json(await w.request("GET", `${A}/documents`, { user: ALICE }))).data.documents;
+    expect(listed.filter((d: { name: string }) => d.name === "Signed.pdf")).toHaveLength(1);
+    // Without a key, or with another key, uploads are new documents as before.
+    expect((await put(w, null)).status).toBe(201);
+    expect((await put(w, "sign-envelope:env_2222")).status).toBe(201);
+  });
+
+  it("is per uploader: someone else's same key makes their own document; a malformed key is refused", async () => {
+    const w = setup();
+    w.directory.add("usr_dddddddddddddddddddddddddddddddd", ORG_A, "builder");
+    const mine = (await json(await put(w, "shared-key-123"))).data.document.id;
+    const theirs = await put(w, "shared-key-123", "usr_dddddddddddddddddddddddddddddddd");
+    expect(theirs.status).toBe(201);
+    expect((await json(theirs)).data.document.id).not.toBe(mine);
+    for (const bad of ["short", "has space here", "x".repeat(129), "semi;colon-key"]) expect((await put(w, bad)).status).toBe(422);
+  });
+
+  it("after its document is deleted, the key makes a new one", async () => {
+    const w = setup();
+    const id = (await json(await put(w, "key-for-trash"))).data.document.id;
+    expect((await w.request("DELETE", `${A}/documents/${id}`, { user: ALICE })).status).toBeLessThan(300);
+    const again = await put(w, "key-for-trash");
+    expect(again.status).toBe(201);
+    expect((await json(again)).data.document.id).not.toBe(id);
+  });
+});
