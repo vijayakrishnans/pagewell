@@ -1,0 +1,24 @@
+# Task PW-104 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-104
+spec:
+  goal: "An envelope has exactly one sealed document, even when completion is retried after a crash between the upload and marking it complete."
+  affects:
+    - default/pagewell/db
+    - default/pagewell/files-worker
+    - default/pagewell/files-worker-tests
+    - default/pagewell/sign-worker
+    - default/pagewell/sign-worker-tests
+    - packages/db/src/**
+    - apps/files-worker/src/**
+    - apps/sign-worker/src/**
+    - tests/files-worker/**
+    - tests/sign-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "POST /documents with x-pagewell-upload-key makes one document per org, uploader and key; again returns it (200); a deleted one is replaced; a malformed key is 422"
+    - "sign completion uploads with its envelope's key; a retried completion reuses the first sealed PDF; tests cover both"
+  gates: []

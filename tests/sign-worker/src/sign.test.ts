@@ -195,6 +195,30 @@ describe("signing", () => {
   });
 });
 
+describe("one sealed document per envelope (PW-104)", () => {
+  it("a completion retried after a crash between the upload and marking it complete reuses the first sealed PDF", async () => {
+    const w = setup();
+    const { env, links, ann, ben } = await draftAndSend(w);
+    for (const s of [ann, ben]) {
+      const tok = links[s.id]!;
+      await verify(w, tok);
+      const f = (await json(await w.signer("GET", tok))).data.session.fields.find((x: { kind: string }) => x.kind === "signature");
+      await w.signer("POST", tok, "/submit", { consent: true, values: [{ fieldId: f.id, text: s.name }] });
+    }
+    const first = (await json(await w.request("GET", `${A}/envelopes/${env.id}`, { user: ALICE, email: AE }))).data.envelope;
+    expect(first.status).toBe("completed");
+    // The crash: the sealed PDF was uploaded, but the envelope never left completing.
+    w.files.db.prepare(`UPDATE sign_envelopes SET status = 'completing', completed_doc_id = NULL, completed_version = NULL, finished_at = NULL`).run();
+    w.advance(6 * 60_000);
+    expect(await w.housekeeping()).toMatchObject({ completed: 1 });
+    const again = (await json(await w.request("GET", `${A}/envelopes/${env.id}`, { user: ALICE, email: AE }))).data.envelope;
+    expect(again.status).toBe("completed");
+    expect(again.completedDocumentId).toBe(first.completedDocumentId);
+    const docs = (await json(await w.files.request("GET", `${A}/documents`, { user: ALICE }))).data.documents as Array<{ name: string }>;
+    expect(docs.filter((d) => d.name.endsWith("(signed).pdf"))).toHaveLength(1);
+  });
+});
+
 describe("email codes cannot be guessed (PW-57)", () => {
   it("ten wrong codes lock the link; no more codes are sent until the sender resends it", async () => {
     const w = setup();

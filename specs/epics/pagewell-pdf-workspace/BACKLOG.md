@@ -34,7 +34,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## E-sign
 - [x] Several documents per signature request from the console — PW-87: Also include other documents; each signer signs the last page of each
 - [x] Admins listing every envelope in the org — PW-82 (who sent it, status, progress; no filled-in fields)
-- [ ] Exactly one sealed document per envelope after a crash mid-completion (G)
+- [x] Exactly one sealed document per envelope after a crash mid-completion — PW-104 (upload keys in files-worker; the envelope's key)
 - [ ] A trusted (CA/AATL) signing certificate and a timestamp (PAdES B-T) (G)
 
 ## MCP and agents
@@ -73,7 +73,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Jobs latency: one runner instance per org (warm for 30 s after a job) and jobs start from /start, not an alarm — PW-99
 - [x] Jobs after PW-99 on stage: jobs-stage 22/22 with the per-org runner (per-job timings not yet printed by the script)
 - [ ] jobs-stage: print each job's time, to compare with the ~8 s before PW-99 (N)
-- [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
+- [x] ~~MCP: approval through MCP elicitation~~ — decided 2026-12-01 by the owner: not done. Approvals stay in the console, so an agent's own client can never approve its call
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
 - [x] Live rooms: drop a revoked person at once — PW-74: a grant, role, move or trash change on a document re-checks its room immediately (org-wide changes still wait for the 5-minute round)

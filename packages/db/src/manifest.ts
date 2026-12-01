@@ -345,5 +345,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell spaces (PW-97) — seconds each visitor spent on each page of each document",
     },
+    {
+      id: "305_files_upload_keys",
+      context: "files",
+      path: "305_files_upload_keys/up.sql",
+      checksum:
+        "85bcebdf286b2328d9f5064cb8e35e6d41f6c8a8047b75e60ec1c103d91d1be1",
+      description:
+        "Pagewell drive (PW-104) — an upload key makes its document once; a retry returns it",
+    },
   ],
 };

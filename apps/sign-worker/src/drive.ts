@@ -28,7 +28,8 @@ export interface Drive {
   /** One version's bytes (the current one when `version` is null), and which version it was. */
   content(docId: string, version: number | null): Promise<{ bytes: Uint8Array<ArrayBuffer>; version: number }>;
   /** A new document in the sender's drive (top level). */
-  upload(name: string, bytes: Uint8Array<ArrayBuffer>, pageCount: number | null): Promise<{ id: string; version: number }>;
+  /** `uploadKey` (PW-104): the same key again returns the document it made, not a copy. */
+  upload(name: string, bytes: Uint8Array<ArrayBuffer>, pageCount: number | null, uploadKey?: string): Promise<{ id: string; version: number }>;
   /** A view-and-download link to a document, for signers (who have no account). */
   link(docId: string, expiresAt: Date): Promise<string>;
 }
@@ -74,10 +75,10 @@ export function driveFor(env: Env, orgPublicId: string, actor: Actor, requestId:
       const v = Number(res.headers.get("x-pagewell-version"));
       return { bytes: new Uint8Array(await res.arrayBuffer()), version: Number.isInteger(v) && v > 0 ? v : (version ?? 1) };
     },
-    async upload(name, bytes, pageCount) {
+    async upload(name, bytes, pageCount, uploadKey) {
       const res = await call(`/documents?name=${encodeURIComponent(name)}`, {
         method: "POST",
-        headers: { "content-type": "application/pdf", ...(pageCount ? { "x-pagewell-page-count": String(pageCount) } : {}) },
+        headers: { "content-type": "application/pdf", ...(pageCount ? { "x-pagewell-page-count": String(pageCount) } : {}), ...(uploadKey ? { "x-pagewell-upload-key": uploadKey } : {}) },
         body: bytes,
       });
       const data = ((await res.json()) as { data: { document: PublicDocument } }).data;
