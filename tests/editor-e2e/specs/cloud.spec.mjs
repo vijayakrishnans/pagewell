@@ -306,6 +306,32 @@ test("Split refuses a page count that is not a whole number, and asks nothing of
   expect(jobs.created).toEqual([]);
 });
 
+// ---- Editor token renewal (PW-91): the tab renews its own token, in place ----
+
+test("the editor renews its token and uses the new one from then on", async ({ context, page }) => {
+  const drive = await fakeDrive(context);
+  const renewals = [];
+  const NEW = "pwe_" + "b".repeat(64);
+  await context.route(`${API}/v1/auth/editor-tokens/renew`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    renewals.push(req.headers()["authorization"]);
+    return route.fulfill(json(req, { data: { token: NEW, expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString() } }, 201));
+  });
+  await page.clock.install();
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.cloud, null, { timeout: 150_000 });
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => renewals.length, { timeout: 20_000 }).toBe(1);
+  expect(renewals[0]).toBe(`Bearer ${TOKEN}`);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("pagewell.session")).token)).toBe(NEW);
+  // The next call to the drive carries the new token, and only it.
+  drive.auth.clear();
+  await page.evaluate((doc) => window.pagewell.cloud.api(`/documents/${doc}`).catch(() => undefined), DOC);
+  expect([...drive.auth]).toEqual([`Bearer ${NEW}`]);
+});
+
 test("Print is only offered for drive documents", async ({ page }) => {
   await page.goto("/edit/local");
   await page.waitForFunction(() => window.pagewell?.editor, null, { timeout: 150_000 });

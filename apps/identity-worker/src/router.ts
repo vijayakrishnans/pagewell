@@ -5,7 +5,7 @@ import { handleLoginComplete } from "./handlers/login-complete.js";
 import { handleSession } from "./handlers/session.js";
 import { handleResolveBearer } from "./handlers/resolve-bearer.js";
 import { handleLogout } from "./handlers/logout.js";
-import { handleEditorToken } from "./handlers/editor-token.js";
+import { handleRenewEditorToken, handleEditorToken } from "./handlers/editor-token.js";
 import { handleSecurityEvents } from "./handlers/security-events.js";
 import { handleProfile } from "./handlers/profile.js";
 import { handleOAuthProviders } from "./handlers/oauth-providers.js";
@@ -58,6 +58,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
       return handleResolveBearer(request, env, requestId);
     }
 
+    if (url.pathname === "/v1/auth/editor-tokens/renew") {
+      if (request.method !== "POST") return methodNotAllowed(requestId);
+      return handleRenewEditorToken(request, env, requestId);
+    }
     // Internal (PW-89): names and emails for user ids, asked by api-edge for an authorized members list.
     if (url.pathname === "/v1/internal/users/lookup") {
       return handleUsersLookup(request, env, requestId);

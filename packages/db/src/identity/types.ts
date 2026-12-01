@@ -264,6 +264,8 @@ export interface IdentityRepository {
    * none or its session is revoked; `expired` when the token or its session has expired.
    */
   getEditorTokenWithUserByTokenHash(tokenHash: string): Promise<IdentityResult<{ token: EditorToken; session: Session; user: User }>>;
+  /** End an editor token by `at` (renewal retires the token it replaced, PW-91). Never extends one. */
+  expireEditorToken(id: string, at: Date): Promise<IdentityResult<void>>;
 
   recordSecurityEvent(input: CreateSecurityEventInput): Promise<IdentityResult<SecurityEvent>>;
   querySecurityEventsByUser(params: SecurityEventPageQueryParams): Promise<IdentityResult<SecurityEventPagedResult>>;
