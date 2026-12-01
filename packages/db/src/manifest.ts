@@ -336,5 +336,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell MCP OAuth (PW11, PW-60) — a code remembers its grant, so reusing it ends the grant",
     },
+    {
+      id: "304_spaces_view_time",
+      context: "spaces",
+      path: "304_spaces_view_time/up.sql",
+      checksum:
+        "6cb3b83dfdfd6e491d25a6aab6ea23ccd84625645f77d82e618c439fe85d37cf",
+      description:
+        "Pagewell spaces (PW-97) — seconds each visitor spent on each page of each document",
+    },
   ],
 };

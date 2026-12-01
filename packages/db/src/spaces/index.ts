@@ -51,7 +51,11 @@ export interface SpacesRepository {
   byToken(tokenHash: string, now: Date): Promise<{ link: SpaceLink; space: Space } | null>;
   addView(v: Omit<SpaceView, "at"> & { orgId: string; spaceId: string; at: Date }): Promise<void>;
   views(orgId: string, spaceId: string, limit: number): Promise<SpaceView[]>;
-  /** Visitor questions this space answered since `since`. */
+  /** Add seconds a visitor spent on pages of a document (PW-97). */
+  addViewTime(v: { orgId: string; spaceId: string; visitorId: string; visitorName: string | null; docId: string; pages: Array<{ page: number; seconds: number }>; at: Date }): Promise<void>;
+  /** Time on each page, per visitor and document (PW-97). */
+  viewTime(orgId: string, spaceId: string): Promise<Array<{ visitorId: string; visitorName: string | null; docId: string; page: number; seconds: number; updatedAt: Date }>>;
+    /** Visitor questions this space answered since `since`. */
   askedSince(orgId: string, spaceId: string, since: Date): Promise<number>;
 }
 
@@ -175,6 +179,25 @@ export function createSpacesRepository(executor: SqlExecutor): SpacesRepository 
     async askedSince(orgId, spaceId, since) {
       const r = await rows(`SELECT COUNT(*) AS n FROM spaces_views WHERE org_id = $1 AND space_id = $2 AND kind = 'asked' AND at >= $3`, [orgId, spaceId, since.toISOString()]);
       return Number(r[0]?.n ?? 0);
+    },
+    async addViewTime(v) {
+      for (const p of v.pages) {
+        await rows(
+          `INSERT INTO spaces_view_time (org_id, space_id, visitor_id, visitor_name, doc_id, page, seconds, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (space_id, visitor_id, doc_id, page) DO UPDATE SET seconds = seconds + excluded.seconds, visitor_name = COALESCE(excluded.visitor_name, visitor_name), updated_at = excluded.updated_at`,
+          [v.orgId, v.spaceId, v.visitorId, v.visitorName, v.docId, p.page, p.seconds, v.at.toISOString()],
+        );
+      }
+    },
+    async viewTime(orgId, spaceId) {
+      return (await rows(`SELECT * FROM spaces_view_time WHERE org_id = $1 AND space_id = $2 ORDER BY doc_id, page, visitor_id LIMIT 5000`, [orgId, spaceId])).map((r) => ({
+        visitorId: String(r.visitor_id),
+        visitorName: r.visitor_name === null ? null : String(r.visitor_name),
+        docId: String(r.doc_id),
+        page: Number(r.page),
+        seconds: Number(r.seconds),
+        updatedAt: new Date(String(r.updated_at)),
+      }));
     },
     async views(orgId, spaceId, limit) {
       return (await rows(`SELECT * FROM spaces_views WHERE org_id = $1 AND space_id = $2 ORDER BY at DESC, id DESC LIMIT $3`, [orgId, spaceId, limit])).map((r) => ({

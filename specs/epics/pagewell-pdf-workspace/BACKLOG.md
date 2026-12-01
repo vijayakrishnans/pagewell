@@ -55,7 +55,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Spaces
 - [ ] Optional email check for visitors (a code, like signing) when an owner wants to know who looked (G)
 - [x] Admins listing and closing every space in the org — PW-82
-- [ ] View analytics: time on each document and page, not only opens (N)
+- [x] View analytics: time on each document — PW-97 (space page reports seconds read; console shows per document and visitor)
+- [ ] View analytics per page: needs the engine host hook that reports the page showing (N)
 - [x] Edit a space's documents from its page (add/remove) — PW-81
 - [x] Use bridge `replace()` for the share-link folder viewer too — PW-92: Other documents… switches in place
 

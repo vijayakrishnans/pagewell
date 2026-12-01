@@ -845,6 +845,30 @@ test("assistant: requesting a signature asks first, then sends the saved documen
 
 // ---- Spaces (PW10): a visitor's page, no account ----
 
+test("readingClock counts only a visible, open document, at most a minute per report (PW-97)", async ({ page }) => {
+  await page.goto(`/edit/local`);
+  const sent = await page.evaluate(async () => {
+    const { readingClock } = await import("/space.js");
+    let t = 0;
+    const out = [];
+    const c = readingClock((doc, s) => out.push([doc, s]), () => t, true);
+    c.switchTo("a");
+    t = 12_500;
+    c.flush(); // 12 s, the half second carried
+    t = 20_000;
+    c.visibility(false); // 7.5 + 0.5 = 8 s
+    t = 500_000;
+    c.visibility(true); // hidden time is not counted
+    t = 503_000;
+    c.switchTo("b"); // 3 s on a
+    t = 900_000;
+    c.flush(); // a long gap: at most 60
+    c.flush(); // nothing left
+    return out;
+  });
+  expect(sent).toEqual([["a", 12], ["a", 8], ["a", 3], ["b", 60]]);
+});
+
 test("space: a visitor sees the documents, asks, and a citation opens the cited document at its page, highlighted", async ({ context, page }) => {
   const SPACE_TOKEN = "S".repeat(43);
   const sbase = `${API}/v1/spaces/${SPACE_TOKEN}`;
@@ -861,6 +885,10 @@ test("space: a visitor sees the documents, asks, and a citation opens the cited 
     if (path.endsWith("/content")) {
       seen.opened.push(path.split("/")[2]);
       return route.fulfill({ status: 200, contentType: "application/pdf", headers: spaceCors(req), body: fixturePdf(path.includes(D1) ? 2 : 3) });
+    }
+    if (path === "/time") {
+      seen.time = [...(seen.time ?? []), JSON.parse(req.postData() ?? "{}")];
+      return route.fulfill({ status: 204, headers: spaceCors(req) });
     }
     if (path === "/ask") {
       seen.asks.push(JSON.parse(req.postData() ?? "{}"));
@@ -882,6 +910,8 @@ test("space: a visitor sees the documents, asks, and a citation opens the cited 
   await expect(page.locator('#space-docs button[data-doc="' + D1 + '"]')).toHaveAttribute("aria-current", "true");
   await expect(page.locator("#save")).toBeHidden();
 
+  // Read the first document a moment, so it has whole seconds to report (PW-97).
+  await page.waitForTimeout(1_500);
   await page.locator("#space-visitor").fill("Gina");
   await page.locator("#space-question").fill("Where is the security page?");
   await page.locator("#space-form button[type=submit]").click();
@@ -892,6 +922,9 @@ test("space: a visitor sees the documents, asks, and a citation opens the cited 
   await expect(frame.locator(".ask-mark").first()).toBeVisible();
   expect(seen.asks).toEqual([{ question: "Where is the security page?" }]);
   expect(seen.accepts).toEqual(["text/event-stream"]);
+  // Time read (PW-97): opening the cited document reports the time spent on the first one.
+  await expect.poll(() => (seen.time ?? []).find((t) => t.documentId === D1)?.pages?.[0]?.page, { timeout: 30_000 }).toBe(0);
+  expect((seen.time ?? []).every((t) => t.pages.every((p) => p.seconds >= 1 && p.seconds <= 60))).toBe(true);
   expect(seen.opened).toEqual([D1, D2]);
   // The visitor's id and name go with each request; no session or token ever does.
   const visitors = new Set(seen.headers.map((h) => h["x-pagewell-visitor"]));

@@ -67,6 +67,15 @@ export async function startSpace({ token, say, openBytes, automation }) {
     $("space-summary").textContent = space.summary;
   }
 
+  // Time read (PW-97): seconds the open document is on screen in a visible tab, sent every half
+  // minute, when the tab is hidden or closed, and when another document opens.
+  const clock = readingClock((documentId, seconds) =>
+    fetch(`${base}/time`, { method: "POST", keepalive: true, headers: { ...headers(), "content-type": "application/json" }, body: JSON.stringify({ documentId, pages: [{ page: 0, seconds }] }) }).catch(() => undefined),
+  );
+  setInterval(() => clock.flush(), READ_REPORT_MS);
+  document.addEventListener("visibilitychange", () => clock.visibility(document.visibilityState === "visible"));
+  addEventListener("pagehide", () => clock.flush());
+
   let current = null;
   const list = $("space-docs");
   async function open(doc) {
@@ -90,6 +99,7 @@ export async function startSpace({ token, say, openBytes, automation }) {
       await new Promise((ok) => setTimeout(ok, 100));
     }
     current = doc.id;
+    clock.switchTo(doc.id);
     for (const b of list.querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.doc === doc.id));
     say(`${doc.name} — view only`);
   }
@@ -151,4 +161,44 @@ export async function startSpace({ token, say, openBytes, automation }) {
   });
 
   return { space, visitor, open };
+}
+
+/** How often the space page reports time read (PW-97); the server takes at most a minute per report. */
+export const READ_REPORT_MS = 30_000;
+
+/**
+ * Seconds a document is read (PW-97): counted only while a document is open and the tab visible.
+ * `send(documentId, seconds)` gets whole seconds, at most 60 at a time (a longer gap, such as a
+ * sleeping laptop, is not counted beyond that).
+ */
+export function readingClock(send, now = () => Date.now(), visibleAtStart = typeof document === "undefined" || document.visibilityState === "visible") {
+  let doc = null;
+  let visible = visibleAtStart;
+  let since = null;
+  let pending = 0;
+  const take = () => {
+    if (doc && since !== null) pending += Math.max(0, now() - since) / 1000;
+    since = doc && visible ? now() : null;
+  };
+  const flush = () => {
+    take();
+    const seconds = Math.min(60, Math.floor(pending));
+    if (doc && seconds >= 1) send(doc, seconds);
+    pending = pending > 60 ? 0 : pending - Math.floor(pending);
+  };
+  return {
+    flush,
+    switchTo(id) {
+      if (id === doc) return;
+      flush();
+      doc = id;
+      pending = 0;
+      since = visible ? now() : null;
+    },
+    visibility(isVisible) {
+      if (!isVisible) flush();
+      visible = isVisible;
+      since = doc && visible ? now() : null;
+    },
+  };
 }

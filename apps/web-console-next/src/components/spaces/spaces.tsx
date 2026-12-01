@@ -20,7 +20,7 @@ import { useApiQuery, qk } from "@/lib/query";
 import { wrap } from "@/lib/api";
 import { appConfig } from "@/lib/app-config";
 import { editorOrigin } from "@/lib/drive";
-import { nextSpaceDocuments, spaceUrl, summarizeVisitors } from "@/lib/spaces";
+import { duration, nextSpaceDocuments, spaceUrl, summarizeTime, summarizeVisitors } from "@/lib/spaces";
 
 /** Spaces (PW10): the person's spaces, and a new one from their documents. */
 export function Spaces({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
@@ -134,7 +134,7 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
   const { toast } = useToast();
   const space = useApiQuery(qk.space(orgId, spaceId), () => wrap(async () => (await client.spaces.get(orgId, spaceId)).space));
   const links = useApiQuery(qk.spaceLinks(orgId, spaceId), () => wrap(async () => (await client.spaces.links(orgId, spaceId)).links));
-  const views = useApiQuery(qk.spaceViews(orgId, spaceId), () => wrap(async () => (await client.spaces.views(orgId, spaceId)).views));
+  const views = useApiQuery(qk.spaceViews(orgId, spaceId), () => wrap(async () => await client.spaces.views(orgId, spaceId)));
   const [newLink, setNewLink] = React.useState<string | null>(null);
   const [summarizing, setSummarizing] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
@@ -144,7 +144,8 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
   if (!space.data) return <p className="text-sm text-destructive">{space.error?.code === "not_found" ? "This space doesn't exist, or it isn't yours." : (space.error?.message ?? "Couldn't load the space.")}</p>;
   const s: PublicSpace = space.data;
   const docNames = Object.fromEntries(s.documents.map((d) => [d.id, d.name]));
-  const visitors = summarizeVisitors(views.data ?? [], docNames);
+  const visitors = summarizeVisitors(views.data?.views ?? [], docNames, views.data?.time ?? []);
+  const reading = summarizeTime(views.data?.time ?? [], docNames);
 
   const summarize = async () => {
     setSummarizing(true);
@@ -298,9 +299,19 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Visitors</CardTitle>
-          <CardDescription>What people with a link opened, and the pages answers to them cited. Their questions are not kept.</CardDescription>
+          <CardDescription>What people with a link opened, how long they read, and the pages answers to them cited. Their questions are not kept.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {reading.length > 0 && (
+            <ul className="space-y-1 text-sm" aria-label="Time on each document" data-testid="space-reading">
+              {reading.map((d) => (
+                <li key={d.documentId}>
+                  <span className="font-medium">{d.name}</span>: {duration(d.seconds)} by {d.readers} visitor{d.readers === 1 ? "" : "s"}
+                  {d.topPages.length > 0 && <span className="text-xs text-muted-foreground"> · longest on {d.topPages.map((p) => `p. ${p.page} (${duration(p.seconds)})`).join(", ")}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
           {visitors.length === 0 ? (
             <p className="text-sm text-muted-foreground">No visitors yet.</p>
           ) : (
@@ -312,6 +323,7 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
                     opened {v.opened}× · asked {v.asked}× · last {new Date(v.lastAt).toLocaleString()}
                   </div>
                   {v.viewed.length > 0 && <div className="text-xs">Read: {v.viewed.join(", ")}</div>}
+                  {v.timeOn.length > 0 && <div className="text-xs">Time: {v.timeOn.join("; ")}</div>}
                   {v.cited.length > 0 && <div className="text-xs">Answers cited: {v.cited.join(", ")}</div>}
                 </li>
               ))}

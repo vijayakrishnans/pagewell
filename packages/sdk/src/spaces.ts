@@ -1,4 +1,4 @@
-import type { GuestAskResponse, GuestSpace, PublicSpace, PublicSpaceLink, PublicSpaceView, SpaceInput } from "@saas/contracts/spaces";
+import type { GuestAskResponse, GuestSpace, PublicSpace, PublicSpaceLink, PublicSpaceView, PublicSpaceViewTime, SpaceInput } from "@saas/contracts/spaces";
 
 import type { RequestOptions, Transport } from "./transport.js";
 
@@ -45,7 +45,7 @@ export class SpacesClient {
     return this.transport.request<void>({ method: "DELETE", path: `${this.base(orgId, spaceId)}/links/${encodeURIComponent(linkId)}` }, opts);
   }
   /** What visitors opened, viewed and asked about (never their questions). */
-  views(orgId: string, spaceId: string, opts: RequestOptions = {}): Promise<{ views: PublicSpaceView[] }> {
+  views(orgId: string, spaceId: string, opts: RequestOptions = {}): Promise<{ views: PublicSpaceView[]; time?: PublicSpaceViewTime[] }> {
     return this.transport.request<{ views: PublicSpaceView[] }>({ method: "GET", path: `${this.base(orgId, spaceId)}/views` }, opts);
   }
 
