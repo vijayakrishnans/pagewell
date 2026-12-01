@@ -1,0 +1,26 @@
+# Task PW-101 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-101
+spec:
+  goal: "A revocation (sign-out, revoked key, removed member, removed grant, turned-off link) applies on the very next request, not after replica lag."
+  affects:
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/identity-worker
+    - default/pagewell/files-worker
+    - default/pagewell/sign-worker
+    - default/pagewell/membership-worker
+    - packages/db/src/d1/**
+    - apps/identity-worker/src/**
+    - apps/files-worker/src/**
+    - apps/sign-worker/src/**
+    - apps/membership-worker/src/**
+    - tests/db/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "identity, files, sign and membership workers read PLATFORM_DB through a first-primary D1 session per request (the binding itself where sessions are absent)"
+    - "a unit test covers the helper; the workers' suites pass unchanged"
+  gates: []
