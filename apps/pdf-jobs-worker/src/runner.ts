@@ -23,18 +23,26 @@ export class RunnerError extends Error {
 }
 
 export interface Runner {
-  run(job: { operation: string; options: Record<string, unknown>; limits: Record<string, number> }, inputs: Uint8Array[]): Promise<{ outputs: RunnerOutput[]; pages: number | null }>;
+  run(job: { orgId: string; operation: string; options: Record<string, unknown>; limits: Record<string, number> }, inputs: Uint8Array[]): Promise<{ outputs: RunnerOutput[]; pages: number | null }>;
 }
 
 export function runnerAvailable(env: Env): boolean {
   return Boolean(env.PDF_RUNNER || env.RUNNER_URL);
 }
 
-function target(env: Env): ((request: Request) => Promise<Response>) | null {
+/** The container instance an org's jobs use (PW-99): one per org, so its next job finds it warm. */
+export const runnerInstanceName = (orgId: string) => `org:${orgId}`;
+
+/** e-sign completion's instance: one for the platform, apart from every org's. */
+export const SIGN_INSTANCE = "sign";
+
+function target(env: Env): ((request: Request, instance: string) => Promise<Response>) | null {
   if (env.PDF_RUNNER) {
-    // One container instance per job keeps jobs apart; the Container class sleeps it after use.
+    // One instance per organization (PW-99): an org's back-to-back jobs skip the container start,
+    // and no two orgs share one. Each job still gets its own directory, removed after (server.mjs),
+    // and the container has no network. The Container class sleeps it after use.
     const ns = env.PDF_RUNNER;
-    return (request) => ns.get(ns.newUniqueId()).fetch(request);
+    return (request, instance) => ns.get(ns.idFromName(instance)).fetch(request);
   }
   if (env.RUNNER_URL && /^https?:\/\/[^\s]+$/.test(env.RUNNER_URL)) return (request) => fetch(request);
   return null;
@@ -58,9 +66,10 @@ export function runnerFor(env: Env): Runner | null {
         res = await send(
           new Request(`${base}/run`, {
             method: "POST",
-            headers: { "x-pagewell-run": JSON.stringify({ ...job, inputs: inputs.map((b) => b.byteLength) }), "content-length": String(total) },
+            headers: { "x-pagewell-run": JSON.stringify({ operation: job.operation, options: job.options, limits: job.limits, inputs: inputs.map((b) => b.byteLength) }), "content-length": String(total) },
             body,
           }),
+          runnerInstanceName(job.orgId),
         );
       } catch {
         throw new RunnerError(503, "runner_unavailable", "The PDF runner could not be reached", true);
@@ -112,7 +121,7 @@ export async function forwardSignComplete(env: Env, request: Request): Promise<R
   const base = env.PDF_RUNNER ? "http://pdf-runner" : env.RUNNER_URL!.replace(/\/$/, "");
   const body = await request.arrayBuffer();
   try {
-    const res = await send(new Request(`${base}/run`, { method: "POST", headers: { "x-pagewell-run": request.headers.get("x-pagewell-run")!, "content-length": String(body.byteLength) }, body }));
+    const res = await send(new Request(`${base}/run`, { method: "POST", headers: { "x-pagewell-run": request.headers.get("x-pagewell-run")!, "content-length": String(body.byteLength) }, body }), SIGN_INSTANCE);
     const headers = new Headers({ "content-type": res.headers.get("content-type") ?? "application/octet-stream" });
     for (const h of ["x-pagewell-outputs", "x-pagewell-pages"]) {
       const v = res.headers.get(h);
