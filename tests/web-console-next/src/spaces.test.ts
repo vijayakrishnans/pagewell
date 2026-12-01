@@ -15,8 +15,8 @@ describe("spaces helpers", () => {
       { id: "4", visitorId: "v_b", visitorName: null, kind: "opened" as const, documentId: null, at: "2026-11-29T09:00:00Z" },
     ];
     expect(summarizeVisitors(views, docs)).toEqual([
-      { visitorId: "v_a", name: "Gina", opened: 1, asked: 1, viewed: ["Security.pdf"], cited: ["Pricing.pdf p. 1", "a removed document p. 3"], lastAt: "2026-11-29T10:02:00Z" },
-      { visitorId: "v_b", name: "Visitor 1", opened: 1, asked: 0, viewed: [], cited: [], lastAt: "2026-11-29T09:00:00Z" },
+      { visitorId: "v_a", name: "Gina", opened: 1, asked: 1, viewed: ["Security.pdf"], cited: ["Pricing.pdf p. 1", "a removed document p. 3"], timeOn: [], lastAt: "2026-11-29T10:02:00Z" },
+      { visitorId: "v_b", name: "Visitor 1", opened: 1, asked: 0, viewed: [], cited: [], timeOn: [], lastAt: "2026-11-29T09:00:00Z" },
     ]);
   });
 });

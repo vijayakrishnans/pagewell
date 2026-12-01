@@ -1,4 +1,4 @@
-import { SPACE_LIMITS, VISITOR_HEADER, VISITOR_NAME_HEADER, type GuestAskResponse, type GuestSpace, type PublicSpace, type PublicSpaceLink, type PublicSpaceView } from "@saas/contracts/spaces";
+import { SPACE_LIMITS, VISITOR_HEADER, VISITOR_NAME_HEADER, type GuestAskResponse, type GuestSpace, type PublicSpace, type PublicSpaceLink, type PublicSpaceView, type PublicSpaceViewTime } from "@saas/contracts/spaces";
 import { AI_LIMITS } from "@saas/contracts/ai";
 import { createAiRepository } from "@saas/db/ai";
 import type { SqlExecutor } from "@saas/db/d1";
@@ -31,12 +31,13 @@ import { streamAnswer } from "./stream.js";
 // and unknown links are the same 404):
 //   GET  /                                 the space: name, summary, documents
 //   GET  /documents/{doc}/content          a document of the space
+//   POST /time                             seconds on pages of a document, from the space page (PW-97)
 //   POST /ask {question}                   an answer from the space's documents only, with citations
 // A visitor's reads go through files-worker as the space's creator: what they lose, the space loses,
 // and a visitor sees only what the creator may still share (review #8), not merely read.
 
 const OWNER = /^\/v1\/organizations\/([^/]+)\/spaces(?:\/([^/]+)(?:\/(summary|links|views)(?:\/([^/]+))?)?)?$/;
-const GUEST = /^\/v1\/spaces\/([A-Za-z0-9_-]{32,100})(?:\/(ask|documents\/(doc_[0-9a-f]{32})\/content))?$/;
+const GUEST = /^\/v1\/spaces\/([A-Za-z0-9_-]{32,100})(?:\/(ask|time|documents\/(doc_[0-9a-f]{32})\/content))?$/;
 const VISITOR = /^[A-Za-z0-9_-]{16,64}$/;
 const JSON_HEADERS = { "content-type": "application/json", "cache-control": "no-store" };
 const DAY = 86_400_000;
@@ -296,8 +297,13 @@ export async function spacesRoute(request: Request, env: Env, executor: SqlExecu
     ...(v.kind === "asked" ? { cited: ((v.detail?.cited as Array<{ doc: string; page: number }> | undefined) ?? []).map((c) => ({ documentId: toPublic("doc", c.doc), page: c.page })) } : {}),
     at: v.at.toISOString(),
   }));
-  return ok({ views }, requestId);
+  // Time on each page (PW-97), per visitor and document.
+  const time: PublicSpaceViewTime[] = (await repo.viewTime(orgId, space.id)).map((t) => ({ visitorId: t.visitorId, visitorName: t.visitorName, documentId: toPublic("doc", t.docId), page: t.page, seconds: t.seconds, lastAt: t.updatedAt.toISOString() }));
+  return ok({ views, time }, requestId);
 }
+
+/** Limits on one time report from the space page (PW-97). */
+export const VIEW_TIME = { pagesPerReport: 20, secondsPerReport: 60 } as const;
 
 const publicLink = (l: { id: string; createdAt: Date; expiresAt: Date | null; revokedAt: Date | null }): PublicSpaceLink => ({
   id: toPublic("sln", l.id),
@@ -336,6 +342,32 @@ async function guestRoute(request: Request, env: Env, executor: SqlExecutor, rep
     await view("viewed_document", docUuid, null);
     const headers = new Headers({ "content-type": "application/pdf", "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline" });
     return new Response(res.body, { headers });
+  }
+
+  // time (PW-97): the space page reports, every half minute while it is visible, the seconds it
+  // showed the open document (page 0: the whole document, until the engine reports its page). At most a minute per report, so a script cannot invent
+  // hours; anonymous visitors are not recorded.
+  if (m[2] === "time") {
+    if (request.method !== "POST") return fail("unsupported", "Method not allowed", 405, requestId);
+    const b = (await readBody(request)) as { documentId?: unknown; pages?: unknown } | undefined;
+    const docUuid = typeof b?.documentId === "string" ? fromPublic("doc", b.documentId) : null;
+    const pages = Array.isArray(b?.pages) ? (b.pages as Array<{ page?: unknown; seconds?: unknown }>) : null;
+    const valid =
+      docUuid &&
+      pages &&
+      pages.length >= 1 &&
+      pages.length <= VIEW_TIME.pagesPerReport &&
+      pages.every((p) => Number.isInteger(p?.page) && (p.page as number) >= 0 && (p.page as number) <= 100_000 && Number.isInteger(p?.seconds) && (p.seconds as number) >= 1 && (p.seconds as number) <= VIEW_TIME.secondsPerReport) &&
+      pages.reduce((n, p) => n + (p.seconds as number), 0) <= VIEW_TIME.secondsPerReport &&
+      new Set(pages.map((p) => p.page)).size === pages.length;
+    if (!valid) return fail("validation_failed", "Validation failed", 422, requestId, { fields: { pages: [`1 to ${VIEW_TIME.pagesPerReport} pages, at most ${VIEW_TIME.secondsPerReport} seconds in all`] } });
+    if (!space.docIds.includes(docUuid)) return notFound(requestId);
+    if (visitorId !== "anonymous") {
+      await repo
+        .addViewTime({ orgId: space.orgId, spaceId: space.id, visitorId, visitorName, docId: docUuid, pages: pages.map((p) => ({ page: p.page as number, seconds: p.seconds as number })), at: now })
+        .catch(() => undefined);
+    }
+    return new Response(null, { status: 204, headers: { "x-request-id": requestId } });
   }
 
   // ask

@@ -120,6 +120,8 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | The visitor's page and the console's Spaces page | closed | — | — | `/space/<token>` in the editor and Spaces in the console (D35) | Done in PW-47 |
 | Visitors proving who they are | differently | A space is meant to be opened by anyone with the link | Knowing a visitor's real email | A name they type, and a random id per browser | Later, if owners ask (an email code like signing's) |
+| Time read on each document | closed (PW-97) | — | — | The space page reports the seconds a document is on screen in a visible tab (every 30 s, on hide and on switching; at most 60 s per report, anonymous visitors not recorded); the console shows time per document and per visitor | Done 2026-12-01 |
+| Time read on each page | open | The engine draws on a canvas and does not tell the host which page is showing | Seconds per page | The table and API already take a page (0 = the whole document); the console names pages when they come | With the engine host hook (BACKLOG) |
 | Admins seeing and closing every space | closed (PW-82) | — | — | `GET /spaces?all=1` and DELETE any space for owners and admins; changing a space stays with its creator | Done 2026-12-01 |
 
 ## Security (OWASP review, PW-26)

@@ -58,6 +58,17 @@ export interface PublicSpaceView {
   at: string;
 }
 
+/** Seconds a visitor spent on one page of one document of a space (PW-97). */
+export interface PublicSpaceViewTime {
+  visitorId: string;
+  visitorName: string | null;
+  documentId: string;
+  /** 0: the document as a whole (the viewer does not report its page yet). */
+  page: number;
+  seconds: number;
+  lastAt: string;
+}
+
 /** What a visitor with the link sees. */
 export interface GuestSpace {
   name: string;

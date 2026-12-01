@@ -1,0 +1,34 @@
+# Task PW-97 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-97
+spec:
+  goal: "A space's owner sees how long visitors read each document, not only what they opened."
+  affects:
+    - default/pagewell/db
+    - default/pagewell/contracts
+    - default/pagewell/sdk
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - packages/db/src/**
+    - packages/contracts/src/**
+    - packages/sdk/src/**
+    - apps/ai-worker/src/**
+    - apps/api-edge/src/**
+    - apps/web-console-next/src/**
+    - apps/editor-web/public/**
+    - tests/ai-worker/**
+    - tests/web-console-next/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "POST /v1/spaces/{token}/time adds a named visitor's seconds per document and page (at most 60 per report, only the space's documents); the owner's views list returns them"
+    - "the space page reports seconds read while visible; the console shows time per document and per visitor; tests cover the worker, the console and the page"
+  gates: []

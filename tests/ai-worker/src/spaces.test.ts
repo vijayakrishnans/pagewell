@@ -263,3 +263,38 @@ describe("a space's answers stream (PW-96)", () => {
     expect(events.at(-1)).toEqual({ event: "done", data: plain });
   });
 });
+
+describe("time read in a space (PW-97)", () => {
+  it("adds a visitor's seconds per document, shows them to the owner, and refuses what does not fit", async () => {
+    const w = setup();
+    const { ids, outside, space, token } = await spaceWithLink(w);
+    const report = (body: unknown, visitor: string | null = VISITOR) => w.guest("POST", `/v1/spaces/${token}/time`, { ...(visitor ? { visitor } : {}), name: "Gina", body });
+    expect((await report({ documentId: ids[0], pages: [{ page: 0, seconds: 30 }] })).status).toBe(204);
+    expect((await report({ documentId: ids[0], pages: [{ page: 0, seconds: 25 }] })).status).toBe(204);
+    expect((await report({ documentId: ids[1], pages: [{ page: 2, seconds: 40 }, { page: 3, seconds: 20 }] })).status).toBe(204);
+    // Too long for one report, the same page twice, no pages, a document outside the space.
+    for (const pages of [[{ page: 0, seconds: 61 }], [{ page: 1, seconds: 40 }, { page: 2, seconds: 21 }], [{ page: 1, seconds: 5 }, { page: 1, seconds: 5 }], [], [{ page: 1, seconds: 0 }], [{ page: -1, seconds: 5 }]]) {
+      expect((await report({ documentId: ids[0], pages })).status).toBe(422);
+    }
+    expect((await report({ documentId: outside, pages: [{ page: 0, seconds: 5 }] })).status).toBe(404);
+    // An anonymous visitor is not recorded.
+    expect((await report({ documentId: ids[0], pages: [{ page: 0, seconds: 10 }] }, null)).status).toBe(204);
+
+    const views = (await json(await w.owner("GET", `/v1/organizations/${A}/spaces/${space.id}/views`, ALICE))).data;
+    const time = (views.time as Array<{ visitorId: string; visitorName: string; documentId: string; page: number; seconds: number }>).map(({ visitorId, visitorName, documentId, page, seconds }) => ({ visitorId, visitorName, documentId, page, seconds }));
+    expect(time).toEqual(
+      expect.arrayContaining([
+        { visitorId: VISITOR, visitorName: "Gina", documentId: ids[0], page: 0, seconds: 55 },
+        { visitorId: VISITOR, visitorName: "Gina", documentId: ids[1], page: 2, seconds: 40 },
+        { visitorId: VISITOR, visitorName: "Gina", documentId: ids[1], page: 3, seconds: 20 },
+      ]),
+    );
+    expect(time).toHaveLength(3);
+  });
+
+  it("a dead link records nothing", async () => {
+    const w = setup();
+    const { ids } = await spaceWithLink(w);
+    expect((await w.guest("POST", `/v1/spaces/${"x".repeat(43)}/time`, { visitor: VISITOR, body: { documentId: ids[0], pages: [{ page: 0, seconds: 5 }] } })).status).toBe(404);
+  });
+});

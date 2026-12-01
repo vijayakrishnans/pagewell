@@ -9,7 +9,7 @@ import { enforceRateLimit, mergeRateLimitHeaders } from "./rate-limit.js";
 import { resolveActor } from "./resolve-actor.js";
 
 const OWNER_RE = /^\/v1\/organizations\/[^/]+\/spaces(?:\/spc_[0-9a-f]{32}(?:\/(?:summary|views|links(?:\/sln_[0-9a-f]{32})?))?)?$/;
-const GUEST_RE = /^\/v1\/spaces\/[A-Za-z0-9_-]{32,100}(?:\/ask|\/documents\/doc_[0-9a-f]{32}\/content)?$/;
+const GUEST_RE = /^\/v1\/spaces\/[A-Za-z0-9_-]{32,100}(?:\/ask|\/time|\/documents\/doc_[0-9a-f]{32}\/content)?$/;
 const GUEST_HEADERS = ["content-type", "content-length", "accept", "user-agent", "cf-connecting-ip", "traceparent", "x-pagewell-visitor", "x-pagewell-visitor-name"];
 const BODY_MAX = 32 * 1024;
 
