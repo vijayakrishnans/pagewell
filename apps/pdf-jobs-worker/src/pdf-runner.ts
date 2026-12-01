@@ -17,11 +17,10 @@ export class PdfRunner extends Container<RunnerEnv> {
   defaultPort = 8080;
   // The runner's own readiness route; any answer means the server is listening.
   pingEndpoint = "localhost/health";
-  // Each job uses its own instance (runner.ts), so nothing is shared, and an instance with a
-  // request in flight never expires: stop ten seconds after the job's one request ends. A longer
-  // wait kept finished instances alive and used up max_instances, so back-to-back jobs failed
-  // with runner_unavailable on stage (PW-62).
-  sleepAfter = "10s";
+  // One instance per organization (runner.ts, PW-99): its next job within half a minute skips the
+  // container start. An instance with a request in flight never expires. Per job (PW-62), a long
+  // wait used up max_instances; per org, instances are bounded by the orgs running jobs at once.
+  sleepAfter = "30s";
   enableInternet = false;
 
   constructor(ctx: ConstructorParameters<typeof Container<RunnerEnv>>[0], env: RunnerEnv) {

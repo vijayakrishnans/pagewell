@@ -66,7 +66,7 @@ export async function runJob(deps: ExecuteDeps, orgId: Uuid, jobId: Uuid): Promi
     for (const input of job.inputs) inputs.push(await drive.content(toPublic("doc", input.docId), input.version));
 
     const { outputs, pages } = await deps.runner.run(
-      { operation: job.operation, options: job.options, limits: { pages: limits.pagesPerJob, cpuSeconds: limits.cpuSecondsPerJob, memoryMb: limits.memoryMb, wallSeconds: limits.wallSeconds } },
+      { orgId: job.orgId, operation: job.operation, options: job.options, limits: { pages: limits.pagesPerJob, cpuSeconds: limits.cpuSecondsPerJob, memoryMb: limits.memoryMb, wallSeconds: limits.wallSeconds } },
       inputs,
     );
 

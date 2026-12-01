@@ -1,0 +1,18 @@
+# Task PW-99 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-99
+spec:
+  goal: "Heavy jobs start sooner: an org's jobs reuse its warm runner instance, and a job runs as soon as it is dispatched."
+  affects:
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/pdf-jobs-worker-tests
+    - apps/pdf-jobs-worker/src/**
+    - tests/pdf-jobs-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "jobs go to the container instance named for their org (never another org's); e-sign completion to its own; instances sleep 30 s after use"
+    - "the job's Durable Object runs it from /start with a one-minute watchdog alarm that never starts a second run; tests cover both"
+  gates: []

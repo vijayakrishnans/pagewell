@@ -69,7 +69,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Signed-in prod smoke: a smoke org reachable without email (an API key kept as a CI secret), then drive, sharing, review, sign, mcp, ai-eval, spaces against prod (N)
 
 ## Platform and security
-- [ ] Jobs latency: ~8 s for a trivial job (container start ~5–6 s, alarm ~2 s); reuse an instance per org within `sleepAfter` and start the alarm at 0 ms (PW-75) (N)
+- [x] Jobs latency: one runner instance per org (warm for 30 s after a job) and jobs start from /start, not an alarm — PW-99
+- [ ] Jobs latency: measure on stage after PW-99 deploys (jobs-stage timings) (N)
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
