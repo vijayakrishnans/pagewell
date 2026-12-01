@@ -99,13 +99,47 @@ export const QUESTIONS = [
   ["Where and when does the Kestrel pilot start?", 4, 4],
 ];
 
-function fixturePdf(pages) {
-  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages} >>`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
-  for (let i = 0; i < pages; i++) {
-    const text = `BT /F1 20 Tf 72 700 Td (Generated eval page ${i + 1}.) Tj ET`;
+// The PDFs hold their pages' real text (PW-112). Since PW-73 every upload starts a text job that
+// stores what the PDF actually says, replacing the text this eval stores: a PDF that only said
+// "Generated eval page N" left Ask nothing to find (0/30 on stage, 2026-12-01).
+const WIN_ANSI = { "€": 0x80, "‚": 0x82, "„": 0x84, "…": 0x85, "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "–": 0x96, "—": 0x97 };
+
+/** A PDF string literal in WinAnsi: \\, ( and ) escaped, anything past ASCII as an octal escape. */
+function pdfString(text) {
+  let out = "(";
+  for (const ch of text) {
+    const code = WIN_ANSI[ch] ?? ch.codePointAt(0);
+    if (ch === "\\" || ch === "(" || ch === ")") out += `\\${ch}`;
+    else if (code >= 0x20 && code < 0x7f) out += ch;
+    else if (code <= 0xff) out += `\\${code.toString(8).padStart(3, "0")}`;
+    else out += "?";
+  }
+  return `${out})`;
+}
+
+function wrap(text, width = 80) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function fixturePdf(pageTexts) {
+  const n = pageTexts.length;
+  const objects = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${Array.from({ length: n }, (_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${n} >>`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"];
+  pageTexts.forEach((pageText, i) => {
+    const body = wrap(pageText).map((l) => `${pdfString(l)} Tj T*`).join(" ");
+    const text = `BT /F1 11 Tf 14 TL 72 740 Td ${body} ET`;
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`);
     objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
-  }
+  });
+  // Everything above is ASCII (octal escapes), so string offsets are byte offsets.
   let out = "%PDF-1.7\n";
   const offsets = [];
   objects.forEach((o, i) => {
@@ -139,7 +173,7 @@ if (process.argv[1]?.endsWith("ai-eval.mjs")) {
   const A = `/v1/organizations/${org}`;
   const ids = [];
   for (const d of CORPUS) {
-    const doc = (await data(await call(token, "POST", `${A}/documents?name=${encodeURIComponent(d.name)}`, { body: fixturePdf(d.pages.length), headers: { "content-type": "application/pdf", "x-pagewell-page-count": String(d.pages.length) } }))).document;
+    const doc = (await data(await call(token, "POST", `${A}/documents?name=${encodeURIComponent(d.name)}`, { body: fixturePdf(d.pages), headers: { "content-type": "application/pdf", "x-pagewell-page-count": String(d.pages.length) } }))).document;
     const put = await call(token, "PUT", `${A}/documents/${doc.id}/versions/1/text`, { json: { pages: d.pages.map((text, i) => ({ page: i + 1, text })) } });
     if (put.status !== 204) throw new Error(`storing text failed: ${put.status}`);
     ids.push(doc.id);

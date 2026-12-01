@@ -1,0 +1,15 @@
+# Task PW-112 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-112
+spec:
+  goal: "The golden Ask eval measures Ask again: its PDFs contain the text it asks about."
+  affects:
+    - tooling/e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "ai-eval's generated PDFs hold each page's real text (WinAnsi, wrapped), so the upload's text job stores the same facts"
+    - "the eval scores 30/30 on stage again"
+  gates: []
