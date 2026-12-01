@@ -72,7 +72,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 ## Platform and security
 - [x] Jobs latency: one runner instance per org (warm for 30 s after a job) and jobs start from /start, not an alarm — PW-99
 - [x] Jobs after PW-99 on stage: jobs-stage 22/22 with the per-org runner (per-job timings not yet printed by the script)
-- [ ] jobs-stage: print each job's time, to compare with the ~8 s before PW-99 (N)
+- [x] jobs-stage prints each job's time — PW-105. Stage 2026-12-01 after PW-99: 11 jobs, median 7.1 s (was ~8 s for a trivial one), fastest 5.0 s, slowest 11.4 s (ocr, split); queued → started ~2 s on every job, warm or not
+- [ ] Jobs: profile the ~2 s from created to started (D1 round trips in create and dispatch?) and the run's drive reads and writes (N)
 - [x] ~~MCP: approval through MCP elicitation~~ — decided 2026-12-01 by the owner: not done. Approvals stay in the console, so an agent's own client can never approve its call
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
