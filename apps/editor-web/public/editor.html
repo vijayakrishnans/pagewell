@@ -10,7 +10,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/editor.css">
   <link rel="modulepreload" href="/pkg/__PKG__/pagewell_web_bridge.js">
-  <script type="module" src="/editor.js" data-pkg="__PKG__"></script>
+  <script type="module" src="/editor.js" data-pkg="__PKG__" data-wasm-bytes="__WASM_BYTES__"></script>
 </head>
 <body>
   <header class="bar">
@@ -34,6 +34,11 @@
   <div class="work">
     <main class="stage">
       <canvas id="editor" tabindex="0" aria-label="PDF editor"></canvas>
+      <!-- While the editor loads (PW-116): the document's first page, if it has a thumbnail, and how far along the download is. -->
+      <div id="boot" class="boot" aria-hidden="true">
+        <img id="boot-page" class="boot-page" alt="" hidden>
+        <progress id="boot-progress" class="boot-progress" max="100"></progress>
+      </div>
     </main>
     <aside id="space" class="side" hidden aria-label="Space">
       <h2 id="space-name" class="sign-title"></h2>

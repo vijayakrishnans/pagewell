@@ -1,0 +1,22 @@
+# Task PW-116 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-116
+spec:
+  goal: "Opening a drive document shows its first page and the editor's download progress while the engine loads."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - apps/editor-web/**
+    - apps/api-edge/src/**
+    - tests/editor-e2e/**
+    - tests/api-edge/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "the editor fetches the engine with progress (its size stamped at build time) and shows a drive document's stored thumbnail until the document opens"
+    - "the editor token may read its document's thumbnails; browser tests cover the loading view with and without a thumbnail"
+  gates: []

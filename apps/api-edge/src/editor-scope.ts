@@ -21,7 +21,8 @@ function routes(documentId: string): Array<[ReadonlySet<string>, RegExp]> {
     [get, new RegExp(`^${doc}(?:/content)?$`)],
     // Save a new version; store a version's thumbnail and text (Ask's index), and read the text back.
     [new Set(["POST"]), new RegExp(`^${doc}/versions$`)],
-    [new Set(["PUT"]), new RegExp(`^${doc}${v}/thumbnail$`)],
+    // Its thumbnail: written after a save, read while the editor loads (PW-116).
+    [new Set(["GET", "HEAD", "PUT"]), new RegExp(`^${doc}${v}/thumbnail$`)],
     [new Set(["GET", "HEAD", "PUT"]), new RegExp(`^${doc}${v}/text$`)],
     // Comments: the document's threads, a thread's replies and status; the live room's ticket.
     [new Set(["GET", "POST"]), new RegExp(`^${doc}/threads$`)],

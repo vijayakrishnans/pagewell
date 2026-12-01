@@ -208,3 +208,12 @@ describe("the editor reads who can be mentioned on its document (PW-95)", () => 
     expect(editorScopeAllows(scope, "GET", `${A}/members`)).toBe(false);
   });
 });
+
+describe("the editor reads its document's thumbnail while loading (PW-116)", () => {
+  it("GET and PUT on its own document's version thumbnail only", () => {
+    expect(editorScopeAllows(scope, "GET", `${A}/documents/${DOC}/versions/3/thumbnail`)).toBe(true);
+    expect(editorScopeAllows(scope, "PUT", `${A}/documents/${DOC}/versions/3/thumbnail`)).toBe(true);
+    expect(editorScopeAllows(scope, "GET", `${A}/documents/${OTHER_DOC}/versions/3/thumbnail`)).toBe(false);
+    expect(editorScopeAllows(scope, "DELETE", `${A}/documents/${DOC}/versions/3/thumbnail`)).toBe(false);
+  });
+});
