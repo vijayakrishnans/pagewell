@@ -21,7 +21,9 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] ~~Merge in the editor~~ — decided 2026-12-01: merge stays in the console. It names other documents, which the editor's one-document token must not (PW-69); the console's Run a tool → Merge with… covers it
 - [ ] First-load size: split the automation module out of the first wasm, or a server-rendered first page (G)
 - [ ] An engine host hook to go to a page and select text, then: citations scroll the canvas;
-      comments and signature fields placed by clicking on the page (G, upstream)
+      comments and signature fields placed by clicking on the page (G, upstream) — the bridge has
+      goToPage, findText and viewState (PW-114, through the engine's control channel); the editor
+      uses them once the new bundle is pinned (PW-115). Clicking to place stays open
 - [x] Undo of any assistant step, not only the latest — PW-98 (step back and make the later steps again; no snapshots needed)
 
 ## Drive and sharing

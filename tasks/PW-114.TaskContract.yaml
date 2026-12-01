@@ -1,0 +1,15 @@
+# Task PW-114 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-114
+spec:
+  goal: "The editor's host page can show a page, highlight text, and read which page is showing."
+  affects:
+    - crates/pagewell-web-bridge/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "PagewellEditor gains goToPage(page), findText(text) and viewState() over the engine's control channel (ui.set page/find, ui.state)"
+    - "the bridge builds for wasm32 in CI and the bundle is published for PW-115 to pin"
+  gates: []

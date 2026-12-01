@@ -4,12 +4,15 @@
 //! driven through the same hooks upstream's web build uses (`apps/pdfcraft-web`): files go in
 //! through the app's open inbox, saves come out through `host_save`, unsaved state through
 //! `host_dirty`, and `save()` asks the app to save through its control channel (`file.save`).
-//! Events are DOM `CustomEvent`s on the canvas.
+//! The view hooks (PW-114) use the same channel: `goToPage` and `findText` are `ui.set` (`page`,
+//! `find`), `viewState` reads `ui.state`. Events are DOM `CustomEvent`s on the canvas.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use pdfcraft_ui_egui::control::ControlClient;
+use std::sync::mpsc::{Receiver, TryRecvError};
+
+use pdfcraft_ui_egui::control::{ControlClient, Reply};
 use pdfcraft_ui_egui::{Inbox, PdfCraftApp};
 use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
@@ -225,4 +228,69 @@ impl PagewellEditor {
     pub fn can_undo(&self) -> bool {
         self.inner.executor.borrow().can_undo()
     }
+
+    /// Bring `page` (1-based) into view, as typing it in the page box does (PW-114: citations
+    /// go to their page). Resolves to false when no document is open.
+    #[wasm_bindgen(js_name = goToPage)]
+    pub async fn go_to_page(&self, page: u32) -> Result<bool, JsValue> {
+        if page == 0 {
+            return Err(JsValue::from_str("pages start at 1"));
+        }
+        let rx = self.inner.control.send("ui.set", json!({"key": "page", "value": page.to_string()}));
+        Ok(reply(&self.inner, &rx).await.is_ok())
+    }
+
+    /// Highlight `text` with the editor's find bar and show its first match (PW-114: a citation's
+    /// quote). At most 500 characters. Resolves to false when no document is open.
+    #[wasm_bindgen(js_name = findText)]
+    pub async fn find_text(&self, text: String) -> Result<bool, JsValue> {
+        let text: String = text.chars().take(500).collect();
+        let rx = self.inner.control.send("ui.set", json!({"key": "find", "value": text}));
+        Ok(reply(&self.inner, &rx).await.is_ok())
+    }
+
+    /// What the editor shows (PW-114): `{page, pagesOnScreen}`, 1-based, or null when no document
+    /// is open. Spaces count reading time per page with it.
+    #[wasm_bindgen(js_name = viewState)]
+    pub async fn view_state(&self) -> Result<JsValue, JsValue> {
+        let rx = self.inner.control.send("ui.state", json!({}));
+        let state = reply(&self.inner, &rx).await.map_err(|e| JsValue::from_str(&e))?;
+        let Some(active) = state.get("active").filter(|a| !a.is_null()) else {
+            return Ok(JsValue::NULL);
+        };
+        let on_screen: Vec<Value> = active
+            .get("pages_on_screen")
+            .and_then(Value::as_array)
+            .map(|pages| pages.iter().filter_map(|p| p.get("page").cloned()).collect())
+            .unwrap_or_default();
+        let view = json!({"page": active.get("page").cloned().unwrap_or(Value::Null), "pagesOnScreen": on_screen});
+        js_sys::JSON::parse(&view.to_string())
+    }
+}
+
+/// The app's answer to a control request: it answers at the start of a frame, so ask for one and
+/// look again a frame later, for up to about five seconds.
+async fn reply(inner: &Inner, rx: &Receiver<Reply>) -> Result<Value, String> {
+    for _ in 0..300 {
+        match rx.try_recv() {
+            Ok(answer) => return answer,
+            Err(TryRecvError::Disconnected) => return Err("the editor has closed".into()),
+            Err(TryRecvError::Empty) => {
+                inner.ctx.request_repaint();
+                sleep(16).await;
+            }
+        }
+    }
+    Err("the editor did not answer".into())
+}
+
+/// Yield to the browser for `ms` milliseconds.
+async fn sleep(ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _reject| {
+        let scheduled = web_sys::window().map(|w| w.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms));
+        if !matches!(scheduled, Some(Ok(_))) {
+            let _ = resolve.call0(&JsValue::NULL);
+        }
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }
