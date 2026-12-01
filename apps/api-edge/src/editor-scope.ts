@@ -28,6 +28,8 @@ function routes(documentId: string): Array<[ReadonlySet<string>, RegExp]> {
     [new Set(["POST"]), new RegExp(`^/threads/${ID}/comments$`)],
     [new Set(["PATCH"]), new RegExp(`^/threads/${ID}$`)],
     [new Set(["POST"]), new RegExp(`^${doc}/room/ticket$`)],
+    // Who can be mentioned in a comment (PW-95).
+    [get, new RegExp(`^${doc}/people$`)],
     // Save a copy as a new document.
     [new Set(["POST"]), /^\/documents$/],
     // Ask and the assistant's steps.

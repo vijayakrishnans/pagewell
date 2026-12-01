@@ -154,14 +154,19 @@ async function startThread(ctx: Ctx, request: Request, docUuid: Uuid): Promise<R
 }
 
 /**
- * Email the people a comment mentions, but only those already in the conversation (comment
- * authors on this document, or reviewers of an open request on it): a mention never tells a
+ * Email the people a comment mentions, but only those with access to the document (PW-95: the
+ * drive's list of who may be mentioned, as the commenter may see it) or already in the
+ * conversation (comment authors here, reviewers of an open request): a mention never tells a
  * stranger a document's name or a comment's text.
  */
 async function notifyMentions(ctx: Ctx, docUuid: Uuid, docName: string, thread: Thread, mentions: string[], text: string) {
   if (mentions.length === 0) return;
-  const [threads, requests] = await Promise.all([ctx.repo.listThreads(ctx.orgId, docUuid), ctx.repo.listRequests(ctx.orgId, docUuid)]);
-  const known = new Set<string>();
+  const [threads, requests, people] = await Promise.all([
+    ctx.repo.listThreads(ctx.orgId, docUuid),
+    ctx.repo.listRequests(ctx.orgId, docUuid),
+    ctx.drive.people(toPublic("doc", docUuid)).catch(() => [] as string[]),
+  ]);
+  const known = new Set<string>(people);
   for (const t of threads.ok ? threads.value : []) for (const c of t.comments) if (c.authorName) known.add(c.authorName.toLowerCase());
   for (const r of requests.ok ? requests.value : []) if (r.status === "open") for (const v of r.reviewers) known.add(v.email);
   const openUrl = ctx.env.EDITOR_URL && /^https:\/\/[^\s/]+$/.test(ctx.env.EDITOR_URL) ? `${ctx.env.EDITOR_URL}/edit/${toPublic("doc", docUuid)}?org=${ctx.orgPublic}` : null;

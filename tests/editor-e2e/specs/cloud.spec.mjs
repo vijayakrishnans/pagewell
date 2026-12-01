@@ -399,6 +399,46 @@ async function fakeReview(context) {
   return seen;
 }
 
+test("review: @ suggests people with access by name, and choosing one writes their email (PW-95)", async ({ context, page }) => {
+  await fakeDrive(context);
+  const review = await fakeReview(context);
+  let asked = 0;
+  await context.route(`${base}/documents/${DOC}/people`, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(req) });
+    asked++;
+    return route.fulfill(json(req, { data: { people: [{ name: "Bea Bennett", email: "bea@example.com" }, { name: "Carl <b>Ortiz</b>", email: "carl@example.com" }, { name: null, email: "dee@example.com" }] } }));
+  });
+  await page.addInitScript(([apiBase, orgId, token]) => sessionStorage.setItem("pagewell.session", JSON.stringify({ token, apiBase, orgId })), [API, ORG, TOKEN]);
+  await page.goto(`/edit/${DOC}?org=${ORG}`);
+  await page.waitForFunction(() => window.pagewell?.review, null, { timeout: 150_000 });
+
+  const box = page.locator("#comment-body");
+  await box.click();
+  // Any word of a name matches.
+  await box.pressSequentially("Please check @benn");
+  const list = page.locator("#comment-form .mention-list");
+  await expect(list.getByRole("button")).toHaveText(["Bea Bennett · bea@example.com"]);
+  await list.getByRole("button").click();
+  await expect(box).toHaveValue("Please check @bea@example.com ");
+  await expect(list).toBeHidden();
+  // A name is shown as text, never markup; Enter picks the first match; the list is fetched once.
+  await box.pressSequentially("and @ca");
+  await expect(list.getByRole("button")).toHaveText(["Carl <b>Ortiz</b> · carl@example.com"]);
+  await expect(list.locator("b")).toHaveCount(0);
+  await box.press("Enter");
+  await expect(box).toHaveValue("Please check @bea@example.com and @carl@example.com ");
+  // Escape closes it and keeps what was typed.
+  await box.pressSequentially("@d");
+  await expect(list.getByRole("button")).toHaveText(["dee@example.com"]);
+  await box.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(box).toHaveValue("Please check @bea@example.com and @carl@example.com @d");
+  expect(asked).toBe(1);
+  await page.locator("#comment-form").getByRole("button", { name: "Comment" }).click();
+  await expect.poll(() => review.posted.at(-1)?.body).toBe("Please check @bea@example.com and @carl@example.com @d");
+});
+
 test("review: comments show as text, someone else's lease turns Save off, taking over turns it on, and live events arrive", async ({ context, page }) => {
   await fakeDrive(context);
   const review = await fakeReview(context);

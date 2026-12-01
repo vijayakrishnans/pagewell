@@ -29,6 +29,8 @@ export interface Drive {
   share(docId: string, email: string, role: "commenter" | "viewer", message: string | null): Promise<void>;
   document(docId: string): Promise<PublicDocument>;
   access(kind: "document" | "folder", id: string): Promise<PublicAccess | null>;
+  /** The emails of the people with access to a document, as this person may see them (PW-95). */
+  people(docId: string): Promise<string[]>;
 }
 
 export function driveFor(env: Env, orgPublicId: string, actor: Actor, requestId: string): Drive {
@@ -69,6 +71,10 @@ export function driveFor(env: Env, orgPublicId: string, actor: Actor, requestId:
     },
     async document(docId) {
       return ((await (await call(`/documents/${docId}`)).json()) as { data: { document: PublicDocument } }).data.document;
+    },
+    async people(docId) {
+      const res = await call(`/documents/${docId}/people`);
+      return ((await res.json()) as { data: { people: Array<{ email: string }> } }).data.people.map((p) => p.email.toLowerCase());
     },
     async access(kind, id) {
       try {

@@ -115,6 +115,19 @@ describe("mentions", () => {
     expect(w.files.sent.map((s) => [s.body.templateKey, s.body.recipient.address])).toEqual([["review.mentioned", GE]]);
     expect(w.files.sent[0]!.body.templateData).toMatchObject({ documentName: "Reviewed.pdf", page: 2, by: AE });
   });
+
+  it("email anyone with access, even before they joined the conversation, but never a stranger (PW-95)", async () => {
+    const w = setup();
+    // Vera reads every document as a viewer of the org; she has said nothing here yet.
+    w.files.db.prepare(`INSERT INTO identity_users (id, email, email_lower, display_name) VALUES ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'vera@example.com', 'vera@example.com', 'Vera Viewer')`).run();
+    w.files.db.prepare(`INSERT INTO membership_organization_members (id, org_id, subject_id) VALUES ('m-vera', ?, ?)`).run(ORG_A, VERA);
+    w.files.db.prepare(`INSERT INTO membership_role_assignments (id, org_id, subject_id, role) VALUES ('r-vera', ?, ?, 'viewer')`).run(ORG_A, VERA);
+    const doc = await upload(w);
+    const t = (await json(await start(w, doc.id, "Opening note"))).data.thread;
+    w.files.sent.length = 0;
+    await w.request("POST", `${A}/threads/${t.id}/comments`, { user: ALICE, email: AE, json: { body: "@vera@example.com can you check? Not @stranger@example.com" } });
+    expect(w.files.sent.map((s) => [s.body.templateKey, s.body.recipient.address])).toEqual([["review.mentioned", "vera@example.com"]]);
+  });
 });
 
 describe("review requests", () => {

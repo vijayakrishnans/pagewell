@@ -426,3 +426,51 @@ describe("isolation", () => {
     expect(sha256(new TextEncoder().encode(before))).toBe(sha256(new TextEncoder().encode(snapshot(w))));
   });
 });
+
+describe("who can be mentioned on a document (PW-95)", () => {
+  const uuidOf = (usr: string) => {
+    const h = usr.slice(4);
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  };
+  const person = (w: World, usr: string, email: string, name: string | null, role: Role | null, opts: { removed?: boolean; revoked?: boolean } = {}) => {
+    w.db.prepare(`INSERT INTO identity_users (id, email, email_lower, display_name) VALUES (?, ?, ?, ?)`).run(uuidOf(usr), email, email.toLowerCase(), name);
+    if (!role) return;
+    w.db.prepare(`INSERT INTO membership_organization_members (id, org_id, subject_id, status) VALUES (?, ?, ?, ?)`).run(`m-${usr}`, ORG_A, usr, opts.removed ? "removed" : "active");
+    w.db.prepare(`INSERT INTO membership_role_assignments (id, org_id, subject_id, role, revoked_at) VALUES (?, ?, ?, ?, ?)`).run(`r-${usr}`, ORG_A, usr, role, opts.revoked ? "2026-11-01T00:00:00Z" : null);
+    if (!opts.removed && !opts.revoked) w.directory.add(usr, ORG_A, role);
+  };
+
+  it("a member sees members who read everything and everyone it is shared with; a guest sees only who it is shared with", async () => {
+    const w = setup();
+    person(w, ALICE, "alice@example.com", "Alice Ader", "owner");
+    person(w, "usr_cccccccccccccccccccccccccccccccc", "carol@example.com", "Carol Viewer", "viewer");
+    person(w, "usr_dddddddddddddddddddddddddddddddd", "dan@example.com", "Dan Billing", "billing_admin");
+    person(w, "usr_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "erin@example.com", "Erin Gone", "builder", { removed: true });
+    person(w, "usr_ffffffffffffffffffffffffffffffff", "fay@example.com", "Fay Revoked", "admin", { revoked: true });
+    const doc = await upload(w, "Contract.pdf");
+    expect((await share(w, "documents", doc, { email: GUEST_EMAIL, name: "Gus Guest", role: "commenter" })).status).toBe(201);
+    // Dan (billing only) gets the document through a grant.
+    expect((await share(w, "documents", doc, { userId: "usr_dddddddddddddddddddddddddddddddd", role: "viewer" })).status).toBe(201);
+
+    const asMember = await w.request("GET", `${A}/documents/${doc}/people`, { user: ALICE, email: "alice@example.com" });
+    expect(asMember.status).toBe(200);
+    expect((await json(asMember)).data.people).toEqual([
+      { name: "Alice Ader", email: "alice@example.com" },
+      { name: "Carol Viewer", email: "carol@example.com" },
+      { name: "Dan Billing", email: "dan@example.com" },
+      { name: "Gus Guest", email: GUEST_EMAIL },
+    ]);
+
+    const asGuest = await w.request("GET", `${A}/documents/${doc}/people`, { user: GUEST, email: GUEST_EMAIL });
+    expect(asGuest.status).toBe(200);
+    expect((await json(asGuest)).data.people.map((p: { email: string }) => p.email)).toEqual(["dan@example.com", GUEST_EMAIL]);
+  });
+
+  it("someone who cannot comment, or another org, gets 404", async () => {
+    const w = setup();
+    const doc = await upload(w, "Contract.pdf");
+    expect((await share(w, "documents", doc, { email: GUEST_EMAIL, role: "viewer" })).status).toBe(201);
+    expect((await w.request("GET", `${A}/documents/${doc}/people`, { user: GUEST, email: GUEST_EMAIL })).status).toBe(404);
+    expect((await w.request("GET", `${A}/documents/${doc}/people`, { user: BOB })).status).toBe(404);
+  });
+});

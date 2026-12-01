@@ -31,7 +31,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
-| Members' names and emails in the console | closed (PW-89) | — | Mentioning anyone with access by name in comments | api-edge adds each user member's email and name to the members list (identity-worker's internal lookup); the Members page and the share dialog show people by name | Mentions: later |
+| Members' names and emails in the console | closed (PW-89) | — | Mentioning anyone with access by name in comments | api-edge adds each user member's email and name to the members list (identity-worker's internal lookup); the Members page and the share dialog show people by name | Mentions: PW-95 |
 | "Groups" in the share dialog | open | No group model in the baseline | Sharing with a group | People one by one, and links | Later, if asked for |
 | Guest email verification step | differently | A magic-link sign-in already proves the address | A separate guest code | A guest grant matches whoever signs in with that email; first sign-in recorded as verified (D13) | Closed as built |
 | Link-token pepper | differently | A 256-bit random token cannot be guessed from its hash | A pepper secret | Plain SHA-256 of the token; PBKDF2 for passwords (D13) | Closed as built |
@@ -55,7 +55,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
 | Sync comments from the PDF (`annotationChanged`) | differently | The editor's bridge emits no annotation event | Comments made with the editor's own tools flowing to the server | The server is the source of truth; the editor's panel writes there (D20) | PW-30 |
-| Mentions of anyone with access | partial | Telling a stranger a document's name would leak it | Mentioning people not yet in the conversation | Only earlier commenters and reviewers are emailed (D21) | Later, with member names (needs the members gap) |
+| Mentions of anyone with access | closed (PW-95) | — | — | files-worker's `GET …/documents/{id}/people` (anyone who may comment) lists who has access, by name: members whose org role reads everything, plus grant holders; a guest sees only grant holders. A mention emails anyone on that list or already in the conversation, never a stranger. The editor suggests people as you type @ | Done 2026-12-01 |
 | Comments anchored to a selection or a point | partial | The editor's bridge reports no selection or click position | Pinning a comment to a rectangle chosen on the page, and showing pins on the page | A comment names its page and, optionally, the words it is about (D22) | When the bridge reports a selection |
 | Server comments drawn in the PDF view (injected, stripped on save) | not done | Needs annotation calls in the bridge, and a strip step before every save | Comments drawn on the page | The side panel lists them by page (D22) | Later |
 | The drive checks the edit lease on save | not done | A second guard was judged unneeded: the version check already refuses a stale save | A save without the lease refused by files-worker | Save is off in the editor without the lease; the version check (409) still protects (D22) | Revisit if abuse shows up |
