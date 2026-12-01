@@ -347,6 +347,60 @@ export function SpaceDetail({ orgId, orgSlug, spaceId }: { orgId: string; orgSlu
   );
 }
 
+/**
+ * Every space in the organization (PW-82), for owners and admins: who made each, and Close, which
+ * stops every link at once. Changing a space stays with its creator (its documents are shared
+ * under their access). Anyone else's request is a 404, and this section stays hidden.
+ */
+export function OrgSpaces({ orgId }: { orgId: string }) {
+  const { client } = useSession();
+  const { toast } = useToast();
+  const all = useApiQuery(qk.allSpaces(orgId), () => wrap(async () => (await client.spaces.list(orgId, { all: true })).spaces));
+  const [closing, setClosing] = React.useState<PublicSpace | null>(null);
+  if (all.loading || all.error || !all.data) return null;
+  return (
+    <section className="space-y-2" aria-labelledby="org-spaces">
+      <h2 id="org-spaces" className="text-base font-semibold">
+        Every space in the organization
+      </h2>
+      <p className="text-sm text-muted-foreground">You see these because you manage this organization. Close one to stop all its links; its creator manages the rest.</p>
+      {all.data.length === 0 ? (
+        <p className="text-sm text-muted-foreground">None yet.</p>
+      ) : (
+        <ul className="divide-y rounded-md border text-sm" aria-label="Every space in the organization">
+          {all.data.map((sp) => (
+            <li key={sp.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate font-medium">{sp.name}</span>
+              <span className="text-muted-foreground">{sp.createdBy ?? "unknown"}</span>
+              <span className="text-muted-foreground">
+                {sp.documents.length} document{sp.documents.length === 1 ? "" : "s"}
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => setClosing(sp)}>
+                Close
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog
+        open={closing !== null}
+        onOpenChange={(o) => !o && setClosing(null)}
+        title={`Close "${closing?.name ?? ""}"?`}
+        description="Every link to it stops working at once. The documents stay in their drives."
+        confirmLabel="Close the space"
+        destructive
+        onConfirm={async () => {
+          if (!closing) return;
+          const r = await wrap(() => client.spaces.remove(orgId, closing.id));
+          if (!r.ok) toast({ kind: "error", title: "Couldn't close it", description: r.error.message });
+          setClosing(null);
+          all.reload();
+        }}
+      />
+    </section>
+  );
+}
+
 /** Pick documents from the drive to add to a space (PW-81): ones not in it yet, up to the room left. */
 function AddDocumentsDialog({ orgId, have, room, onClose, onAdd }: { orgId: string; have: string[]; room: number; onClose: () => void; onAdd: (ids: string[]) => Promise<void> }) {
   const { client } = useSession();

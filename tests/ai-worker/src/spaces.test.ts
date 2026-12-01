@@ -212,3 +212,24 @@ describe("spaces: a visitor with the link", () => {
     expect(p.match(/"""/g)).toHaveLength(2);
   });
 });
+
+describe("an admin's view of every space (PW-82)", () => {
+  it("owners and admins list every space with who made it and can close one; nobody else can", async () => {
+    const w = setup();
+    const ADMIN = "usr_dddddddddddddddddddddddddddddddd";
+    w.files.directory.add(ADMIN, ORG_A, "admin");
+    const { space, token } = await spaceWithLink(w); // made by Alice
+    // The admin made none: their own list is empty; the org's has Alice's, with who made it.
+    expect((await json(await w.owner("GET", `/v1/organizations/${A}/spaces`, ADMIN))).data.spaces).toEqual([]);
+    const all = (await json(await w.owner("GET", `/v1/organizations/${A}/spaces?all=1`, ADMIN))).data.spaces;
+    expect(all.map((s: Json) => s.id)).toEqual([space.id]);
+    expect(all[0].createdBy).toBe("aaaa@example.com");
+    // A viewer may not list them, read one, or close one.
+    expect((await w.owner("GET", `/v1/organizations/${A}/spaces?all=1`, VERA)).status).toBe(404);
+    expect((await w.owner("DELETE", `/v1/organizations/${A}/spaces/${space.id}`, VERA)).status).toBe(404);
+    // An admin may close it (every link stops), but not change it.
+    expect((await w.owner("PATCH", `/v1/organizations/${A}/spaces/${space.id}`, ADMIN, { name: "Mine now" })).status).toBe(404);
+    expect((await w.owner("DELETE", `/v1/organizations/${A}/spaces/${space.id}`, ADMIN)).status).toBe(204);
+    expect((await w.guest("GET", `/v1/spaces/${token}`)).status).toBe(404);
+  });
+});

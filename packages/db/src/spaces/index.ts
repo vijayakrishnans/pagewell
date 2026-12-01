@@ -40,6 +40,8 @@ export interface SpacesRepository {
   create(s: { id: string; orgId: string; name: string; assistantPrompt: string | null; createdBy: string; createdByEmail: string | null; docIds: string[]; now: Date }): Promise<Space>;
   get(orgId: string, spaceId: string): Promise<Space | null>;
   listByCreator(orgId: string, createdBy: string): Promise<Space[]>;
+  /** Every live space in the org, newest first: an admin's oversight list (PW-82). */
+  listByOrg(orgId: string): Promise<Space[]>;
   update(orgId: string, spaceId: string, patch: { name?: string; assistantPrompt?: string | null; docIds?: string[]; summary?: string | null }, now: Date): Promise<Space | null>;
   remove(orgId: string, spaceId: string, now: Date): Promise<boolean>;
   createLink(l: { id: string; orgId: string; spaceId: string; tokenHash: string; createdBy: string; now: Date; expiresAt: Date | null }): Promise<SpaceLink>;
@@ -95,6 +97,9 @@ export function createSpacesRepository(executor: SqlExecutor): SpacesRepository 
     },
     async listByCreator(orgId, createdBy) {
       return Promise.all((await rows(`SELECT * FROM spaces_spaces WHERE org_id = $1 AND created_by = $2 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 200`, [orgId, createdBy])).map(map));
+    },
+    async listByOrg(orgId) {
+      return Promise.all((await rows(`SELECT * FROM spaces_spaces WHERE org_id = $1 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 200`, [orgId])).map(map));
     },
     async update(orgId, spaceId, patch, now) {
       const current = await repo.get(orgId, spaceId);

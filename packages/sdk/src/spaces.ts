@@ -13,8 +13,10 @@ export class SpacesClient {
   private base(orgId: string, spaceId?: string): string {
     return `/v1/organizations/${encodeURIComponent(orgId)}/spaces${spaceId ? `/${encodeURIComponent(spaceId)}` : ""}`;
   }
-  list(orgId: string, opts: RequestOptions = {}): Promise<{ spaces: PublicSpace[] }> {
-    return this.transport.request<{ spaces: PublicSpace[] }>({ method: "GET", path: this.base(orgId) }, opts);
+  /** The caller's spaces; with `all`, every space in the org (owners and admins only, else 404). */
+  list(orgId: string, opts: RequestOptions & { all?: boolean } = {}): Promise<{ spaces: PublicSpace[] }> {
+    const { all, ...rest } = opts;
+    return this.transport.request<{ spaces: PublicSpace[] }>({ method: "GET", path: this.base(orgId), ...(all ? { query: { all: "1" } } : {}) }, rest);
   }
   create(orgId: string, body: SpaceInput, opts: RequestOptions = {}): Promise<{ space: PublicSpace }> {
     return this.transport.request<{ space: PublicSpace }>({ method: "POST", path: this.base(orgId), body }, opts);

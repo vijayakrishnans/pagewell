@@ -144,3 +144,38 @@ function EnvelopeCard({ orgId, envelope: e, expanded, onToggle, onChanged }: { o
     </Card>
   );
 }
+
+/**
+ * Every envelope in the organization (PW-82), for owners and admins: who sent it, its status and
+ * how far signing got. Read-only, without the signers' filled-in fields. Anyone else's request is a
+ * 404, and this section stays hidden.
+ */
+export function OrgEnvelopes({ orgId }: { orgId: string }) {
+  const { client } = useSession();
+  const all = useApiQuery(qk.allEnvelopes(orgId), () => wrap(() => client.sign.listEnvelopes(orgId, { all: true })));
+  if (all.loading || all.error || !all.data) return null;
+  const envelopes = all.data.envelopes;
+  return (
+    <section className="space-y-2" aria-labelledby="org-envelopes">
+      <h2 id="org-envelopes" className="text-base font-semibold">
+        Every envelope in the organization
+      </h2>
+      <p className="text-sm text-muted-foreground">You see these because you manage this organization. Their senders manage them.</p>
+      {envelopes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">None yet.</p>
+      ) : (
+        <ul className="divide-y rounded-md border text-sm" aria-label="Every envelope in the organization">
+          {envelopes.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
+              <span className="text-muted-foreground">{e.sentBy ?? "unknown sender"}</span>
+              <Badge variant="secondary">{STATUS_LABEL[e.status]}</Badge>
+              <span className="text-muted-foreground">{progress(e)}</span>
+              <span className="text-muted-foreground">{when(e.sentAt ?? e.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

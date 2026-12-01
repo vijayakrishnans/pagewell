@@ -99,6 +99,8 @@ export function signWorld(shared?: FilesWorld): SignWorld {
     FILES_BUCKET: files.env.FILES_BUCKET!,
     NOTIFICATIONS_WORKER: files.env.NOTIFICATIONS_WORKER!,
     FILES_WORKER: { fetch: (input: string | Request, init?: RequestInit) => filesRoute(input instanceof Request ? input : new Request(input, init), files.env, files.now) } as unknown as Fetcher,
+    MEMBERSHIP_WORKER: files.env.MEMBERSHIP_WORKER!,
+    POLICY_WORKER: files.env.POLICY_WORKER!,
     JOBS_WORKER: jobs as unknown as Fetcher,
   };
   return w;

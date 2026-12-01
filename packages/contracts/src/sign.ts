@@ -80,6 +80,8 @@ export interface PublicEnvelope {
   documents: PublicEnvelopeDocument[];
   signers: PublicSigner[];
   fields: PublicField[];
+  /** Who sent it: only in an admin's list of every envelope in the org (PW-82). */
+  sentBy?: string | null;
 }
 
 export interface EnvelopeInput {

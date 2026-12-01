@@ -5,6 +5,9 @@ export interface Env {
   NOTIFICATIONS_WORKER?: Fetcher;
   /** pdf-jobs-worker: its internal route hands the completion to the pdf-runner container. */
   JOBS_WORKER?: Fetcher;
+  /** Whether a person may see every envelope in the org (owners and admins, PW-82). */
+  MEMBERSHIP_WORKER?: Fetcher;
+  POLICY_WORKER?: Fetcher;
   /** Drawn signatures (PNG), under org/<org>/sign/<envelope>/. */
   FILES_BUCKET?: R2Bucket;
   /** The signing page's origin (the editor's), for links in emails: <SIGN_URL>/s/<token>. */

@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { OrgScope } from "@/components/shell/org-scope";
-import { Spaces } from "@/components/spaces/spaces";
+import { OrgSpaces, Spaces } from "@/components/spaces/spaces";
 import { HelpLink } from "@/components/ui/help-link";
 
 /** Spaces (PW10): shared collections of documents. */
@@ -18,6 +18,7 @@ export default function SpacesPage() {
             <HelpLink page="spaces" label="How spaces work" />
           </div>
           <Spaces orgId={org.id} orgSlug={org.slug} />
+          <OrgSpaces orgId={org.id} />
         </div>
       )}
     </OrgScope>

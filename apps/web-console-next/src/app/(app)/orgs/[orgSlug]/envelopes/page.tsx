@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { OrgScope } from "@/components/shell/org-scope";
-import { Envelopes } from "@/components/sign/envelopes";
+import { Envelopes, OrgEnvelopes } from "@/components/sign/envelopes";
 import { HelpLink } from "@/components/ui/help-link";
 
 /** The envelopes this person sent for signature (PW6). */
@@ -18,6 +18,7 @@ export default function EnvelopesPage() {
             <HelpLink page="e-signatures" label="How e-signatures work" />
           </div>
           <Envelopes orgId={org.id} />
+          <OrgEnvelopes orgId={org.id} />
         </div>
       )}
     </OrgScope>
