@@ -1,0 +1,18 @@
+# Task PW-92 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-92
+spec:
+  goal: "Someone viewing a shared folder link switches to another document in the same tab."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/editor-web/public/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "a folder link shows Other documents…, which reopens the folder picker and replaces the open document in place"
+    - "closing the picker keeps what is open; Download follows the document shown; a browser test covers it"
+  gates: []

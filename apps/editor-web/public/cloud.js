@@ -479,41 +479,54 @@ export async function openFromLink({ token, say, openBytes }) {
     /* keep it in memory only */
   }
 
-  let opened = (await res.json()).data;
-  let doc = opened.document;
-  if (!doc) {
-    const browse = async (folderId) => {
-      const r = await get(`?folderId=${encodeURIComponent(folderId)}`);
-      return r.ok ? { listing: (await r.json()).data } : { listing: null };
-    };
+  const opened = (await res.json()).data;
+  const browse = async (folderId) => {
+    const r = await get(`?folderId=${encodeURIComponent(folderId)}`);
+    return r.ok ? { listing: (await r.json()).data } : { listing: null };
+  };
+  /** A document chosen from the shared folder, starting at its top; null when the person closes the dialog. */
+  const choose = async () => {
     let listing = opened;
     for (;;) {
       say("Choose a document from the shared folder.");
       const choice = await pickFromFolder(listing, browse);
-      if (!choice) {
-        say("Nothing opened. Reload the page to choose again.");
-        return null;
-      }
+      if (!choice) return null;
       const resolved = await choice;
-      if (resolved.document) {
-        doc = resolved.document;
-        break;
-      }
+      if (resolved.document) return resolved.document;
       if (!resolved.listing) {
         say("That folder isn't available.", true);
         return null;
       }
       listing = resolved.listing;
     }
-  }
+  };
+  const shared = { allowDownload: false, name: "", bytes: null, another: null };
+  /** Open `doc` (replacing what is open, after the first): one document at a time, read-only. */
+  const show = async (doc, replace) => {
+    const content = await get(`/content?documentId=${encodeURIComponent(doc.id)}`);
+    if (!content.ok) {
+      say(content.status === 404 ? "This document isn't shared any more." : `Couldn't open it (${content.status}).`, true);
+      return false;
+    }
+    const bytes = new Uint8Array(await content.arrayBuffer());
+    openBytes(bytes, doc.name, { replace });
+    say(`${doc.name} — view only`);
+    Object.assign(shared, { allowDownload: opened.link.allowDownload && content.headers.get("x-pagewell-allow-download") !== "0", name: doc.name, bytes });
+    return true;
+  };
 
-  const content = await get(`/content?documentId=${encodeURIComponent(doc.id)}`);
-  if (!content.ok) {
-    say(content.status === 404 ? "This document isn't shared any more." : `Couldn't open it (${content.status}).`, true);
+  if (opened.document) return (await show(opened.document, false)) ? shared : null;
+  // A folder link (PW-92): choose one, and later another, switching in place in this tab.
+  const first = await choose();
+  if (!first) {
+    say("Nothing opened. Reload the page to choose again.");
     return null;
   }
-  const bytes = new Uint8Array(await content.arrayBuffer());
-  openBytes(bytes, doc.name);
-  say(`${doc.name} — view only`);
-  return { allowDownload: opened.link.allowDownload && content.headers.get("x-pagewell-allow-download") !== "0", name: doc.name, bytes };
+  if (!(await show(first, false))) return null;
+  shared.another = async () => {
+    const next = await choose();
+    if (next) await show(next, true);
+    else say(`${shared.name} — view only`);
+  };
+  return shared;
 }

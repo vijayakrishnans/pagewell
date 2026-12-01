@@ -55,7 +55,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Admins listing and closing every space in the org — PW-82
 - [ ] View analytics: time on each document and page, not only opens (N)
 - [x] Edit a space's documents from its page (add/remove) — PW-81
-- [ ] Use bridge `replace()` for the share-link folder viewer too, so switching documents stays in one tab (N)
+- [x] Use bridge `replace()` for the share-link folder viewer too — PW-92: Other documents… switches in place
 
 ## Launch (PW11)
 - [ ] Paid plans for Pagewell's own quotas (storage, asks, steps, jobs) and a way to ask for more from Billing (N)

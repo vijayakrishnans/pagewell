@@ -173,8 +173,21 @@ if (spaceToken) {
   $("open").disabled = true;
   const { openFromLink } = await cloudModule;
   const shared = await openFromLink({ token: linkToken, say, openBytes });
-  if (shared?.allowDownload) {
-    downloadButton.hidden = false;
+  if (shared?.another) {
+    // A folder link (PW-92): switch to another document in the folder, in this tab.
+    const other = $("link-other");
+    other.hidden = false;
+    other.addEventListener("click", () => {
+      other.disabled = true;
+      shared
+        .another()
+        .then(() => (downloadButton.hidden = !shared.allowDownload))
+        .catch((err) => say(String(err), true))
+        .finally(() => (other.disabled = false));
+    });
+  }
+  if (shared?.allowDownload || shared?.another) {
+    downloadButton.hidden = !shared.allowDownload;
     // The file as it was shared, not any changes made here.
     downloadButton.addEventListener("click", () => {
       const url = URL.createObjectURL(new Blob([shared.bytes], { type: "application/pdf" }));
