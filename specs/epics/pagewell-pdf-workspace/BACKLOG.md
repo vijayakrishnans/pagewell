@@ -91,7 +91,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] WebKit only: about 1 run in 4, one test's page stalls while the engine starts (a different test each time: folder link, forms, assistant) and passes on its one retry; traces are kept on failure. Look at it if it starts failing runs (N)
 - [x] Console CSP without `unsafe-inline` for scripts — PW-100 (a nonce per request from middleware, `strict-dynamic`; zod's JIT off so nothing asks for eval)
 - [x] Console pages hydrate without a mismatch on a locked deploy (React 418: "target: stage" on the server, "locked to stage" in the browser) — PW-102
-- [ ] Console styles without `unsafe-inline` (React `style` attributes would need hashes or classes) (N)
+- [x] Console style elements need the nonce too — PW-111 (`style-src 'self' 'nonce-…'`; Radix's scroll lock gets it via get-nonce); only style attributes stay inline (`style-src-attr`), which React's `style={…}` needs
 - [x] zod 4 migration (advisory) — PW-85
 
 ## Done (moved here when finished)

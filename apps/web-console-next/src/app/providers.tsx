@@ -9,6 +9,7 @@ import { CommandPaletteProvider } from "@/components/shell/command-palette";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { setAppConfig, type AppConfig } from "@/lib/app-config";
 import "@/lib/zod"; // zod's JIT off before any schema is built (PW-100)
+import { setNonce } from "get-nonce";
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -51,6 +52,9 @@ export function Providers({ config, nonce, children }: { config: AppConfig; nonc
   // state initializers pick the API target and storage keys from it on this
   // very render. Idempotent, so re-renders are harmless.
   setAppConfig(config);
+  // Libraries that add <style> elements (Radix's scroll lock) put this request's nonce on them
+  // (PW-111): the CSP allows style elements only with it.
+  if (nonce) setNonce(nonce);
 
   // One QueryClient for the app lifetime (survives re-renders, not re-created).
   const [queryClient] = React.useState(makeQueryClient);

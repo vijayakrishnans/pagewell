@@ -12,6 +12,9 @@ describe("console security headers", () => {
     expect(script).toBe("script-src 'self' 'nonce-cmFuZG9tbm9uY2UxMjM0NQ==' 'strict-dynamic'");
     expect(consoleCsp("b3RoZXJub25jZTk4NzY1NA==")).toContain("'nonce-b3RoZXJub25jZTk4NzY1NA=='");
     for (const bad of ["", "short", "x' 'unsafe-inline", "abc;script-src *"]) expect(() => consoleCsp(bad)).toThrow();
+    // Style elements need the nonce too; only style attributes stay inline (PW-111).
+    const style = CONSOLE_CSP.split("; ").filter((d: string) => d.startsWith("style-src"));
+    expect(style).toEqual(["style-src 'self' 'nonce-cmFuZG9tbm9uY2UxMjM0NQ=='", "style-src-attr 'unsafe-inline'"]);
     // The static headers carry no CSP of their own: one policy, from the middleware.
     expect(SECURITY_HEADERS.some((h: { key: string }) => h.key === "Content-Security-Policy")).toBe(false);
   });

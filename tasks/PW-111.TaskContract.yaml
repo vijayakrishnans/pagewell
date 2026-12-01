@@ -1,0 +1,19 @@
+# Task PW-111 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-111
+spec:
+  goal: "An injected stylesheet cannot apply in the console: style elements need the request's nonce."
+  affects:
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - apps/web-console-next/**
+    - tests/web-console-next/**
+    - pnpm-lock.yaml
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "CSP style-src is 'self' plus the nonce; only style-src-attr stays 'unsafe-inline'; libraries' style elements get the nonce through get-nonce"
+    - "in the built console a Radix dialog opens with its injected style nonced, scroll locked, no CSP violations; the policy test covers it"
+  gates: []
