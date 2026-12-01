@@ -161,7 +161,9 @@ export async function complete(ctx: FlowCtx, envelopeId: Uuid): Promise<Completi
   const pages = Number(res.headers.get("x-pagewell-pages")) || null;
   const signedHash = await sha256Hex(signed);
 
-  const doc = await drive.upload(`${e.title.replace(/[/\\]/g, "-").slice(0, 200)} (signed).pdf`, signed, pages ? pages + 1 : null);
+  // One sealed document per envelope (PW-104): a retry after a crash between this upload and
+  // marking the envelope complete gets the document the first try made, not a second copy.
+  const doc = await drive.upload(`${e.title.replace(/[/\\]/g, "-").slice(0, 200)} (signed).pdf`, signed, pages ? pages + 1 : null, `sign-envelope:${toPublic("env", e.id)}`);
   const docUuid = fromPublic("doc", doc.id);
   if (!docUuid) return "failed";
   const done = await ctx.repo.complete(ctx.orgId, envelopeId, docUuid, doc.version, ctx.now);

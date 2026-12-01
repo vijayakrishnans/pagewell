@@ -1,3 +1,4 @@
+import { forget, madeWith, remember, uploadKeyOf } from "../upload-keys.js";
 import { BASE_VERSION_HEADER, SINGLE_UPLOAD_MAX_BYTES, type VersionConflictBody } from "@saas/contracts/files";
 import type { Uuid } from "@saas/db/ids";
 import { keyBelongsTo, r2Key } from "@saas/shared/r2-keys";
@@ -38,10 +39,17 @@ export async function uploadDocument(ctx: Ctx, request: Request, url: URL): Prom
   const name = cleanName(url.searchParams.get("name"));
   const folder = parentFrom(url.searchParams.get("folderId"));
   if (!name || !folder.ok) return invalid(ctx.requestId, { ...(name ? {} : { name: ["1–255 characters, no slashes"] }), ...(folder.ok ? {} : { folderId: ["not a folder id"] }) });
+  const uploadKey = uploadKeyOf(request);
+  if (uploadKey === "invalid") return invalid(ctx.requestId, { uploadKey: ["8–128 letters, digits, ':', '_' or '-'"] });
   if (!(await canWriteInto(ctx, folder.id))) return notFound(ctx.requestId);
   if (folder.id) {
     const f = await ctx.repo.getFolder(ctx.orgId, folder.id);
     if (!f.ok || f.value.deletedAt) return notFound(ctx.requestId);
+  }
+  // Made with this key before (PW-104): that document, not a copy.
+  if (uploadKey) {
+    const earlier = await replay(ctx, uploadKey);
+    if (earlier) return earlier;
   }
   const [l, usage] = await Promise.all([limits(ctx.env, ctx.orgPublic, ctx.requestId), ctx.repo.usage(ctx.orgId)]);
   if (!usage.ok) return unavailable(ctx.requestId);
@@ -73,8 +81,26 @@ export async function uploadDocument(ctx: Ctx, request: Request, url: URL): Prom
     await ctx.bucket.delete(key);
     return r.error.kind === "not_found" ? notFound(ctx.requestId) : unavailable(ctx.requestId);
   }
+  if (uploadKey && !(await remember(ctx, uploadKey, r.value.document.id as Uuid))) {
+    // Another upload with this key won the race: keep that one, and this one goes to the trash.
+    await ctx.repo.trashDocument(ctx.orgId, r.value.document.id as Uuid, ctx.now);
+    return (await replay(ctx, uploadKey)) ?? unavailable(ctx.requestId);
+  }
   await documentCreated(ctx, r.value.document.id as Uuid, name, folder.id);
   return ok({ document: publicDocument(r.value.document), version: publicVersion(r.value.version) }, ctx.requestId, 201);
+}
+
+/** The document an upload key already made, as a 200 (PW-104); null when none, or it was deleted. */
+async function replay(ctx: Ctx, key: string): Promise<Response | null> {
+  const docId = await madeWith(ctx, key);
+  if (!docId) return null;
+  const d = await ctx.repo.getDocument(ctx.orgId, docId);
+  if (!d.ok || d.value.deletedAt) {
+    if (!d.ok && d.error.kind !== "not_found") return null;
+    await forget(ctx, key);
+    return null;
+  }
+  return ok({ document: publicDocument(d.value), version: null, replayed: true }, ctx.requestId, 200);
 }
 
 export function documentCreated(ctx: Ctx, docId: Uuid, name: string, folderId: Uuid | null): Promise<void> {
