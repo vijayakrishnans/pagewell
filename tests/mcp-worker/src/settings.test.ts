@@ -63,6 +63,28 @@ describe("mcp-worker settings", () => {
     expect(((await (await w.raw("GET", `/v1/organizations/${A}/mcp/connections`, as(VERA))).json()) as Json).data.connections).toHaveLength(1);
   });
 
+  it("an owner sees everyone's connected apps and can end one, which is audited; a viewer cannot (PW-103)", async () => {
+    const w = setup();
+    await connectAs(w, ALICE);
+    const vera = await connectAs(w, VERA);
+    const all = (await (await w.raw("GET", `/v1/organizations/${A}/mcp/connections?all=1`, as(ALICE))).json()) as Json;
+    expect(all.data.connections).toHaveLength(2);
+    const verasConn = all.data.connections.find((c: Json) => c.person.userId === VERA);
+    expect(verasConn).toMatchObject({ client: { name: "Cursor" }, person: { userId: VERA, email: "cccc@example.com" } });
+    // A viewer may not list everyone's, or end someone else's.
+    expect((await w.raw("GET", `/v1/organizations/${A}/mcp/connections?all=1`, as(VERA))).status).toBe(404);
+    const alicesId = all.data.connections.find((c: Json) => c.person.userId === ALICE).id;
+    expect((await w.raw("DELETE", `/v1/organizations/${A}/mcp/connections/${alicesId}`, as(VERA))).status).toBe(404);
+    // The owner ends Vera's: her app stops at once, and the audit log says so.
+    expect((await w.post(vera.access_token, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(200);
+    expect((await w.raw("DELETE", `/v1/organizations/${A}/mcp/connections/${verasConn.id}`, as(ALICE))).status).toBe(204);
+    expect((await w.post(vera.access_token, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(401);
+    const audit = w.files.db.prepare(`SELECT description FROM events_audit_entries WHERE source = 'mcp-worker' AND category = 'mcp'`).all() as Array<{ description: string }>;
+    expect(audit.map((a) => a.description)).toContain("Disconnected Cursor for cccc@example.com");
+    // A plain list still shows only your own.
+    expect(((await (await w.raw("GET", `/v1/organizations/${A}/mcp/connections`, as(ALICE))).json()) as Json).data.connections[0].person).toBeUndefined();
+  });
+
   it("an owner trusts a key to skip confirmations; a viewer cannot; people always confirm", async () => {
     const w = setup();
     const up = await w.files.request("POST", `/v1/organizations/${A}/documents?name=Plan.pdf`, { user: ALICE, body: fixturePdf(1), headers: { "content-type": "application/pdf", "x-pagewell-page-count": "1" } });

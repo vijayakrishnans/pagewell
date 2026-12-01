@@ -209,7 +209,8 @@ export interface McpOAuthRepository {
   revokeByToken(tokenHash: string, clientId: string | null, now: Date): Promise<void>;
   revokeFamily(familyId: string, now: Date): Promise<void>;
   /** A person's live grants in an org: one per family that still has a live refresh token. */
-  listGrants(orgId: string, userId: string, now: Date): Promise<Array<Grant & { createdAt: Date; lastRefreshAt: Date }>>;
+  /** Live connections (grants) in an org: one person's, or everyone's when `userId` is null (PW-103). */
+  listGrants(orgId: string, userId: string | null, now: Date): Promise<Array<Grant & { createdAt: Date; lastRefreshAt: Date }>>;
 }
 
 const mapGrant = (r: Record<string, unknown>): Grant => ({
@@ -315,7 +316,7 @@ export function createMcpOAuthRepository(executor: SqlExecutor): McpOAuthReposit
            FROM mcp_oauth_tokens t
            JOIN mcp_oauth_clients c ON c.id = t.client_id
            JOIN mcp_oauth_tokens f ON f.family_id = t.family_id
-          WHERE t.org_id = $1 AND t.user_id = $2 AND t.kind = 'refresh' AND t.used_at IS NULL AND t.revoked_at IS NULL AND t.expires_at > $3
+          WHERE t.org_id = $1 AND ($2 IS NULL OR t.user_id = $2) AND t.kind = 'refresh' AND t.used_at IS NULL AND t.revoked_at IS NULL AND t.expires_at > $3
           GROUP BY t.family_id, t.client_id, t.org_id, t.user_id, t.user_email, t.scope, c.name
           ORDER BY last_at DESC`,
         [orgId, userId, now.toISOString()],

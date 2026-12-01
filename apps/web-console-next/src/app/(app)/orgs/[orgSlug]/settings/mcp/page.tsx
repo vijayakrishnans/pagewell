@@ -34,6 +34,8 @@ function Mcp({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
   const setups = clientSetups(server);
   const tools = useApiQuery(qk.mcpTools(orgId), () => wrap(async () => (await client.mcp.tools(orgId)).tools));
   const connections = useApiQuery(qk.mcpConnections(orgId), () => wrap(async () => (await client.mcp.connections(orgId)).connections));
+  // Everyone's (PW-103): owners and admins only; anyone else gets 404 and the card stays hidden.
+  const everyone = useApiQuery(qk.mcpAllConnections(orgId), () => wrap(async () => (await client.mcp.allConnections(orgId)).connections));
   const trusted = useApiQuery(qk.mcpTrustedKeys(orgId), () => wrap(async () => (await client.mcp.trustedKeys(orgId)).trusted));
   const keys = useApiQuery(qk.apiKeys(orgId), () => wrap(async () => (await client.apiKeys.list(orgId)).apiKeys), { enabled: !trusted.error });
   const [disconnecting, setDisconnecting] = React.useState<McpConnection | null>(null);
@@ -136,6 +138,38 @@ function Mcp({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
         </CardContent>
       </Card>
 
+      {!everyone.loading && !everyone.error && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Everyone&apos;s connected apps</CardTitle>
+            <CardDescription>As an owner or admin, you can see every app connected in this organization and disconnect one. That is recorded in the audit log.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {(everyone.data ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No one has connected an app.</p>
+            ) : (
+              <ul className="divide-y rounded-xl border" aria-label="Everyone's connected apps">
+                {(everyone.data ?? []).map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 px-4 py-3 text-sm" data-testid="org-connection">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">
+                        {c.client.name} <span className="font-normal text-muted-foreground">· {c.person?.email ?? c.person?.userId ?? "someone"}</span>
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        connected {new Date(c.connectedAt).toLocaleDateString()} · last active {new Date(c.lastUsedAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => setDisconnecting(c)}>
+                      <Unplug className="mr-1 h-4 w-4" /> Disconnect
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {!trusted.error && (
         <Card>
           <CardHeader>
@@ -203,7 +237,7 @@ function Mcp({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
         onOpenChange={(o) => !o && setDisconnecting(null)}
         title="Disconnect this app?"
         description="It stops working at once. To use it again, connect it again."
-        resourceName={disconnecting?.client.name}
+        resourceName={disconnecting ? `${disconnecting.client.name}${disconnecting.person ? ` (${disconnecting.person.email ?? disconnecting.person.userId})` : ""}` : undefined}
         confirmLabel="Disconnect"
         onConfirm={async () => {
           if (!disconnecting) return;
@@ -212,6 +246,7 @@ function Mcp({ orgId, orgSlug }: { orgId: string; orgSlug: string }) {
           else toast({ kind: "success", title: `Disconnected ${disconnecting.client.name}` });
           setDisconnecting(null);
           connections.reload();
+          everyone.reload();
         }}
       />
     </div>

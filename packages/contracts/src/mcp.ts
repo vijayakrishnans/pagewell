@@ -38,6 +38,8 @@ export interface McpConnection {
   client: { id: string; name: string };
   connectedAt: string;
   lastUsedAt: string;
+  /** Who connected it: present when an admin lists everyone's (PW-103). */
+  person?: { userId: string; email: string | null };
 }
 
 /**

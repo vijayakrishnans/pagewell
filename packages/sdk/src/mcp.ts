@@ -35,6 +35,10 @@ export class McpClient {
   connections(orgId: string, opts: RequestOptions = {}): Promise<{ connections: McpConnection[] }> {
     return this.transport.request<{ connections: McpConnection[] }>({ method: "GET", path: this.org(orgId, "connections") }, opts);
   }
+  /** Everyone's connected apps in this org, with who connected each (PW-103; owners and admins, else 404). */
+  allConnections(orgId: string, opts: RequestOptions = {}): Promise<{ connections: McpConnection[] }> {
+    return this.transport.request<{ connections: McpConnection[] }>({ method: "GET", path: this.org(orgId, "connections"), query: { all: "1" } }, opts);
+  }
   /** Disconnect an app: every token of that connection stops working. */
   disconnect(orgId: string, connectionId: string, opts: RequestOptions = {}): Promise<void> {
     return this.transport.request<void>({ method: "DELETE", path: this.org(orgId, `connections/${encodeURIComponent(connectionId)}`) }, opts);
