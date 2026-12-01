@@ -128,7 +128,10 @@ export async function handleOrgRoute(
 
     try {
       const downstream = await timings.measure("edge_downstream", () => targetWorker.fetch(target.toString(), init));
-      const res = new Response(downstream.body, {
+      // The members list names people (PW-89): membership-worker has authorized it; identity-worker
+      // adds each user's email and display name. Anything unexpected leaves the list as it was.
+      const named = request.method === "GET" && ORG_MEMBERS_RE.test(pathname) && downstream.ok ? await withMemberNames(downstream, env, requestId) : null;
+      const res = named ?? new Response(downstream.body, {
         status: downstream.status,
         headers: downstream.headers,
       });
@@ -143,4 +146,36 @@ export async function handleOrgRoute(
       );
     }
   });
+}
+
+/** The members list with each user's email and display name from identity-worker (PW-89). */
+async function withMemberNames(downstream: Response, env: Env, requestId: string): Promise<Response | null> {
+  if (!env.IDENTITY_WORKER) return null;
+  try {
+    const body = (await downstream.clone().json()) as { data?: { members?: Array<{ subjectType?: string; subjectId?: string; email?: string | null; displayName?: string | null }> } };
+    const members = body.data?.members;
+    if (!Array.isArray(members)) return null;
+    const ids = [...new Set(members.filter((m) => m.subjectType === "user" && typeof m.subjectId === "string").map((m) => m.subjectId!))].slice(0, 200);
+    if (ids.length === 0) return null;
+    const r = await env.IDENTITY_WORKER.fetch("https://identity.internal/v1/internal/users/lookup", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": requestId },
+      body: JSON.stringify({ ids }),
+    });
+    if (!r.ok) return null;
+    const users = ((await r.json()) as { data?: { users?: Array<{ id: string; email: string; displayName: string | null }> } }).data?.users ?? [];
+    const byId = new Map(users.map((u) => [u.id, u]));
+    for (const m of members) {
+      const u = m.subjectId ? byId.get(m.subjectId) : undefined;
+      if (u) {
+        m.email = u.email;
+        m.displayName = u.displayName;
+      }
+    }
+    const headers = new Headers(downstream.headers);
+    headers.delete("content-length");
+    return new Response(JSON.stringify(body), { status: downstream.status, headers });
+  } catch {
+    return null;
+  }
 }

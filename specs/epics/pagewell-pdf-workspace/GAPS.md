@@ -31,7 +31,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
-| Members' names and emails in the console | open | The baseline's members API returns user ids only; its Members page shows them raw | People shown by name; picking a member by name in the share dialog | Members offered by user id (as the baseline does); sharing by email always works, and a member's email grant applies to them (D16) | An identity profile lookup for members |
+| Members' names and emails in the console | closed (PW-89) | — | Mentioning anyone with access by name in comments | api-edge adds each user member's email and name to the members list (identity-worker's internal lookup); the Members page and the share dialog show people by name | Mentions: later |
 | "Groups" in the share dialog | open | No group model in the baseline | Sharing with a group | People one by one, and links | Later, if asked for |
 | Guest email verification step | differently | A magic-link sign-in already proves the address | A separate guest code | A guest grant matches whoever signs in with that email; first sign-in recorded as verified (D13) | Closed as built |
 | Link-token pepper | differently | A 256-bit random token cannot be guessed from its hash | A pepper secret | Plain SHA-256 of the token; PBKDF2 for passwords (D13) | Closed as built |

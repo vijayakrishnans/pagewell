@@ -1,0 +1,26 @@
+# Task PW-89 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-89
+spec:
+  goal: "The console shows an organization's members by name and email, not by user id."
+  affects:
+    - default/pagewell/identity-worker
+    - default/pagewell/identity-worker-tests
+    - default/pagewell/api-edge
+    - default/pagewell/api-edge-tests
+    - default/pagewell/web-console-next
+    - default/pagewell/contracts
+    - apps/identity-worker/src/**
+    - apps/api-edge/src/**
+    - apps/web-console-next/src/**
+    - packages/contracts/src/**
+    - tests/identity-worker/**
+    - tests/api-edge/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "identity-worker answers an internal lookup of up to 200 user ids with email and display name"
+    - "api-edge adds them to the authorized members list (unchanged if the lookup fails); the Members page and share dialog show names; tests cover both workers"
+  gates: []
