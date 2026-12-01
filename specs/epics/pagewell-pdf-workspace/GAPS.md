@@ -98,7 +98,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | Vectorize index | differently | The deploy token cannot create a Vectorize index; Ask searches a small known set | An index across every document of an org | Exact scoring in D1 over the readable documents' chunks (D30) | If org-wide search needs it |
 | Text for documents never opened in the editor | closed (PW-67, PW-73) | — | — | Every upload and new version through the console, API or MCP starts a stored-text job as the uploader (PW-73); Ask also starts one for an asker who may write (PW-67). The drive keeps stored text only from someone who may write | Done 2026-12-01 |
-| Citations that scroll the editor's canvas | differently | The engine's view has no host hook to go to a page (an upstream patch is a last resort) | The canvas jumping to the cited page | The Ask panel shows the cited page rendered, with the quote highlighted (D31) | With an upstream hook |
+| Citations that scroll the editor's canvas | closed (PW-114, PW-115) | — | — | The bridge's goToPage and findText (the engine's control channel): a citation shows its page in the editor and highlights the quote; the rendered page beside it stays | Done 2026-12-01 |
 | Ask from the console's drive | closed (PW-83) | — | — | Ask your documents on the drive page: this folder's documents (up to 20) or recent ones; answers with citations that open the document in the editor | Done 2026-12-01 |
 | Golden eval (≥ 90% citation correctness) | closed | — | — | `ai-eval.mjs` on stage: 30/30 (D31) | Done in PW-40 |
 | BYOK model keys | open | Needs a per-org data-key wrapping secret and the AI settings page | An org's own OpenAI or Anthropic key | Workers AI only (D30) | Later |
@@ -121,7 +121,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | The visitor's page and the console's Spaces page | closed | — | — | `/space/<token>` in the editor and Spaces in the console (D35) | Done in PW-47 |
 | Visitors proving who they are | differently | A space is meant to be opened by anyone with the link | Knowing a visitor's real email | A name they type, and a random id per browser | Later, if owners ask (an email code like signing's) |
 | Time read on each document | closed (PW-97) | — | — | The space page reports the seconds a document is on screen in a visible tab (every 30 s, on hide and on switching; at most 60 s per report, anonymous visitors not recorded); the console shows time per document and per visitor | Done 2026-12-01 |
-| Time read on each page | open | The engine draws on a canvas and does not tell the host which page is showing | Seconds per page | The table and API already take a page (0 = the whole document); the console names pages when they come | With the engine host hook (BACKLOG) |
+| Time read on each page | closed (PW-115) | — | — | The space page asks the editor which page shows (viewState) every 2 s and when a document opens, and reports seconds per page | Done 2026-12-01 |
 | Admins seeing and closing every space | closed (PW-82) | — | — | `GET /spaces?all=1` and DELETE any space for owners and admins; changing a space stays with its creator | Done 2026-12-01 |
 
 ## Security (OWASP review, PW-26)

@@ -684,6 +684,8 @@ test("ask: missing text is stored first, the answer shows as text with citations
   // The first citation opens by itself: page 3, rendered, with the quote highlighted.
   const frame = page.locator('#ask-preview .ask-page[data-page="3"]');
   await expect(frame.locator("img")).toBeVisible();
+  // The editor itself shows the cited page (PW-115, through the bridge's goToPage).
+  await expect.poll(() => page.evaluate(() => window.pagewell.editor.viewState().then((v) => v?.page))).toBe(3);
   await expect(frame.locator(".ask-mark").first()).toBeVisible();
   await expect(page.locator("#ask-preview")).toContainText("“Page 3 of 5”");
   // Clicking the citation shows it again.
@@ -878,28 +880,35 @@ test("assistant: requesting a signature asks first, then sends the saved documen
 
 // ---- Spaces (PW10): a visitor's page, no account ----
 
-test("readingClock counts only a visible, open document, at most a minute per report (PW-97)", async ({ page }) => {
+test("readingClock counts a visible, open document per page, at most a minute per report (PW-97, PW-115)", async ({ page }) => {
   await page.goto(`/edit/local`);
   const sent = await page.evaluate(async () => {
     const { readingClock } = await import("/space.js");
     let t = 0;
     const out = [];
-    const c = readingClock((doc, s) => out.push([doc, s]), () => t, true);
+    const c = readingClock((doc, pages) => out.push([doc, pages]), () => t, true);
     c.switchTo("a");
-    t = 12_500;
-    c.flush(); // 12 s, the half second carried
-    t = 20_000;
-    c.visibility(false); // 7.5 + 0.5 = 8 s
+    t = 10_000;
+    c.page(2); // 10 s on an unknown page, then page 2
+    t = 25_500;
+    c.flush(); // 15.5 s on page 2: 15 sent, the half second kept
+    t = 30_000;
+    c.visibility(false); // 4.5 + 0.5 = 5 s more on page 2
     t = 500_000;
     c.visibility(true); // hidden time is not counted
     t = 503_000;
-    c.switchTo("b"); // 3 s on a
+    c.switchTo("b"); // 3 s on a's page 2; b starts on page 0
     t = 900_000;
     c.flush(); // a long gap: at most 60
     c.flush(); // nothing left
     return out;
   });
-  expect(sent).toEqual([["a", 12], ["a", 8], ["a", 3], ["b", 60]]);
+  expect(sent).toEqual([
+    ["a", [{ page: 2, seconds: 15 }, { page: 0, seconds: 10 }]],
+    ["a", [{ page: 2, seconds: 5 }]],
+    ["a", [{ page: 2, seconds: 3 }]],
+    ["b", [{ page: 0, seconds: 60 }]],
+  ]);
 });
 
 test("space: a visitor sees the documents, asks, and a citation opens the cited document at its page, highlighted", async ({ context, page }) => {
@@ -956,7 +965,8 @@ test("space: a visitor sees the documents, asks, and a citation opens the cited 
   expect(seen.asks).toEqual([{ question: "Where is the security page?" }]);
   expect(seen.accepts).toEqual(["text/event-stream"]);
   // Time read (PW-97): opening the cited document reports the time spent on the first one.
-  await expect.poll(() => (seen.time ?? []).find((t) => t.documentId === D1)?.pages?.[0]?.page, { timeout: 30_000 }).toBe(0);
+  // Per page now (PW-115): the first document's first page, as the editor reports it.
+  await expect.poll(() => (seen.time ?? []).find((t) => t.documentId === D1)?.pages?.map((p) => p.page), { timeout: 30_000 }).toContain(1);
   expect((seen.time ?? []).every((t) => t.pages.every((p) => p.seconds >= 1 && p.seconds <= 60))).toBe(true);
   expect(seen.opened).toEqual([D1, D2]);
   // The visitor's id and name go with each request; no session or token ever does.

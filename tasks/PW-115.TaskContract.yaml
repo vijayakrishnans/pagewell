@@ -1,0 +1,18 @@
+# Task PW-115 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-115
+spec:
+  goal: "A citation shows its page in the editor with the quote highlighted, and a space counts reading time per page."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/editor-web/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "the editor pins the bundle with the PW-114 hooks; a citation calls goToPage and findText; the space reports seconds per page from viewState"
+    - "real-engine browser tests cover the hooks, a citation moving the editor, and per-page time; the local suite passes"
+  gates: []

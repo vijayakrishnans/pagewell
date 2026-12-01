@@ -39,6 +39,9 @@ const fromBase64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 /** Show a citation's page in `preview`, rendered by the engine, its sentence highlighted (72 dpi: one pixel per point). */
 export async function showCitationIn(preview, automation, c) {
+  // The editor itself goes to the cited page and highlights the quote (PW-115), where the engine
+  // offers it (bridge PW-114); the picture beside it stays, for an editor without the hooks.
+  void goToCitation(c);
   preview.hidden = false;
   preview.replaceChildren(el("p", { class: "muted" }, `Page ${c.page}…`));
   let png = null;
@@ -187,5 +190,21 @@ export async function readAnswerStream(res, onText) {
       }
     }
     if (done) throw Object.assign(new Error("The answer stopped"), { code: "ai_unavailable" });
+  }
+}
+
+/**
+ * Show a citation in the editor (PW-115): its page, then its quote highlighted with the find bar.
+ * Resolves to whether the editor could; an older engine without the hooks resolves to false.
+ */
+export async function goToCitation(c, editor = globalThis.window?.pagewell?.editor) {
+  if (typeof editor?.goToPage !== "function") return false;
+  try {
+    const shown = await editor.goToPage(c.page);
+    const quote = (c.quote ?? "").trim().slice(0, 80);
+    if (shown && quote && typeof editor.findText === "function") await editor.findText(quote);
+    return Boolean(shown);
+  } catch {
+    return false;
   }
 }
