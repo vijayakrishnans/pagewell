@@ -1,0 +1,17 @@
+# Task PW-106 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-106
+spec:
+  goal: "A heavy job starts and finishes sooner: its independent lookups and reads run together instead of one after another."
+  affects:
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/pdf-jobs-worker-tests
+    - apps/pdf-jobs-worker/src/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "creating a job reads its documents, the write access, the limits and the active count together, and dispatches before the audit write"
+    - "running a job reads the limits, the first document and every input together; the jobs suite passes; stage timings are compared in the PR"
+  gates: []

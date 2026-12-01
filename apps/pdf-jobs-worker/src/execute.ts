@@ -59,11 +59,13 @@ export async function runJob(deps: ExecuteDeps, orgId: Uuid, jobId: Uuid): Promi
   if (!deps.runner) return end("runner_unavailable", "The PDF runner is not available here");
   const drive = deps.drive(job);
   try {
-    const limits = await deps.limits(job);
     const firstDoc = toPublic("doc", job.inputs[0]!.docId);
-    const meta = await drive.document(firstDoc);
-    const inputs: Uint8Array[] = [];
-    for (const input of job.inputs) inputs.push(await drive.content(toPublic("doc", input.docId), input.version));
+    // Independent reads together (PW-106): the limits, the first document, every input's bytes.
+    const [limits, meta, inputs] = await Promise.all([
+      deps.limits(job),
+      drive.document(firstDoc),
+      Promise.all(job.inputs.map((input) => drive.content(toPublic("doc", input.docId), input.version))),
+    ]);
 
     const { outputs, pages } = await deps.runner.run(
       { orgId: job.orgId, operation: job.operation, options: job.options, limits: { pages: limits.pagesPerJob, cpuSeconds: limits.cpuSecondsPerJob, memoryMb: limits.memoryMb, wallSeconds: limits.wallSeconds } },
