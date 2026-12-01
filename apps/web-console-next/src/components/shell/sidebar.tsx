@@ -30,6 +30,7 @@ import {
   Share2,
   UserRoundPlus,
   Bot,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -65,6 +66,7 @@ const ICONS: Record<string, LucideIcon> = {
   Share2,
   UserRoundPlus,
   Bot,
+  Sparkles,
 };
 
 /**

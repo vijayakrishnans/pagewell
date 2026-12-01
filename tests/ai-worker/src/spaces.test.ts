@@ -233,3 +233,18 @@ describe("an admin's view of every space (PW-82)", () => {
     expect((await w.guest("GET", `/v1/spaces/${token}`)).status).toBe(404);
   });
 });
+
+describe("the organization's AI switch in spaces (PW-93)", () => {
+  it("with ai.disabled on, a visitor's question and the summary are refused; the documents still open", async () => {
+    const w = setup();
+    const { ids, space, token } = await spaceWithLink(w);
+    w.files.db
+      .prepare(`INSERT INTO config_feature_flags (id, org_id, project_id, environment_id, scope_kind, flag_key, enabled, created_at, updated_at) VALUES ('ff_ai', ?, NULL, NULL, 'organization', 'ai.disabled', 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`)
+      .run(ORG_A);
+    const asked = await w.guest("POST", `/v1/spaces/${token}/ask`, { visitor: VISITOR, body: { question: "How much is Pro?" } });
+    expect(asked.status).toBe(403);
+    expect((await json(asked)).error.code).toBe("ai_disabled");
+    expect((await w.owner("POST", `/v1/organizations/${A}/spaces/${space.id}/summary`, ALICE)).status).toBe(403);
+    expect((await w.guest("GET", `/v1/spaces/${token}/documents/${ids[0]}/content`, { visitor: VISITOR })).status).toBe(200);
+  });
+});

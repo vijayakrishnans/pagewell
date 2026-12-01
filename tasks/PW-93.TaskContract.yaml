@@ -1,0 +1,24 @@
+# Task PW-93 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-93
+spec:
+  goal: "An organization's owners and admins turn AI on or off for everyone: Ask, the assistant, doc_ask and space answers and summaries."
+  affects:
+    - default/pagewell/ai-worker
+    - default/pagewell/ai-worker-tests
+    - default/pagewell/web-console-next
+    - default/pagewell/web-console-next-tests
+    - default/pagewell/editor-web
+    - apps/ai-worker/src/**
+    - apps/web-console-next/src/**
+    - apps/editor-web/public/**
+    - tests/ai-worker/**
+    - tests/web-console-next/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "with the org flag ai.disabled on, ai-worker refuses Ask, agent steps, space questions and summaries (403 ai_disabled) before reading documents or calling a model"
+    - "Settings → AI turns it on and off; the editor, drive and space pages say AI is off; tests cover the worker and the setting"
+  gates: []
