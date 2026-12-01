@@ -75,7 +75,8 @@ const two = textPdf(2, "beta");
 
 await test("health lists every operation", async () => {
   const h = await (await fetch(`${URL_}/health`)).json();
-  assert(h.ok && h.operations.length === 15, JSON.stringify(h));
+  // The fifteen named operations and tool (PW-107).
+  assert(h.ok && h.operations.length === 16 && h.operations.includes("tool"), JSON.stringify(h));
 });
 
 await test("merge: 3 + 2 pages make one valid 5-page PDF", async () => {
