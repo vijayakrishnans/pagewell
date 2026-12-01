@@ -74,7 +74,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Jobs after PW-99 on stage: jobs-stage 22/22 with the per-org runner (per-job timings not yet printed by the script)
 - [x] jobs-stage prints each job's time — PW-105. Stage 2026-12-01 after PW-99: 11 jobs, median 7.1 s (was ~8 s for a trivial one), fastest 5.0 s, slowest 11.4 s (ocr, split); queued → started ~2 s on every job, warm or not
 - [x] Jobs: the ~2 s from created to started was the create request's lookups one after another; they run together now, dispatch comes before the audit write, and a run reads its inputs together — PW-106
-- [ ] Jobs: compare stage timings after PW-106 (jobs-stage) (N)
+- [x] Jobs: stage timings after PW-106 (jobs-stage, 2026-12-01): median 5.0 s (7.1 s before), created → started ~1.1 s (~2.3 s), render/text/print ~3.2 s; a trivial job was ~8 s before PW-99 — PW-110
+- [x] Tool jobs live on stage after PW-108 (2026-12-01): page_rotate through tool saved version 2, text_word_count returned its report, a tool off the list was 422, bad args failed with the engine's reason — PW-110
 - [x] ~~MCP: approval through MCP elicitation~~ — decided 2026-12-01 by the owner: not done. Approvals stay in the console, so an agent's own client can never approve its call
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes
@@ -86,7 +87,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] Ask under concurrency: p95 10.5 s for 8 at once; stream answers (see AI) (N)
 - [x] Editor tokens: renew from the editor before 8 h without the console — PW-91 (every 2 h, in place; never past the session)
 - [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
-- [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
+- [x] Flaky: `cloud` › a stale save offers a copy — not seen in the last 12 editor-e2e runs (PW-110)
+- [ ] WebKit only: about 1 run in 4, one test's page stalls while the engine starts (a different test each time: folder link, forms, assistant) and passes on its one retry; traces are kept on failure. Look at it if it starts failing runs (N)
 - [x] Console CSP without `unsafe-inline` for scripts — PW-100 (a nonce per request from middleware, `strict-dynamic`; zod's JIT off so nothing asks for eval)
 - [x] Console pages hydrate without a mismatch on a locked deploy (React 418: "target: stage" on the server, "locked to stage" in the browser) — PW-102
 - [ ] Console styles without `unsafe-inline` (React `style` attributes would need hashes or classes) (N)

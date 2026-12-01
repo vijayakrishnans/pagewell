@@ -1,0 +1,14 @@
+# Task PW-110 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-110
+spec:
+  goal: "The backlog records what was measured and checked on stage, and what the flaky e2e test actually is now."
+  affects:
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "BACKLOG has the PW-106 stage timings and the PW-108 live tool-job check"
+    - "the stale-save flake is closed with evidence, and the WebKit start-up stalls that do occur are recorded"
+  gates: []
