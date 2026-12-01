@@ -92,16 +92,25 @@ if (res.status === 503) {
 }
 
 // The runner is live: every operation, and what it made.
-const wait = async (id) => {
-  for (let i = 0; i < 120; i++) {
+// Each job's time (PW-105), from its own timestamps: queued → started (dispatch and runner start)
+// and started → finished (the run). Printed per job and summed up at the end.
+const timings = [];
+const ms = (a, b) => (a && b ? new Date(b).getTime() - new Date(a).getTime() : null);
+const wait = async (id, label = "job") => {
+  for (let i = 0; i < 480; i++) {
     const job = (await data(await call(owner.token, "GET", `${A}/jobs/${id}`))).job;
-    if (job.status !== "queued" && job.status !== "running") return job;
-    await new Promise((r) => setTimeout(r, 2000));
+    if (job.status !== "queued" && job.status !== "running") {
+      const t = { label, start: ms(job.createdAt, job.startedAt), run: ms(job.startedAt, job.finishedAt), total: ms(job.createdAt, job.finishedAt) };
+      timings.push(t);
+      console.log(`  ${label}: ${t.total ?? "?"} ms (start ${t.start ?? "?"} ms, run ${t.run ?? "?"} ms)`);
+      return job;
+    }
+    await new Promise((r) => setTimeout(r, 500));
   }
   return null;
 };
 check("rotate starts (202)", res.status === 202, `status ${res.status}`);
-let job = await wait((await data(res)).job.id);
+let job = await wait((await data(res)).job.id, "rotate");
 check("rotate saves version 2", job?.status === "succeeded" && job.result.documents[0]?.version === 2, JSON.stringify(job?.error));
 const second = await up(`Second ${run}.pdf`, 2);
 const cases = [
@@ -118,7 +127,7 @@ const cases = [
 ];
 for (const [operation, body, made] of cases) {
   res = await call(owner.token, "POST", `${A}/jobs`, { json: { operation, ...body } });
-  job = res.status === 202 ? await wait((await data(res)).job.id) : null;
+  job = res.status === 202 ? await wait((await data(res)).job.id, operation) : null;
   check(`${operation}: succeeds and makes what it should`, job?.status === "succeeded" && made(job), `status ${res.status} ${JSON.stringify(job?.error ?? job?.result)}`);
 }
 const printJob = job;
@@ -126,4 +135,10 @@ res = await call(owner.token, "GET", `${A}/jobs/${printJob.id}/files/result.pdf`
 const bytes = new Uint8Array(await res.arrayBuffer());
 check("print's PDF downloads", res.status === 200 && new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-");
 check("another org cannot read the job or its file", (await call(other.token, "GET", `${A}/jobs/${printJob.id}/files/result.pdf`)).status === 404);
+const totals = timings.map((t) => t.total).filter((n) => n !== null).sort((a, b) => a - b);
+if (totals.length) {
+  const median = totals[Math.floor(totals.length / 2)];
+  const starts = timings.map((t) => t.start).filter((n) => n !== null).sort((a, b) => a - b);
+  console.log(`\njobs: ${totals.length}, median ${median} ms, slowest ${totals.at(-1)} ms; first start ${timings[0]?.start ?? "?"} ms (a cold runner), median start ${starts[Math.floor(starts.length / 2)]} ms`);
+}
 console.log(`\n${passed} checks passed against ${API}`);
