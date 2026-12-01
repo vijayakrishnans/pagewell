@@ -56,10 +56,11 @@ test("the view hooks: go to a page, say which is showing, find text (PW-114)", a
   await expect(page.locator("#status")).toContainText("fixture.pdf");
   const first = await page.evaluate(() => window.pagewell.editor.viewState());
   expect(first.page).toBe(1);
-  expect(first.pagesOnScreen).toContain(1);
+  // Pages on screen come from the last frame drawn; WebKit may not have drawn one yet.
+  await expect.poll(() => page.evaluate(() => window.pagewell.editor.viewState().then((v) => v.pagesOnScreen))).toContain(1);
   expect(await page.evaluate(() => window.pagewell.editor.goToPage(37))).toBe(true);
   await expect.poll(() => page.evaluate(() => window.pagewell.editor.viewState().then((v) => v.page))).toBe(37);
-  expect(await page.evaluate(() => window.pagewell.editor.viewState().then((v) => v.pagesOnScreen))).toContain(37);
+  await expect.poll(() => page.evaluate(() => window.pagewell.editor.viewState().then((v) => v.pagesOnScreen))).toContain(37);
   expect(await page.evaluate(() => window.pagewell.editor.findText("Page"))).toBe(true);
   expect(await page.evaluate(() => window.pagewell.editor.goToPage(0).then(() => "ok", (e) => String(e)))).toMatch(/pages start at 1/);
 });
