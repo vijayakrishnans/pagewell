@@ -38,7 +38,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] A trusted (CA/AATL) signing certificate and a timestamp (PAdES B-T) (G)
 
 ## MCP and agents
-- [ ] Admins seeing and ending everyone's connected apps (G)
+- [x] Admins seeing and ending everyone's connected apps — PW-103 (Settings → MCP; audited)
 - [ ] OAuth client metadata documents (CIMD) (G, when clients need it)
 - [x] `doc_ask` as an MCP tool, so agents can ask with citations — PW-77
 - [ ] `tool_search` / `tool_call` over the full engine tool list for MCP (G)
@@ -71,7 +71,8 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## Platform and security
 - [x] Jobs latency: one runner instance per org (warm for 30 s after a job) and jobs start from /start, not an alarm — PW-99
-- [ ] Jobs latency: measure on stage after PW-99 deploys (jobs-stage timings) (N)
+- [x] Jobs after PW-99 on stage: jobs-stage 22/22 with the per-org runner (per-job timings not yet printed by the script)
+- [ ] jobs-stage: print each job's time, to compare with the ~8 s before PW-99 (N)
 - [ ] MCP: also offer approval through MCP elicitation where the client supports it (N)
 - [x] Idempotency replay keyed by the resolved caller, not route shape (review #4) — PW-63
 - [x] Live rooms: drop sockets whose access was revoked (review #5) — PW-64, re-checked every 5 minutes

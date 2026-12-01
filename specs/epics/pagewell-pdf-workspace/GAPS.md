@@ -89,7 +89,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Server-to-client stream | differently | No tool needs progress or server requests | SSE on `GET /mcp`, resumable streams | JSON answers; jobs are polled with `job_status` | Later, if a tool needs it |
 | CORS for browser MCP clients | closed | — | — | `/mcp` and the OAuth endpoints answer any origin without credentials (D28) | Done in PW-36 |
 | Connected apps list and disconnect in the console | closed | — | — | Settings → MCP lists the person's connections with Disconnect (D29) | Done in PW-37 |
-| Admins seeing everyone's connected apps | open | A list across people needs its own view and rule | An admin ending another member's connection | Removing the member ends all their connections; the audit log names every app's calls | Later |
+| Admins seeing everyone's connected apps | closed (PW-103) | — | — | `GET …/mcp/connections?all=1` for who may manage API keys (owners, admins) lists every connection with who made it; they can disconnect anyone's, which is audited. Settings → MCP shows the list | Done 2026-12-01 |
 | OAuth client metadata documents (CIMD) | open | Dynamic registration covers today's clients | Clients identified by a metadata URL instead of registering | — | When clients need it |
 
 ## Chat with documents (PW8)

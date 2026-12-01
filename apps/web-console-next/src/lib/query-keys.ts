@@ -17,6 +17,7 @@ export const qk = {
   apiKeys: (orgId: string) => ["apiKeys", orgId] as const,
   mcpTools: (orgId: string) => ["mcpTools", orgId] as const,
   mcpConnections: (orgId: string) => ["mcpConnections", orgId] as const,
+  mcpAllConnections: (orgId: string) => ["mcpConnections", orgId, "all"] as const,
   mcpTrustedKeys: (orgId: string) => ["mcpTrustedKeys", orgId] as const,
   webhooks: (orgId: string) => ["webhooks", orgId] as const,
   webhookEndpoint: (orgId: string, endpointId: string) =>

@@ -1,4 +1,5 @@
 import { createSqlExecutor } from "@saas/db/d1";
+import { createEventsRepository } from "@saas/db/events";
 import { createMcpOAuthRepository, createMcpRepository } from "@saas/db/mcp";
 import { primaryDb } from "./db.js";
 import type { Env } from "./env.js";
@@ -8,7 +9,9 @@ import { TOOLS } from "./tools.js";
 // The console's MCP page (PW7), under /v1/organizations/{org}/mcp (api-edge sets the actor):
 //   GET    /tools                        the tool list (anyone signed in)
 //   GET    /connections                  the caller's own connected apps (OAuth grants) here
-//   DELETE /connections/{mcg}            disconnect one (ends every token of that grant)
+//   GET    /connections?all=1            everyone's, with who connected each (PW-103: who may manage keys)
+//   DELETE /connections/{mcg}            disconnect one (ends every token of that grant): your own,
+//                                        or anyone's for who may manage keys (audited)
 //   GET    /keys                         API keys trusted to skip confirmations (who may list keys)
 //   PUT    /keys/{sp}  {confirmations}   trust a key, or not (who may create keys)
 //   GET    /approvals/{mca}              what an agent asks to do, waiting for a person (PW-58)
@@ -68,16 +71,37 @@ export async function settingsRoute(env: Env, request: Request, pathname: string
   if (section === "connections") {
     if (subjectType !== "user") return notFound();
     const repo = createMcpOAuthRepository(executor);
+    const isAdmin = () => mayManageKeys(env, { type: subjectType, id: subjectId }, orgId, "organization.api_key.create", requestId);
     if (request.method === "GET" && !item) {
-      const grants = await repo.listGrants(orgId, subjectId, now);
-      return ok({ connections: grants.map((g) => ({ id: toPublic("mcg", g.familyId), client: { id: g.clientId, name: g.clientName }, connectedAt: g.createdAt.toISOString(), lastUsedAt: g.lastRefreshAt.toISOString() })) });
+      const all = new URL(request.url).searchParams.get("all") === "1";
+      if (all && !(await isAdmin())) return notFound();
+      const grants = await repo.listGrants(orgId, all ? null : subjectId, now);
+      return ok({
+        connections: grants.map((g) => ({
+          id: toPublic("mcg", g.familyId),
+          client: { id: g.clientId, name: g.clientName },
+          connectedAt: g.createdAt.toISOString(),
+          lastUsedAt: g.lastRefreshAt.toISOString(),
+          ...(all ? { person: { userId: g.userId, email: g.userEmail } } : {}),
+        })),
+      });
     }
     if (request.method === "DELETE" && item) {
       const familyId = fromPublic("mcg", item);
       if (!familyId) return notFound();
       const mine = (await repo.listGrants(orgId, subjectId, now)).some((g) => g.familyId === familyId);
-      if (!mine) return notFound();
+      // An owner or admin may end anyone's (PW-103); it is in the audit log, with whose it was.
+      const theirs = mine ? null : (await isAdmin()) ? (await repo.listGrants(orgId, null, now)).find((g) => g.familyId === familyId) : undefined;
+      if (!mine && !theirs) return notFound();
       await repo.revokeFamily(familyId, now);
+      if (theirs) {
+        await createEventsRepository(executor)
+          .appendEventWithAudit({
+            event: { id: crypto.randomUUID(), type: "mcp.connection.revoked", version: 1, source: "mcp-worker", occurredAt: now, actorType: subjectType, actorId: subjectId, orgId, subjectKind: "organization", subjectId: orgId, requestId, payload: { connection: item, client: theirs.clientName, userId: theirs.userId } },
+            audit: { id: crypto.randomUUID(), category: "mcp", description: `Disconnected ${theirs.clientName || "an app"} for ${theirs.userEmail ?? theirs.userId}` },
+          })
+          .catch(() => console.warn(JSON.stringify({ level: "warn", msg: "mcp audit write failed", requestId })));
+      }
       return new Response(null, { status: 204 });
     }
     return notFound();

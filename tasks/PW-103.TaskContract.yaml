@@ -1,0 +1,26 @@
+# Task PW-103 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-103
+spec:
+  goal: "An organization's owners and admins see every connected AI app, with who connected it, and can disconnect any of them."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/db
+    - default/pagewell/contracts
+    - default/pagewell/sdk
+    - default/pagewell/web-console-next
+    - apps/mcp-worker/src/**
+    - packages/db/src/mcp/**
+    - packages/contracts/src/**
+    - packages/sdk/src/**
+    - apps/web-console-next/src/**
+    - tests/mcp-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "GET /mcp/connections?all=1 lists everyone's connections with the person, for who may manage API keys (others 404); DELETE ends anyone's for them, audited"
+    - "Settings → MCP shows everyone's connected apps to owners and admins; tests cover the routes"
+  gates: []
