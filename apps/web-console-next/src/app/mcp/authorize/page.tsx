@@ -101,6 +101,12 @@ export default function McpAuthorizePage() {
                 Connect <span data-testid="mcp-client-name">{info.client.name}</span>?
               </CardTitle>
               <CardDescription>It will work in Pagewell as you, in the organization you choose.</CardDescription>
+              {/* PW-109: an app known by its metadata document says where that document lives, so a look-alike name cannot hide it. */}
+              {info.client.id.startsWith("https://") && (
+                <p className="text-xs text-muted-foreground" data-testid="mcp-client-host">
+                  Described by <span className="font-medium text-foreground">{new URL(info.client.id).host}</span>
+                </p>
+              )}
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
               <ul className="list-disc space-y-1 pl-5">

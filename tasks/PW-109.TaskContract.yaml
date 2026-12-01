@@ -1,0 +1,22 @@
+# Task PW-109 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-109
+spec:
+  goal: "An MCP client can connect with the URL of its client metadata document as its client_id, without registering first."
+  affects:
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - default/pagewell/db
+    - default/pagewell/web-console-next
+    - apps/mcp-worker/src/**
+    - packages/db/src/mcp/**
+    - apps/web-console-next/src/**
+    - tests/mcp-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "authorize accepts an https metadata-document URL as client_id: fetched safely, must name itself, redirects checked; kept an hour; the server metadata says it is supported"
+    - "the token and MCP calls work for such a client; the consent page shows the document's host; tests cover URL rules, refusals and the whole flow"
+  gates: []
