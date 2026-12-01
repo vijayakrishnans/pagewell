@@ -86,27 +86,29 @@ async function createJob(ctx: Ctx, request: Request): Promise<Response> {
   if (Object.keys(fields).length || !operation || !docIds) return invalid(ctx.requestId, fields);
   if (!runnerAvailable(ctx.env)) return fail("runner_unavailable", "Heavy jobs are not available here yet", 503, ctx.requestId);
 
-  // Read every input, as the caller (a 404 when they may not), and fix the versions now.
+  // Read every input, as the caller (a 404 when they may not), and fix the versions now. The
+  // lookups that do not depend on each other run together (PW-106): each is a round trip to
+  // another worker or the database, and in a row they took about two seconds.
+  const [docs, writeOnDoc, limits, active] = await Promise.all([
+    Promise.all((docIds as Uuid[]).map((id) => ctx.drive.document(toPublic("doc", id)))),
+    output === "version" ? ctx.drive.access("document", toPublic("doc", docIds[0]!)) : Promise.resolve(null),
+    jobLimits(ctx.env, ctx.orgPublic, ctx.requestId),
+    ctx.repo.activeCount(ctx.orgId),
+  ]);
   const inputs = [];
-  let firstFolder: string | null = null;
-  for (const [i, id] of (docIds as Uuid[]).entries()) {
-    const doc = await ctx.drive.document(toPublic("doc", id));
+  for (const [i, doc] of docs.entries()) {
     if (doc.deletedAt) return notFound(ctx.requestId);
-    if (i === 0) firstFolder = doc.folderId;
     const v = version ?? doc.currentVersion;
     if ((v as number) > doc.currentVersion) return invalid(ctx.requestId, { version: [`at most ${doc.currentVersion}`] });
-    inputs.push({ docId: id, version: v as number });
+    inputs.push({ docId: (docIds as Uuid[])[i]!, version: v as number });
   }
+  const firstFolder = docs[0]?.folderId ?? null;
   if (output === "version") {
-    const access = await ctx.drive.access("document", toPublic("doc", docIds[0]!));
-    if (!access?.actions.includes("files.write")) return notFound(ctx.requestId);
+    if (!writeOnDoc?.actions.includes("files.write")) return notFound(ctx.requestId);
   } else if (output === "document" && firstFolder) {
     const access = await ctx.drive.access("folder", firstFolder);
     if (!access?.actions.includes("files.write")) return notFound(ctx.requestId);
   }
-
-  const limits = await jobLimits(ctx.env, ctx.orgPublic, ctx.requestId);
-  const active = await ctx.repo.activeCount(ctx.orgId);
   if (!active.ok) return unavailable(ctx.requestId);
   if (active.value >= limits.concurrent) return fail("jobs_busy", `${limits.concurrent} jobs are already running; try again when one finishes`, 429, ctx.requestId);
 
@@ -125,8 +127,9 @@ async function createJob(ctx: Ctx, request: Request): Promise<Response> {
   });
   if (!created.ok) return unavailable(ctx.requestId);
   const job = created.value;
-  await audit({ events: ctx.events, requestId: ctx.requestId, now: () => ctx.now }, job, "job.created", `Started ${operation} on ${inputs.length} document(s)`, { jobId: toPublic("job", job.id) });
+  // Hand it to the runner first, then record it (PW-106): the job need not wait for the audit write.
   const handed = await (ctx.deps.dispatch ?? ((o, j) => dispatchToRunner(ctx.env, o, j)))(ctx.orgId, job.id as Uuid);
+  await audit({ events: ctx.events, requestId: ctx.requestId, now: () => ctx.now }, job, "job.created", `Started ${operation} on ${inputs.length} document(s)`, { jobId: toPublic("job", job.id) });
   if (!handed) {
     await ctx.repo.fail(ctx.orgId, job.id as Uuid, "runner_unavailable", "The job could not be started", ctx.now);
     return fail("runner_unavailable", "The job could not be started", 503, ctx.requestId);
