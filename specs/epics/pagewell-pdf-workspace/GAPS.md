@@ -110,7 +110,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
 | The editor's assistant panel (tool cards, undo, confirm cards) | closed | — | — | Assistant ▸ Edit (D33) | Done in PW-43 |
-| Undo of any step, not only the latest | differently | The editor's history is a stack | Undoing an earlier step while keeping later ones | Undo the latest, in order | Closed as built |
+| Undo of any step, not only the latest | closed (PW-98) | — | Engine snapshots (not needed) | Undoing an earlier step steps back over it and the later changes, then makes the later steps again with the same arguments; one that no longer applies is marked and left out. The editor's Undo waits while this runs | Done 2026-12-01 |
 | Edits by chat outside the editor (container executor) | closed (PW-62) | — | — | `mcp-jobs-stage.mjs`: move, rotate, fill, redact through MCP on stage, checked in the saved versions | Done 2026-11-30 |
 | A conversation history kept on the server | differently | Nothing needs it yet, and it would hold document text | Resuming a conversation on another device | The editor keeps the conversation for the session | Later |
 

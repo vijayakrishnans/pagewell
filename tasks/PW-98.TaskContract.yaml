@@ -1,0 +1,18 @@
+# Task PW-98 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-98
+spec:
+  goal: "Any of the assistant's changes since the last save can be undone, keeping the changes after it."
+  affects:
+    - default/pagewell/editor-web
+    - default/pagewell/editor-e2e
+    - apps/editor-web/public/**
+    - tests/editor-e2e/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "every change card's Undo is enabled; undoing an earlier one steps back over it and the later ones, then makes the later ones again; one that no longer applies is marked and left out"
+    - "the save records only the changes left; the editor's Undo waits while the assistant works; a browser test covers it"
+  gates: []

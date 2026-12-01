@@ -5,8 +5,10 @@
 // A save after the assistant changed the document carries its tools (version provenance).
 //
 // - The conversation lives in this tab only. Everything shown is text, never HTML.
-// - Undo follows the editor's history: only the latest change can be undone, from its card or
-//   the Undo button; an undone change leaves the record.
+// - Undo follows the editor's history. The latest change undoes directly (its card or the Undo
+//   button). An earlier one (PW-98) steps back over it and every change after it, then runs the
+//   later steps again with the same arguments; a step that no longer applies says so. An undone
+//   change leaves the record.
 
 const MAX_STEPS = 8;
 const RESULT_MAX = 4000;
@@ -117,19 +119,57 @@ export function startAssistant({ cloud, automation, undo }) {
       : null,
   );
 
+  /** True while the assistant works or an undo replays steps: nothing else may change the document. */
+  let working = false;
+
   function refreshUndo() {
     for (const b of log.querySelectorAll("button.undo-step")) b.disabled = true;
-    const last = edits.at(-1);
-    if (last) last.card.querySelector("button.undo-step").disabled = false;
+    edits.forEach((e, i) => {
+      const b = e.card.querySelector("button.undo-step");
+      const after = edits.length - 1 - i;
+      b.disabled = working;
+      b.title = after === 0 ? "Undo this change" : `Undo this change; the ${after === 1 ? "change" : `${after} changes`} after it will be made again`;
+    });
   }
 
-  function undoLatest() {
-    const last = edits.pop();
-    if (!last) return;
-    undo();
-    last.card.classList.add("undone");
-    last.card.querySelector(".step-state").textContent = "Undone";
+  const markUndone = (e, text = "Undone") => {
+    e.card.classList.add("undone");
+    e.card.querySelector(".step-state").textContent = text;
+  };
+
+  /**
+   * Undo one change (PW-98): step back over it and the changes after it, then make the later ones
+   * again, in order, with the same arguments. One that no longer changes anything, or fails, is
+   * marked and left out; the rest still run.
+   */
+  async function undoStep(target) {
+    const i = edits.indexOf(target);
+    if (i < 0 || working) return;
+    working = true;
     refreshUndo();
+    const later = edits.slice(i + 1);
+    try {
+      for (let n = 0; n < later.length + 1; n++) undo();
+      edits.splice(i);
+      markUndone(target);
+      for (const e of later) {
+        e.card.querySelector(".step-state").textContent = "Making it again…";
+        try {
+          const reply = await automation(engineCall({ name: e.name, arguments: e.args }));
+          if (reply.changed) {
+            edits.push(e);
+            e.card.querySelector(".step-state").textContent = "Changed (made again)";
+          } else {
+            markUndone(e, "Left out: it no longer changes anything");
+          }
+        } catch (err) {
+          markUndone(e, `Left out: ${String(err?.message ?? err).slice(0, 200)}`);
+        }
+      }
+    } finally {
+      working = false;
+      refreshUndo();
+    }
   }
 
   /** Ask the person; resolves to whether they said yes. */
@@ -191,9 +231,10 @@ export function startAssistant({ cloud, automation, undo }) {
       const engine = engineCall(call);
       const reply = await automation(engine);
       if (reply.changed) {
-        const button = el("button", { type: "button", class: "button undo-step", onclick: undoLatest }, "Undo");
+        const edit = { name: call.name, args: call.arguments, card };
+        const button = el("button", { type: "button", class: "button undo-step", onclick: () => void undoStep(edit) }, "Undo");
         card.append(button);
-        edits.push({ name: call.name, args: call.arguments, card });
+        edits.push(edit);
         refreshUndo();
         card.querySelector(".step-state").textContent = "Changed";
       } else {
@@ -222,8 +263,11 @@ export function startAssistant({ cloud, automation, undo }) {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
+    if (working) return;
     const button = form.querySelector("button[type=submit]");
     button.disabled = true;
+    working = true;
+    refreshUndo();
     input.value = "";
     log.append(el("li", { class: "you" }, text));
     messages.push({ role: "user", content: text });
@@ -247,6 +291,8 @@ export function startAssistant({ cloud, automation, undo }) {
       const code = err?.code;
       log.append(el("li", { class: "error", role: "alert" }, code === "ai_disabled" ? "AI is turned off for this organization. An admin can turn it on in Settings → AI." : code === "quota_exceeded" ? "Your organization has used today's assistant steps." : code === "ai_unavailable" ? "The assistant isn't available right now. Try again in a moment." : "Something went wrong."));
     } finally {
+      working = false;
+      refreshUndo();
       button.disabled = false;
       input.focus();
     }
@@ -260,6 +306,10 @@ export function startAssistant({ cloud, automation, undo }) {
       last.card.classList.add("undone");
       last.card.querySelector(".step-state").textContent = "Undone";
       refreshUndo();
+    },
+    /** True while the assistant works or an undo replays steps (the editor's Undo waits). */
+    get busy() {
+      return working;
     },
     get edits() {
       return edits.map((e) => ({ name: e.name, args: e.args }));
