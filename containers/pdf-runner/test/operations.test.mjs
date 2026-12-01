@@ -2,13 +2,13 @@
 // into plain values, and nothing a request sends can become a path.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OPERATIONS, OptionError, plan, winAnsi } from "../operations.mjs";
+import { OPERATIONS, OptionError, TOOLS, checkSchema, plan, winAnsi } from "../operations.mjs";
 import { completionOptions } from "./fixtures.mjs";
 
 const PATHS = (steps) => JSON.stringify(steps).match(/"(path|out|out_dir)":"[^"]*"|"paths":\[[^\]]*\]/g) ?? [];
 
 test("every operation has a plan, and every path in it is the runner's own", () => {
-  const options = { split: { every: 1 }, extract: { pages: [1] }, rotate: { degrees: 90 }, move: { pages: [2], to: 1 }, fill: { values: { name: "x" } }, sign_complete: completionOptions() };
+  const options = { split: { every: 1 }, extract: { pages: [1] }, rotate: { degrees: 90 }, move: { pages: [2], to: 1 }, fill: { values: { name: "x" } }, sign_complete: completionOptions(), tool: { tool: "page_rotate", args: { degrees: 90 } } };
   for (const op of OPERATIONS) {
     const multi = op === "merge" || op === "sign_complete";
     const p = plan(op, options[op] ?? {}, multi ? 2 : 1, multi ? [2, 1] : [3], { images: 1, imageNames: ["sig-0.png"], signPassword: "test-only" });
@@ -100,4 +100,46 @@ test("move, fill and redact terms are validated (PW9)", () => {
   for (const terms of [[], [""], ["x".repeat(201)], Array.from({ length: 21 }, () => "a"), "Secret", [5]]) assert.throws(() => plan("redact", { terms }, 1, [3]), OptionError);
   // A term never becomes a path or a tool.
   assert.ok(plan("redact", { terms: ["../etc/passwd"] }, 1, [1]).steps.every((s) => !("path" in s.args) || s.args.path.startsWith("in-") || s.args.path.startsWith("out/")));
+});
+
+
+// ---- tool (PW-107) ----
+
+test("tool: an allowed engine tool runs on the one input; a read-only one returns its report", () => {
+  const edit = plan("tool", { tool: "page_rotate", args: { degrees: 90 } }, 1, [3]);
+  assert.deepEqual(edit.steps[1], { tool: "page_rotate", args: { degrees: 90, doc: 1 } });
+  assert.equal(edit.steps[2].tool, "doc_save");
+  assert.deepEqual(edit.outputs, [{ name: "result.pdf", type: "application/pdf" }]);
+  const read = plan("tool", { tool: "text_word_count" }, 1, [3]);
+  assert.equal(read.steps.length, 2);
+  assert.deepEqual(read.outputs, [{ fromReport: 1, name: "result.json", type: "application/json" }]);
+});
+
+test("tool: only allowed tools, never doc, paths, scripts or extra arguments", () => {
+  const refused = (options, inputs = 1) => assert.throws(() => plan("tool", options, inputs, [3]), OptionError, JSON.stringify(options));
+  for (const tool of ["doc_save", "doc_open", "doc_combine", "sign_document", "js_run", "link_run_javascript", "redact_apply", "doc_protect", "edit_undo", "page_render", "nope", 42]) refused({ tool });
+  refused({ tool: "page_rotate", args: { degrees: 90, doc: 2 } });
+  refused({ tool: "page_rotate", args: { degrees: 90, path: "/etc/passwd" } });
+  refused({ tool: "page_rotate", args: { degrees: "ninety" } });
+  refused({ tool: "page_rotate", args: "degrees=90" });
+  refused({ tool: "page_rotate", args: { degrees: 90 } }, 2);
+  refused({ tool: "text_find", args: { query: "x".repeat(70 * 1024) } });
+});
+
+test("the allowlist names no argument that could be a path, and no excluded tool", () => {
+  const PATHY = /(^|_)(path|paths|out|out_dir|output|file|files|dir|folder|p12|pfx|keychain|identity|cert|certificate|attachment)($|_)/;
+  assert.ok(TOOLS.size > 50);
+  for (const [name, spec] of TOOLS) {
+    assert.ok(!/^(sign_|js_|redact_|doc_save|doc_open|doc_combine)/.test(name), name);
+    assert.ok(!("doc" in (spec.inputSchema.properties ?? {})), `${name} still names doc`);
+    for (const k of Object.keys(spec.inputSchema.properties ?? {})) assert.ok(!PATHY.test(k), `${name}.${k}`);
+  }
+});
+
+test("checkSchema: types, enums, bounds, required, nested items and alternatives", () => {
+  const schema = { type: "object", additionalProperties: false, required: ["n"], properties: { n: { type: "integer", minimum: 1, maximum: 5 }, mode: { enum: ["a", "b"] }, list: { type: "array", maxItems: 2, items: { type: "string", maxLength: 3 } }, either: { anyOf: [{ type: "string" }, { type: "integer" }] } } };
+  checkSchema({ n: 3, mode: "a", list: ["abc"], either: 4 }, schema, "args");
+  for (const bad of [{}, { n: 0 }, { n: 6 }, { n: 1.5 }, { n: 2, mode: "c" }, { n: 2, list: ["a", "b", "c"] }, { n: 2, list: ["abcd"] }, { n: 2, either: true }, { n: 2, extra: 1 }]) {
+    assert.throws(() => checkSchema(bad, schema, "args"), OptionError, JSON.stringify(bad));
+  }
 });

@@ -81,7 +81,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 | Gap | Status | Why | What is missing | What was done instead | Lands |
 |---|---|---|---|---|---|
 | OAuth 2.1 sign-in for MCP clients | closed | — | — | Our own authorization server on D1 with the console's consent page (D28) | Done in PW-36 |
-| `tool_search` / `tool_call` over the full engine tool list | differently | The full list is the in-browser executor's; stored documents go through jobs | Every pdfcraft tool by name over MCP | `pdf_run` with the twelve job operations (D27) | PW9 (in-editor chat) |
+| `tool_search` / `tool_call` over the full engine tool list | partial (PW-107) | Needs the runner image first (two PRs, like the editor's) | The jobs and MCP side, with the new image pinned | The runner runs any of 111 allowed engine tools on a stored document (`tool` operation, `engine-tools.json`: no paths, identities, scripts, clipboard, passwords or redaction) | PW-108 |
 | Content search | partial | Needs the index | Finding a document by what it says | Search by name (D27) | PW8 |
 | Revocations under D1 read replication | open | Not observed (what first looked like it was a test race, PW-38); with D1 read replication on, reads outside a primary session may lag a write | `first-primary` reads in files-worker (grants, links), identity and sign-worker where a revocation must apply at once | mcp-worker reads from the primary (PW-38) | A follow-up across the workers |
 | `pdf_run` on stage | closed (PW-61, PW-62) | — | — | `mcp-stage.mjs` follows `pdf_run` to succeeded | Done 2026-11-30 |

@@ -3,7 +3,12 @@
 // are validated into numbers, booleans and enums, and every path below is a literal. The CLI then
 // runs with --root <jobdir>, which refuses any path outside the job's directory as well.
 
-export const OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "move", "fill", "flatten", "redact", "sanitize", "render", "text", "print", "sign_complete"];
+import ENGINE_TOOLS from "./engine-tools.json" with { type: "json" };
+
+export const OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "move", "fill", "flatten", "redact", "sanitize", "render", "text", "print", "sign_complete", "tool"];
+
+/** The engine tools a stored document may run (PW-107): tooling/engine-tools/build-allowlist.mjs. */
+export const TOOLS = new Map(ENGINE_TOOLS.map((t) => [t.name, t]));
 
 export class OptionError extends Error {
   constructor(field, message) {
@@ -55,6 +60,7 @@ export function plan(operation, options = {}, inputs = 1, pageCounts = [1], extr
   if (options === null || typeof options !== "object" || Array.isArray(options)) throw new OptionError("options", "an object");
   const n = pageCounts[0] ?? 1;
   if (operation === "sign_complete") return signComplete(options, inputs, pageCounts, extra);
+  if (operation === "tool") return toolPlan(options, inputs);
   if (operation !== "merge" && inputs !== 1) throw new OptionError("inputs", `${operation} takes exactly one PDF`);
   if (operation === "merge" && (inputs < 2 || inputs > 50)) throw new OptionError("inputs", "merge takes 2 to 50 PDFs");
 
@@ -274,4 +280,77 @@ function signComplete(options, inputs, pageCounts, extra) {
   steps.push({ tool: "doc_open", args: { path: "out/result.pdf" } });
   steps.push({ tool: "sign_list", args: { doc: 2 } });
   return { steps, outputs: [...RESULT, { fromReport: steps.length - 1, name: "signature.json", type: "application/json" }], signed: { pages: cert } };
+}
+
+
+// ---- tool (PW-107): one allowed engine tool on the open document ----
+//
+// options: { tool, args }. The tool must be on the allowlist (engine-tools.json: tools that act on
+// the open document with plain arguments, never a path, identity or script); args must match its
+// schema; `doc` is always the one input. A read-only tool's report comes back as result.json; any
+// other tool's document comes back as result.pdf (a new version).
+
+const ARGS_MAX = 64 * 1024;
+
+function toolPlan(options, inputs) {
+  if (inputs !== 1) throw new OptionError("inputs", "tool takes exactly one PDF");
+  const spec = typeof options.tool === "string" ? TOOLS.get(options.tool) : undefined;
+  if (!spec) throw new OptionError("tool", "an engine tool from the allowed list");
+  const args = options.args === undefined ? {} : options.args;
+  if (JSON.stringify(args).length > ARGS_MAX) throw new OptionError("args", "at most 64 KiB");
+  checkSchema(args, spec.inputSchema, "args");
+  const step = { tool: spec.name, args: { ...args, doc: 1 } };
+  return spec.readOnly
+    ? { steps: [open(0), step], outputs: [{ fromReport: 1, name: "result.json", type: "application/json" }] }
+    : { steps: [open(0), step, save], outputs: RESULT };
+}
+
+const typeOf = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v);
+
+/** A small JSON Schema check (type, enum, const, bounds, lengths, items, properties, required, anyOf/oneOf). */
+export function checkSchema(value, schema, at, depth = 0) {
+  if (!schema || typeof schema !== "object" || depth > 12) return;
+  const alternatives = schema.anyOf ?? schema.oneOf;
+  if (Array.isArray(alternatives)) {
+    const fits = alternatives.some((s) => {
+      try {
+        checkSchema(value, s, at, depth + 1);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    if (!fits) throw new OptionError(at, "does not match any allowed form");
+  }
+  if (schema.type) {
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    const t = typeOf(value);
+    if (!types.includes(t) && !(t === "integer" && types.includes("number"))) throw new OptionError(at, `a ${types.join(" or ")}`);
+  }
+  if (Array.isArray(schema.enum) && !schema.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) throw new OptionError(at, `one of ${schema.enum.join(", ")}`);
+  if ("const" in schema && JSON.stringify(schema.const) !== JSON.stringify(value)) throw new OptionError(at, `exactly ${JSON.stringify(schema.const)}`);
+  if (typeof value === "number") {
+    if (typeof schema.minimum === "number" && value < schema.minimum) throw new OptionError(at, `at least ${schema.minimum}`);
+    if (typeof schema.maximum === "number" && value > schema.maximum) throw new OptionError(at, `at most ${schema.maximum}`);
+    if (!Number.isFinite(value)) throw new OptionError(at, "a finite number");
+  }
+  if (typeof value === "string") {
+    if (typeof schema.maxLength === "number" && value.length > schema.maxLength) throw new OptionError(at, `at most ${schema.maxLength} characters`);
+    if (typeof schema.minLength === "number" && value.length < schema.minLength) throw new OptionError(at, `at least ${schema.minLength} characters`);
+  }
+  if (Array.isArray(value)) {
+    if (typeof schema.maxItems === "number" && value.length > schema.maxItems) throw new OptionError(at, `at most ${schema.maxItems} items`);
+    if (typeof schema.minItems === "number" && value.length < schema.minItems) throw new OptionError(at, `at least ${schema.minItems} items`);
+    if (schema.items && typeof schema.items === "object") value.forEach((v, i) => checkSchema(v, schema.items, `${at}[${i}]`, depth + 1));
+  }
+  if (typeOf(value) === "object") {
+    const props = schema.properties ?? {};
+    for (const r of schema.required ?? []) if (!(r in value)) throw new OptionError(`${at}.${r}`, "required");
+    for (const [k, v] of Object.entries(value)) {
+      if (k === "doc") throw new OptionError(`${at}.doc`, "set by the runner");
+      if (k in props) checkSchema(v, props[k], `${at}.${k}`, depth + 1);
+      else if (schema.additionalProperties === false) throw new OptionError(`${at}.${k}`, "not an argument of this tool");
+      else if (schema.additionalProperties && typeof schema.additionalProperties === "object") checkSchema(v, schema.additionalProperties, `${at}.${k}`, depth + 1);
+    }
+  }
 }
