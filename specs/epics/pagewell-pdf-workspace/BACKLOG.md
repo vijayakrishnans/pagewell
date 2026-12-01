@@ -39,7 +39,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 
 ## MCP and agents
 - [x] Admins seeing and ending everyone's connected apps — PW-103 (Settings → MCP; audited)
-- [ ] OAuth client metadata documents (CIMD) (G, when clients need it)
+- [x] OAuth client metadata documents (CIMD) — PW-109
 - [x] `doc_ask` as an MCP tool, so agents can ask with citations — PW-77
 - [x] `tool_search` / `tool_call` over the full engine tool list for MCP — PW-107 (runner, 111 allowed tools) and PW-108 (jobs, MCP, the new runner image)
 

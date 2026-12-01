@@ -192,6 +192,8 @@ export type RefreshOutcome = { kind: "ok"; grant: Grant } | { kind: "reused" } |
 
 export interface McpOAuthRepository {
   createClient(c: OAuthClient): Promise<void>;
+  /** A client known by its metadata document (PW-109): its id is the document's URL; createdAt is when it was last fetched. */
+  saveUrlClient(c: OAuthClient): Promise<void>;
   getClient(id: string): Promise<OAuthClient | null>;
   createCode(c: CodeInput): Promise<void>;
   /** Spend a code: only once, before it expires, by the client and redirect it was issued for. */
@@ -228,6 +230,13 @@ export function createMcpOAuthRepository(executor: SqlExecutor): McpOAuthReposit
   const repo: McpOAuthRepository = {
     async createClient(c) {
       await rows(`INSERT INTO mcp_oauth_clients (id, name, redirect_uris, created_at) VALUES ($1, $2, $3, $4)`, [c.id, c.name, JSON.stringify(c.redirectUris), c.createdAt.toISOString()]);
+    },
+    async saveUrlClient(c) {
+      await rows(
+        `INSERT INTO mcp_oauth_clients (id, name, redirect_uris, created_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET name = excluded.name, redirect_uris = excluded.redirect_uris, created_at = excluded.created_at`,
+        [c.id, c.name, JSON.stringify(c.redirectUris), c.createdAt.toISOString()],
+      );
     },
     async getClient(id) {
       const r = (await rows(`SELECT * FROM mcp_oauth_clients WHERE id = $1`, [id]))[0];

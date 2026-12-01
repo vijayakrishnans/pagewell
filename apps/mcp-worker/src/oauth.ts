@@ -1,5 +1,5 @@
 import { createSqlExecutor } from "@saas/db/d1";
-import { createMcpOAuthRepository, type McpOAuthRepository } from "@saas/db/mcp";
+import { createMcpOAuthRepository, type McpOAuthRepository, type OAuthClient } from "@saas/db/mcp";
 import { sha256Hex } from "@saas/shared/evidence";
 import type { Principal } from "./auth.js";
 import { primaryDb } from "./db.js";
@@ -76,6 +76,8 @@ export function authorizationServer(env: Env, request: Request): Response {
       revocation_endpoint_auth_methods_supported: ["none"],
       scopes_supported: [SCOPE],
       authorization_response_iss_parameter_supported: true,
+      // PW-109: a client may be identified by the https URL of its metadata document (CIMD).
+      client_id_metadata_document_supported: true,
     },
     200,
     { "cache-control": "public, max-age=3600" },
@@ -173,10 +175,10 @@ function withParams(uri: string, params: Record<string, string | null>): string 
 }
 
 /** Check an authorization request. Until the client and redirect are known good, errors are shown, never redirected. */
-export async function checkAuthorize(repo: McpOAuthRepository, env: Env, request: Request, p: Record<string, string | undefined>): Promise<Checked> {
+export async function checkAuthorize(repo: McpOAuthRepository, env: Env, request: Request, p: Record<string, string | undefined>, fetcher: typeof fetch = fetch, now = new Date()): Promise<Checked> {
   const clientId = p.client_id ?? "";
-  const client = /^mcc_[0-9a-f]{32}$/.test(clientId) ? await repo.getClient(clientId) : null;
-  if (!client) return { ok: false, redirect: false, message: "Unknown client. The app needs to register again." };
+  const client = REGISTERED.test(clientId) ? await repo.getClient(clientId) : metadataUrl(clientId) ? await urlClient(repo, clientId, fetcher, now) : null;
+  if (!client) return { ok: false, redirect: false, message: metadataUrl(clientId) ? "The app's client metadata document could not be read, or is not valid." : "Unknown client. The app needs to register again." };
   const redirectUri = p.redirect_uri ?? (client.redirectUris.length === 1 ? client.redirectUris[0]! : "");
   if (!client.redirectUris.includes(redirectUri)) return { ok: false, redirect: false, message: "The redirect address does not match what the app registered." };
   const state = p.state ?? null;
@@ -336,7 +338,8 @@ async function issue(repo: McpOAuthRepository, grant: { clientId: string; orgId:
 export async function token(repo: McpOAuthRepository, request: Request, now: Date): Promise<Response> {
   const f = await formOf(request);
   if (!f) return oauthError("invalid_request", "Send application/x-www-form-urlencoded");
-  const client = f.client_id && /^mcc_[0-9a-f]{32}$/.test(f.client_id) ? await repo.getClient(f.client_id) : null;
+  // A registered client, or one known by its metadata document (fetched at authorization, PW-109).
+  const client = f.client_id && (REGISTERED.test(f.client_id) || metadataUrl(f.client_id)) ? await repo.getClient(f.client_id) : null;
   if (!client) return oauthError("invalid_client", "Unknown client", 401);
   if (f.grant_type === "authorization_code") {
     if (!f.code || !f.code_verifier || !CHALLENGE.test(f.code_verifier)) return oauthError("invalid_request", "code and code_verifier (43 to 128 characters) are required");
@@ -377,4 +380,98 @@ export async function resolveAccessToken(env: Env, bearer: string, now: Date): P
 
 export function oauthRepo(env: Env): McpOAuthRepository | null {
   return env.PLATFORM_DB ? createMcpOAuthRepository(createSqlExecutor(primaryDb(env) as never)) : null;
+}
+
+
+// ── client ID metadata documents (PW-109) ────────────────────────────────────
+//
+// A client may use the https URL of a JSON document describing it as its client_id
+// (draft-ietf-oauth-client-id-metadata-document, which MCP adopted). At authorization the document
+// is fetched (https only, a public host name, at most 5 KB, three seconds, no redirects), must name
+// that same URL as its client_id, and gives the client's name and redirect URIs (checked as for
+// registration). It is kept as a client row, fetched again after an hour; if a later fetch fails,
+// the kept copy is used for up to a day. The console shows the document's host beside its name.
+
+export const REGISTERED = /^mcc_[0-9a-f]{32}$/;
+const METADATA_MAX_BYTES = 5 * 1024;
+const METADATA_TIMEOUT_MS = 3000;
+const METADATA_FRESH_MS = 60 * 60_000;
+const METADATA_STALE_MS = 24 * 60 * 60_000;
+
+/** Whether a client_id is a metadata document URL Pagewell will fetch. */
+export function metadataUrl(raw: string): boolean {
+  if (raw.length > 512) return false;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.hash || u.port) return false;
+  if (u.pathname === "/" || u.pathname.split("/").some((s) => s === "." || s === "..")) return false;
+  if (u.toString() !== raw) return false; // no normalising tricks: the id is exactly the URL
+  const host = u.hostname.toLowerCase();
+  if (!host.includes(".") || /^[0-9.]+$/.test(host) || host.startsWith("[")) return false; // names only, never an IP
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return false;
+  return true;
+}
+
+async function urlClient(repo: McpOAuthRepository, id: string, fetcher: typeof fetch, now: Date): Promise<OAuthClient | null> {
+  const kept = await repo.getClient(id);
+  if (kept && now.getTime() - kept.createdAt.getTime() < METADATA_FRESH_MS) return kept;
+  const fetched = await fetchMetadata(id, fetcher);
+  if (fetched) {
+    const client = { id, name: fetched.name, redirectUris: fetched.redirectUris, createdAt: now };
+    await repo.saveUrlClient(client);
+    return client;
+  }
+  return kept && now.getTime() - kept.createdAt.getTime() < METADATA_STALE_MS ? kept : null;
+}
+
+/** The client's name and redirect URIs from its metadata document, or null when it is not valid. */
+export async function fetchMetadata(id: string, fetcher: typeof fetch): Promise<{ name: string; redirectUris: string[] } | null> {
+  let res: Response;
+  try {
+    res = await fetcher(id, { headers: { accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(METADATA_TIMEOUT_MS) });
+  } catch {
+    return null;
+  }
+  if (res.status !== 200 || Number(res.headers.get("content-length") ?? 0) > METADATA_MAX_BYTES || !res.body) return null;
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > METADATA_MAX_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  let doc: Record<string, unknown>;
+  try {
+    doc = JSON.parse(new TextDecoder().decode(concat(chunks, size))) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.client_id !== id) return null;
+  const uris = doc.redirect_uris;
+  if (!Array.isArray(uris) || uris.length < 1 || uris.length > 10 || !uris.every(redirectAllowed)) return null;
+  const method = doc.token_endpoint_auth_method ?? "none";
+  if (method !== "none") return null;
+  const name = cleanName(doc.client_name);
+  if (!name) return null;
+  return { name, redirectUris: uris as string[] };
+}
+
+function concat(chunks: Uint8Array[], size: number): Uint8Array {
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }

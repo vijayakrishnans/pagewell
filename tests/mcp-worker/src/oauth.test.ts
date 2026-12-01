@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { toPublic } from "@mcp-worker/ids";
-import { redirectAllowed } from "@mcp-worker/oauth";
+import { fetchMetadata, metadataUrl, redirectAllowed } from "@mcp-worker/oauth";
 import { fixturePdf, mcpWorld, type McpWorld } from "./harness.js";
 
 // OAuth 2.1 for MCP clients (PW7): metadata, registration, the authorize redirect, the console's
@@ -221,5 +221,80 @@ describe("mcp-worker OAuth: tokens", () => {
     w.files.directory.add(ALICE, ORG_A, "viewer");
     (w.files.directory as unknown as { roles: Map<string, Map<string, string>> }).roles.get(ALICE)!.delete(ORG_A);
     expect((await w.call(tokens.access_token, "doc_get", { documentId: docId })).structuredContent.error.code).toBe("not_found");
+  });
+});
+
+
+describe("client ID metadata documents (PW-109)", () => {
+  const CID = "https://app.example.com/oauth/client.json";
+  const doc = (over: Record<string, unknown> = {}) => ({ client_id: CID, client_name: "Example Agent", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none", ...over });
+  const serve = (body: unknown, init: ResponseInit = {}) => (async () => new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" }, ...init })) as unknown as typeof fetch;
+
+  it("only https URLs with a path on a public host name are fetched", () => {
+    expect(metadataUrl(CID)).toBe(true);
+    for (const bad of [
+      "http://app.example.com/client.json",
+      "https://app.example.com/",
+      "https://app.example.com",
+      "https://127.0.0.1/client.json",
+      "https://[::1]/client.json",
+      "https://localhost/client.json",
+      "https://printer.local/client.json",
+      "https://api.internal/client.json",
+      "https://user:pw@app.example.com/client.json",
+      "https://app.example.com/client.json#x",
+      "https://app.example.com:8443/client.json",
+      "https://app.example.com/a/../client.json",
+      `mcc_${"0".repeat(32)}`,
+    ]) expect(metadataUrl(bad)).toBe(false);
+  });
+
+  it("a document is used only when it names itself and its redirects are allowed", async () => {
+    expect(await fetchMetadata(CID, serve(doc()))).toEqual({ name: "Example Agent", redirectUris: [REDIRECT] });
+    expect(await fetchMetadata(CID, serve(doc({ client_id: "https://evil.example.com/client.json" })))).toBeNull();
+    expect(await fetchMetadata(CID, serve(doc({ redirect_uris: ["javascript:alert(1)"] })))).toBeNull();
+    expect(await fetchMetadata(CID, serve(doc({ token_endpoint_auth_method: "client_secret_basic" })))).toBeNull();
+    expect(await fetchMetadata(CID, serve(doc(), { status: 302, headers: { location: "https://evil.example.com/" } }))).toBeNull();
+    expect(await fetchMetadata(CID, serve({ ...doc(), padding: "x".repeat(6000) }))).toBeNull();
+    expect(await fetchMetadata(CID, serve("not json"))).toBeNull();
+    expect(await fetchMetadata(CID, (async () => { throw new Error("offline"); }) as unknown as typeof fetch)).toBeNull();
+  });
+
+  it("an app identified by its document connects end to end; the console sees where it is described", async () => {
+    const w = setup();
+    const real = globalThis.fetch;
+    let fetches = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === CID) {
+        fetches++;
+        return new Response(JSON.stringify(doc()), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return real(input, init);
+    }) as typeof fetch;
+    try {
+      const { verifier, challenge } = pkce();
+      const params = { response_type: "code", client_id: CID, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", state: "c1", scope: "pagewell" };
+      expect((await w.raw("GET", `/oauth/authorize?${new URLSearchParams(params)}`)).status).toBe(302);
+      const info = (await (await w.raw("GET", `/v1/mcp/oauth/request?${new URLSearchParams(params)}`, { user: ALICE })).json()) as Json;
+      expect(info.data.client).toEqual({ id: CID, name: "Example Agent" });
+      const to = new URL(((await (await approve(w, params)).json()) as Json).data.redirectTo);
+      const tok = await w.raw("POST", "/oauth/token", form({ grant_type: "authorization_code", code: to.searchParams.get("code")!, redirect_uri: REDIRECT, client_id: CID, code_verifier: verifier }));
+      expect(tok.status).toBe(200);
+      const access = ((await tok.json()) as Json).access_token as string;
+      expect((await w.post(access, { jsonrpc: "2.0", id: 1, method: "ping" })).status).toBe(200);
+      // Fetched once, then kept for the hour.
+      expect(fetches).toBe(1);
+      // A redirect the document does not list is refused before the person is involved.
+      const evil = await w.raw("GET", `/oauth/authorize?${new URLSearchParams({ ...params, redirect_uri: "https://evil.example.com/cb" })}`);
+      expect(evil.status).toBe(400);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  it("the server says it supports metadata documents", async () => {
+    const w = setup();
+    const meta = (await (await w.raw("GET", "/.well-known/oauth-authorization-server")).json()) as Json;
+    expect(meta.client_id_metadata_document_supported).toBe(true);
   });
 });
