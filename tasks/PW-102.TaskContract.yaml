@@ -1,0 +1,16 @@
+# Task PW-102 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-102
+spec:
+  goal: "Console pages render the same on the server and in the browser on a locked deploy (no hydration error)."
+  affects:
+    - default/pagewell/web-console-next
+    - apps/web-console-next/src/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "SessionProvider takes the request's config from Providers; server rendering of a stage-host request says locked to stage, as the browser does"
+    - "the built console under a stage host shows no React error 418 on /login, /orgs and /"
+  gates: []

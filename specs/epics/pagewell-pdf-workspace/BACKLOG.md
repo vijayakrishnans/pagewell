@@ -85,6 +85,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Editor tokens: check the document ids in Ask/agent/print bodies at the edge too — PW-69
 - [ ] Flaky: `cloud` › a stale save offers a copy (WebKit, passed on retry in PW-50's CI) (N)
 - [x] Console CSP without `unsafe-inline` for scripts — PW-100 (a nonce per request from middleware, `strict-dynamic`; zod's JIT off so nothing asks for eval)
+- [x] Console pages hydrate without a mismatch on a locked deploy (React 418: "target: stage" on the server, "locked to stage" in the browser) — PW-102
 - [ ] Console styles without `unsafe-inline` (React `style` attributes would need hashes or classes) (N)
 - [x] zod 4 migration (advisory) — PW-85
 
