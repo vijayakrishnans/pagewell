@@ -354,5 +354,14 @@ export const manifest: MigrationManifest = {
       description:
         "Pagewell drive (PW-104) — an upload key makes its document once; a retry returns it",
     },
+    {
+      id: "306_jobs_tool_op",
+      context: "jobs",
+      path: "306_jobs_tool_op/up.sql",
+      checksum:
+        "f1bd5d6bf1463856d7df21dc0427a32270a694e721b963a0e89f12879f85158a",
+      description:
+        "Pagewell jobs (PW-108) — the tool operation: one allowed engine tool by name, for MCP's tool_call",
+    },
   ],
 };

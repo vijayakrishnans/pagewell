@@ -37,6 +37,10 @@ export class FakeRunner implements Runner {
       case "render":
         outputs = ((job.options.pages as number[] | undefined) ?? [1]).map((p) => ({ name: `page-${p}.png`, type: "image/png", bytes: PNG }));
         break;
+      case "tool":
+        // A read-only engine tool returns its report; an editing one the PDF (PW-108).
+        outputs = (job.options.tool as string) === "text_word_count" ? [{ name: "result.json", type: "application/json", bytes: new TextEncoder().encode(JSON.stringify({ words: 12 })) }] : [pdf(2, "tool")];
+        break;
       case "text":
         outputs = [{ name: "text.json", type: "application/json", bytes: new TextEncoder().encode(JSON.stringify({ pages: [{ page: 1, text: "Generated" }] })) }];
         break;

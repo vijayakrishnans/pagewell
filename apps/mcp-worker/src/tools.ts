@@ -1,4 +1,5 @@
-import { JOB_OPERATIONS } from "@saas/contracts/jobs";
+import { ENGINE_TOOLS, type EngineTool } from "@saas/contracts/engine-tools";
+import { NAMED_OPERATIONS } from "@saas/contracts/jobs";
 import type { Principal } from "./auth.js";
 import { PlatformError, type Platform } from "./platform.js";
 
@@ -322,7 +323,7 @@ export const TOOLS: Tool[] = [
       "Run a PDF operation on stored documents as a job: ocr, compress, merge, split, extract, rotate, move, fill, flatten, redact, sanitize, render, text, print. Options by operation: pages (e.g. [2,3] for extract, render, rotate, move or redact), degrees (rotate: 90, 180, 270), to (move: the position the first page lands at), values (fill: field name → text, or true/false for a checkbox), terms (redact: words or phrases to remove everywhere; without terms, redact applies the marks already on the pages), every or before (split), preset (compress: standard or mobile), dpi (render). Merge (2 to 50 documents), split and extract make new documents; the rest take one document and make a new version (the old one is kept). Returns a job; poll job_status. redact needs a confirmation.",
     inputSchema: object(
       {
-        operation: { type: "string", enum: [...JOB_OPERATIONS] },
+        operation: { type: "string", enum: [...NAMED_OPERATIONS] },
         documentIds: { type: "array", minItems: 1, maxItems: 50, items: { type: "string", pattern: "^doc_[0-9a-f]{32}$" } },
         options: { type: "object" },
         output: { type: "string", enum: ["version", "document"] },
@@ -333,7 +334,7 @@ export const TOOLS: Tool[] = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     needsConfirmation: (args) => args.operation === "redact",
     async run({ platform }, args) {
-      const operation = oneOf(args, "operation", JOB_OPERATIONS);
+      const operation = oneOf(args, "operation", NAMED_OPERATIONS);
       const ids = args.documentIds;
       if (!Array.isArray(ids) || ids.length < 1 || ids.length > 50 || !ids.every((d) => typeof d === "string" && ID("doc").test(d))) throw new ToolInputError("documentIds must list 1 to 50 document ids");
       const options = args.options ?? {};
@@ -341,6 +342,55 @@ export const TOOLS: Tool[] = [
       const output = args.output === undefined ? undefined : oneOf(args, "output", ["version", "document"] as const);
       const data = await platform.json<{ job: Record<string, unknown> }>("jobs", "POST", "/jobs", { operation, documentIds: ids, options, ...(output ? { output } : {}) });
       return { job: data.job };
+    },
+  },
+  {
+    name: "tool_search",
+    title: "Find a PDF tool",
+    description:
+      "Search the PDF engine's tools that can run on a stored document (pages, text, fonts, forms, comments, bookmarks, links, layers, measurement, accessibility, PDF/A and more). With a query, the best matches with their full input schema; without one, every tool's name. Run one with tool_call. For the common jobs (OCR, compress, merge, split, redact…) pdf_run is simpler.",
+    inputSchema: object({ query: { type: "string", maxLength: 200 }, limit: { type: "integer", minimum: 1, maximum: 20 } }, []),
+    annotations: RO,
+    async run(_ctx, args) {
+      const query = str(args, "query", 200, { optional: true });
+      if (!query) return { count: ENGINE_TOOLS.length, tools: ENGINE_TOOLS.map((t) => ({ name: t.name, readOnly: t.readOnly })) };
+      const limit = int(args, "limit", 1, 20, 8);
+      return { tools: searchTools(query, limit).map((t) => ({ name: t.name, readOnly: t.readOnly, description: t.description, inputSchema: t.inputSchema })) };
+    },
+  },
+  {
+    name: "tool_call",
+    title: "Run a PDF tool",
+    description:
+      "Run one engine tool from tool_search on a stored document, with args matching its inputSchema (the document is set for you). A tool that changes the document saves a new version (the old one is kept), or a new document with output \"document\"; a read-only tool returns its result. Waits up to 20 seconds; a longer run returns the job, to poll with job_status.",
+    inputSchema: object(
+      {
+        documentId: { type: "string", pattern: "^doc_[0-9a-f]{32}$" },
+        tool: { type: "string", maxLength: 64 },
+        args: { type: "object" },
+        output: { type: "string", enum: ["version", "document"] },
+      },
+      ["documentId", "tool"],
+    ),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    async run({ platform }, args) {
+      const documentId = id(args, "documentId", "doc")!;
+      const tool = typeof args.tool === "string" ? ENGINE_TOOL_BY_NAME.get(args.tool) : undefined;
+      if (!tool) throw new ToolInputError("tool must be a tool name from tool_search");
+      const toolArgs = args.args ?? {};
+      if (typeof toolArgs !== "object" || toolArgs === null || Array.isArray(toolArgs) || JSON.stringify(toolArgs).length > 30_000) throw new ToolInputError("args must be an object (at most 30 KB)");
+      const output = args.output === undefined ? undefined : oneOf(args, "output", ["version", "document"] as const);
+      if (output && tool.readOnly) throw new ToolInputError(`${tool.name} only reads; output does not apply`);
+      const created = await platform.json<{ job: { id: string } & Record<string, unknown> }>("jobs", "POST", "/jobs", { operation: "tool", documentIds: [documentId], options: { tool: tool.name, args: toolArgs }, ...(output ? { output } : {}) });
+      // Wait a little: most tools take a few seconds, and an answer beats a job id to poll.
+      let job: Record<string, unknown> = created.job;
+      for (let i = 0; i < TOOL_WAIT_POLLS && (job.status === "queued" || job.status === "running"); i++) {
+        await new Promise((r) => setTimeout(r, TOOL_WAIT_MS));
+        job = (await platform.json<{ job: Record<string, unknown> }>("jobs", "GET", `/jobs/${created.job.id}`)).job;
+      }
+      if (job.status !== "succeeded" || !tool.readOnly) return { job };
+      const result = await platform.json<unknown>("jobs", "GET", `/jobs/${created.job.id}/files/result.json`);
+      return { job, result: clipResult(result) };
     },
   },
   {
@@ -358,3 +408,33 @@ export const TOOLS: Tool[] = [
 ];
 
 export const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+
+
+// ── engine tools (PW-108) ────────────────────────────────────────────────────
+
+const ENGINE_TOOL_BY_NAME = new Map(ENGINE_TOOLS.map((t) => [t.name, t]));
+const TOOL_WAIT_POLLS = 20;
+const TOOL_WAIT_MS = 1000;
+const RESULT_MAX = 60_000;
+
+/** The tools that best match a query: every word counts, a name match most. */
+export function searchTools(query: string, limit: number): EngineTool[] {
+  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  if (!words.length) return [];
+  return ENGINE_TOOLS.map((t) => {
+    const name = t.name.toLowerCase();
+    const text = t.description.toLowerCase();
+    const score = words.reduce((n, w) => n + (name.includes(w) ? 3 : 0) + (text.includes(w) ? 1 : 0), 0);
+    return { t, score };
+  })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.t.name.localeCompare(b.t.name))
+    .slice(0, limit)
+    .map((x) => x.t);
+}
+
+/** A tool's result for the agent, cut down when it is very large (the job keeps the whole file for a day). */
+function clipResult(result: unknown): unknown {
+  const text = JSON.stringify(result);
+  return text.length <= RESULT_MAX ? result : { truncated: true, preview: text.slice(0, RESULT_MAX), note: "The full result is the job's result.json file, kept for a day." };
+}

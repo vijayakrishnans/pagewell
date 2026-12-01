@@ -345,3 +345,43 @@ describe("pdf-jobs-worker: edits by chat outside the editor (PW9)", () => {
     expect(rows).toEqual([{ pages: [2], to: 1 }, {}, {}]);
   });
 });
+
+describe("tool jobs: one allowed engine tool by name (PW-108)", () => {
+  it("an editing tool makes a new version; a read-only one keeps its report as a file; the args are gone afterwards", async () => {
+    const w = setup();
+    const doc = await upload(w, "Tool.pdf");
+    const edit = (await json(await create(w, { operation: "tool", documentIds: [doc.id], options: { tool: "page_rotate", args: { degrees: 90 } } }))).data.job;
+    expect(edit.output).toBe("version");
+    const read = (await json(await create(w, { operation: "tool", documentIds: [doc.id], options: { tool: "text_word_count" } }))).data.job;
+    expect(read.output).toBe("files");
+    await w.runQueued();
+    expect(w.runner.calls.map((c) => [c.operation, c.options])).toEqual([
+      ["tool", { tool: "page_rotate", args: { degrees: 90 } }],
+      ["tool", { tool: "text_word_count" }],
+    ]);
+    expect(await jobOf(w, edit.id)).toMatchObject({ status: "succeeded", result: { documents: [{ id: doc.id, version: 2 }] } });
+    const r = await jobOf(w, read.id);
+    expect(r).toMatchObject({ status: "succeeded", result: { files: [{ name: "result.json" }] } });
+    const file = await w.request("GET", `${A}/jobs/${read.id}/files/result.json`, { user: ALICE });
+    expect(await file.json()).toEqual({ words: 12 });
+    const stored = w.files.db.prepare(`SELECT options_json FROM jobs_jobs WHERE operation = 'tool' ORDER BY created_at`).all() as Array<{ options_json: string }>;
+    for (const row of stored) expect(JSON.parse(row.options_json).args).toBeUndefined();
+  });
+
+  it("refuses a tool not on the list, args that are not an object, two documents, and output on a read-only tool", async () => {
+    const w = setup();
+    const doc = await upload(w, "Tool.pdf");
+    const other = await upload(w, "Other.pdf");
+    for (const body of [
+      { operation: "tool", documentIds: [doc.id], options: { tool: "doc_save" } },
+      { operation: "tool", documentIds: [doc.id], options: { tool: "sign_document" } },
+      { operation: "tool", documentIds: [doc.id], options: {} },
+      { operation: "tool", documentIds: [doc.id], options: { tool: "page_rotate", args: [90] } },
+      { operation: "tool", documentIds: [doc.id, other.id], options: { tool: "page_rotate", args: { degrees: 90 } } },
+      { operation: "tool", documentIds: [doc.id], options: { tool: "text_word_count" }, output: "document" },
+    ]) {
+      expect((await create(w, body)).status).toBe(422);
+    }
+    expect(w.runner.calls).toHaveLength(0);
+  });
+});

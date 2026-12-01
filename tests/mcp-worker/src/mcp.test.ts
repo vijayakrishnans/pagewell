@@ -92,7 +92,7 @@ describe("mcp-worker: the transport", () => {
     expect(newer.result.protocolVersion).toBe("2025-11-25");
 
     const list = (await (await w.post(KEY_A, rpc("tools/list", {}, 2))).json()) as Json;
-    expect(list.result.tools.map((t: Json) => t.name)).toEqual(["drive_search", "drive_list", "doc_get", "doc_ask", "doc_versions", "doc_share", "comment_list", "comment_add", "sign_request", "pdf_run", "job_status"]);
+    expect(list.result.tools.map((t: Json) => t.name)).toEqual(["drive_search", "drive_list", "doc_get", "doc_ask", "doc_versions", "doc_share", "comment_list", "comment_add", "sign_request", "pdf_run", "tool_search", "tool_call", "job_status"]);
     for (const t of list.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(typeof t.description).toBe("string");
@@ -355,4 +355,44 @@ describe("mcp-worker: isolation, audit and metering", () => {
       [toPublic("org", ORG_A), "drive_search"],
     ]);
   });
+});
+
+
+describe("the full engine tool list (PW-108)", () => {
+  it("tool_search finds tools with their schemas; without a query it lists every name", async () => {
+    const w = setup();
+    const found = await w.call(KEY_A, "tool_search", { query: "rotate pages" });
+    expect(found.isError).toBeUndefined();
+    const first = found.structuredContent.tools[0];
+    expect(first).toMatchObject({ name: "page_rotate", readOnly: false });
+    expect(first.inputSchema.properties.degrees).toBeDefined();
+    expect(first.inputSchema.properties.doc).toBeUndefined();
+    const all = await w.call(KEY_A, "tool_search", {});
+    expect(all.structuredContent.count).toBe(all.structuredContent.tools.length);
+    expect(all.structuredContent.tools.length).toBeGreaterThan(100);
+    const names = all.structuredContent.tools.map((t: Json) => t.name);
+    for (const never of ["doc_save", "sign_document", "js_run", "redact_apply", "doc_protect"]) expect(names).not.toContain(never);
+  });
+
+  it("tool_call runs an editing tool as a new version and returns a read-only tool's result", async () => {
+    const w = setup();
+    const doc = await upload(w, "Tools.pdf", 3);
+    const editing = w.call(KEY_A, "tool_call", { documentId: doc, tool: "page_rotate", args: { degrees: 90 } });
+    await new Promise((r) => setTimeout(r, 50));
+    await w.jobs.runQueued();
+    const edited = await editing;
+    expect(edited.isError).toBeUndefined();
+    expect(edited.structuredContent.job).toMatchObject({ operation: "tool", status: "succeeded", output: "version" });
+    expect(w.jobs.runner.calls.at(-1)).toMatchObject({ operation: "tool", options: { tool: "page_rotate", args: { degrees: 90 } } });
+
+    const reading = w.call(KEY_A, "tool_call", { documentId: doc, tool: "text_word_count" });
+    await new Promise((r) => setTimeout(r, 50));
+    await w.jobs.runQueued();
+    const read = await reading;
+    expect(read.structuredContent.result).toEqual({ words: 12 });
+
+    for (const bad of [{ documentId: doc, tool: "doc_save" }, { documentId: doc, tool: "page_rotate", args: [90] }, { documentId: doc, tool: "text_word_count", output: "document" }]) {
+      expect((await w.call(KEY_A, "tool_call", bad)).structuredContent.error.code).toBe("invalid_arguments");
+    }
+  }, 30_000);
 });

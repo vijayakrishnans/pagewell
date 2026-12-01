@@ -1,0 +1,28 @@
+# Task PW-108 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-108
+spec:
+  goal: "An AI agent over MCP finds and runs any allowed PDF engine tool on a stored document."
+  affects:
+    - default/pagewell/contracts
+    - default/pagewell/db
+    - default/pagewell/db-tests
+    - default/pagewell/pdf-jobs-worker
+    - default/pagewell/pdf-jobs-worker-tests
+    - default/pagewell/mcp-worker
+    - default/pagewell/mcp-worker-tests
+    - packages/contracts/**
+    - packages/db/src/**
+    - apps/pdf-jobs-worker/**
+    - apps/mcp-worker/src/**
+    - tooling/engine-tools/**
+    - tests/pdf-jobs-worker/**
+    - tests/mcp-worker/**
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "jobs accept operation tool for an allowed engine tool (migration 306): an editing tool makes a version, a read-only one a result file; its args are removed when the job ends"
+    - "MCP tool_search finds tools with schemas and tool_call runs one and returns the version or result; the PW-107 runner image is pinned; tests cover jobs and MCP"
+  gates: []

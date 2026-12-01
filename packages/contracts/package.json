@@ -27,6 +27,7 @@
     "./files": "./src/files.ts",
     "./sharing": "./src/sharing.ts",
     "./jobs": "./src/jobs.ts",
+    "./engine-tools": "./src/engine-tools.ts",
     "./review": "./src/review.ts",
     "./sign": "./src/sign.ts",
     "./mcp": "./src/mcp.ts",

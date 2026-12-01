@@ -53,7 +53,7 @@
       "containers": [
         {
           "class_name": "PdfRunner",
-          "image": "registry.cloudflare.com/pagewell-pdf-runner:208e3edd05609e00cf14a124d4e5b62b",
+          "image": "registry.cloudflare.com/pagewell-pdf-runner:23bd9f22ce26c001544bccaeffc407d4",
           "instance_type": "standard-1",
           "max_instances": 5
         }
@@ -91,7 +91,7 @@
       "containers": [
         {
           "class_name": "PdfRunner",
-          "image": "registry.cloudflare.com/pagewell-pdf-runner:208e3edd05609e00cf14a124d4e5b62b",
+          "image": "registry.cloudflare.com/pagewell-pdf-runner:23bd9f22ce26c001544bccaeffc407d4",
           "instance_type": "standard-1",
           "max_instances": 10
         }

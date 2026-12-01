@@ -3,8 +3,10 @@
 // container on stored versions; its result becomes a new version of the document, a new
 // document, or (render, text) files the job keeps for a day.
 
-export const JOB_OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "move", "fill", "flatten", "redact", "sanitize", "render", "text", "print"] as const;
+export const JOB_OPERATIONS = ["ocr", "compress", "merge", "split", "extract", "rotate", "move", "fill", "flatten", "redact", "sanitize", "render", "text", "print", "tool"] as const;
 export type JobOperation = (typeof JOB_OPERATIONS)[number];
+/** The named operations (pdf_run's); "tool" runs one allowed engine tool by name (PW-108: tool_call). */
+export const NAMED_OPERATIONS = JOB_OPERATIONS.filter((o) => o !== "tool") as Exclude<JobOperation, "tool">[];
 
 export const JOB_STATUSES = ["queued", "running", "succeeded", "failed", "canceled"] as const;
 export type JobStatus = (typeof JOB_STATUSES)[number];
