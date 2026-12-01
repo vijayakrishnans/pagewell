@@ -17,3 +17,4 @@ export type { TranslatedSql } from "./sql.js";
 export { translatePlaceholders, toBindValue } from "./sql.js";
 
 export { isUniqueViolation, isForeignKeyViolation, isCheckViolation } from "./errors.js";
+export { primarySession, withPrimaryDb } from "./primary.js";

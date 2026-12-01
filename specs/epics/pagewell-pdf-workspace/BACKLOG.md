@@ -29,7 +29,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [x] Members' names and emails in the console — PW-89 (Members page and the share dialog's suggestions)
 - [x] Mention anyone with access by name in comments — PW-95 (@ suggestions in the editor; emails anyone with access)
 - [ ] Sharing with groups (G, if asked for)
-- [ ] `first-primary` D1 reads in files, identity and sign workers where a revocation must apply at once (G)
+- [x] `first-primary` D1 reads in files, identity, sign and membership workers — PW-101 (one primary session per request, at each worker's entry)
 
 ## E-sign
 - [x] Several documents per signature request from the console — PW-87: Also include other documents; each signer signs the last page of each
