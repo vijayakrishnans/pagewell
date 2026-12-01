@@ -75,7 +75,8 @@ const two = textPdf(2, "beta");
 
 await test("health lists every operation", async () => {
   const h = await (await fetch(`${URL_}/health`)).json();
-  assert(h.ok && h.operations.length === 15, JSON.stringify(h));
+  // The fifteen named operations and tool (PW-107).
+  assert(h.ok && h.operations.length === 16 && h.operations.includes("tool"), JSON.stringify(h));
 });
 
 await test("merge: 3 + 2 pages make one valid 5-page PDF", async () => {
@@ -294,6 +295,22 @@ await test("a script that names paths outside --root cannot read or write them",
   }
   assert(!existsSync(outside) && !existsSync("/tmp/escaped.pdf"), "a file was written outside the root");
   assert(readdirSync(root).every((f) => f === "in.pdf"), `unexpected files in the root: ${readdirSync(root)}`);
+});
+
+await test("tool (PW-107): an allowed engine tool edits the document, a read-only one returns its report", async () => {
+  let r = await run("tool", [three], { tool: "page_rotate", args: { degrees: 90 } });
+  assert(r.status === 200, JSON.stringify(r.error));
+  assert(qpdf(r.outputs[0].bytes) === 3, "page count");
+  const qdf = execFileSync("qpdf", ["--qdf", "--object-streams=disable", onDisk(r.outputs[0].bytes), "-"]).toString("latin1");
+  assert((qdf.match(/\/Rotate 90\b/g) ?? []).length === 3, "rotation not set on every page");
+  r = await run("tool", [three], { tool: "text_word_count" });
+  assert(r.status === 200, JSON.stringify(r.error));
+  const report = JSON.parse(Buffer.from(r.outputs[0].bytes).toString("utf8"));
+  assert(report && typeof report === "object", "a JSON report");
+  r = await run("tool", [three], { tool: "doc_save", args: { path: "out/x.pdf" } });
+  assert(r.status === 422 && r.error.code === "invalid_options", `doc_save: ${JSON.stringify(r.error)}`);
+  r = await run("tool", [three], { tool: "page_rotate", args: { degrees: 90, doc: 2 } });
+  assert(r.status === 422, `doc: ${r.status}`);
 });
 
 await test("job directories are removed after every job", async () => {

@@ -1,0 +1,17 @@
+# Task PW-107 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-107
+spec:
+  goal: "The PDF runner can run any allowed engine tool on a stored document, the first half of full-tool access over MCP."
+  affects:
+    - containers/pdf-runner/**
+    - tooling/engine-tools/**
+    - .github/workflows/pdf-runner.yml
+    - specs/epics/pagewell-pdf-workspace/**
+    - tasks/**
+  doneWhen:
+    - "a generated allowlist (engine-tools.json) keeps tools that act on the open document with plain arguments; CI fails if it drifts from the catalog"
+    - "the runner's tool operation checks the tool and its arguments against the schema, sets doc itself, returns a new PDF or the report; unit and image tests cover it"
+  gates: []

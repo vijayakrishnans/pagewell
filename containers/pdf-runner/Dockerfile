@@ -34,7 +34,7 @@ COPY --from=cli /usr/local/bin/pdfcraft-cli /usr/local/bin/pdfcraft-cli
 COPY --from=models /models/ /usr/local/share/pdfcraft/models/
 COPY vendor/pdfcraft/LICENSE-APACHE vendor/pdfcraft/LICENSE-MIT vendor/pdfcraft/NOTICE /usr/local/share/pdfcraft/
 WORKDIR /app
-COPY containers/pdf-runner/package.json containers/pdf-runner/server.mjs containers/pdf-runner/operations.mjs ./
+COPY containers/pdf-runner/package.json containers/pdf-runner/server.mjs containers/pdf-runner/operations.mjs containers/pdf-runner/engine-tools.json ./
 COPY containers/pdf-runner/test ./test
 RUN useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin runner \
  && mkdir -p /jobs && chown runner /jobs

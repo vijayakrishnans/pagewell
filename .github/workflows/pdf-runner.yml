@@ -11,12 +11,16 @@ on:
     paths:
       - "containers/pdf-runner/**"
       - "vendor/pdfcraft/**"
+      - "tooling/engine-tools/**"
+      - "specs/epics/pagewell-pdf-workspace/pdf-tools.json"
       - ".github/workflows/pdf-runner.yml"
   push:
     branches: [main]
     paths:
       - "containers/pdf-runner/**"
       - "vendor/pdfcraft/**"
+      - "tooling/engine-tools/**"
+      - "specs/epics/pagewell-pdf-workspace/pdf-tools.json"
       - ".github/workflows/pdf-runner.yml"
   workflow_dispatch:
 
@@ -37,6 +41,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: The engine-tool allowlist matches the engine's catalog (PW-107)
+        run: node tooling/engine-tools/build-allowlist.mjs --check
 
       - name: Unit tests (operation table)
         working-directory: containers/pdf-runner
