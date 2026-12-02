@@ -139,7 +139,7 @@ another way, on purpose), **blocked** (waits on something outside the code), **c
 |---|---|---|---|---|---|
 | Signer code brute force | closed (PW-57) | The per-code count reset with each code | — | Atomic tries; 10 wrong and 10 sent per link | Done |
 | MCP self-confirmation | closed (PW-58) | The token went back to the agent | — | A person approves in the console; the agent's token waits until then. MCP elicitation was considered and declined by the owner (2026-12-01): approval stays outside the agent's own client | Done |
-| Lower findings 3–10 | partial (PW-60) | Found in the review | #4 idempotency scope, #5 room sockets after revocation, #8 share re-check, #10 log settings | #3, #6, #7, #8 (expiry), #9 fixed in PW-60 | BACKLOG |
+| Lower findings 3–10 | closed (PW-60, PW-63–PW-66, PW-74) | — | — | #3, #6, #7, #8 (expiry), #9 in PW-60; #4 idempotency replay keyed by caller (PW-63); #5 revoked room sockets dropped (PW-64, at once on a document change in PW-74); #8 share re-check on a visit (PW-65); #10 invocation logs off (PW-66) | Done 2026-12-01 |
 
 ## Outside the code
 
