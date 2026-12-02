@@ -139,7 +139,9 @@ PW0 mls_QNVAF2QE · PW1 mls_3F6D2YPV · PW2 mls_3QY0GJGR · PW3 mls_48B1ECZE · 
 | PW-67 | PW11 | #77 (abde2df) | done: text jobs with store; Ask starts one for documents without text |
 | PW-68 | PW11 | #78 | editor-web: invocation logs off (split from #76: batched CI lacks Rust sources for editor-artifact) |
 | PW-69 | PW11 | #79 | review #12 (new): editor token bodies may name only its document (jobs, ask, agent, envelopes); merge in the editor decided against |
-| PW-70 | PW4 | (this PR) | W4 close-out: PW4, PW6, PW7, PW9 ✅; GAPS, BACKLOG, ledger; Office → PDF deferred with a reason |
+| PW-70 | PW4 | #80 | W4 close-out: PW4, PW6, PW7, PW9 ✅; GAPS, BACKLOG, ledger; Office → PDF deferred with a reason |
+| PW-71…PW-116 | PW11 | #81–#126 | features and fixes recorded in BACKLOG.md and GAPS.md by PW |
+| PW-117 | PW11 | (this PR) | every feature-matrix row verified on stage 2026-12-02 (jobs 22, sign 43, MCP 51, MCP jobs 24) or deferred; mcp-stage names its 13 tools; review findings 4–10 closed in GAPS |
 
 ## Measured budgets
 

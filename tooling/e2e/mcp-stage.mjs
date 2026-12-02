@@ -103,7 +103,10 @@ check("initialize with an API key", init.status === 200 && init.body?.result?.pr
 const session = init.headers.get("mcp-session-id");
 check("a session id comes back", Boolean(session));
 const list = await mcp(key.secret, "tools/list", {}, { "mcp-session-id": session });
-check("tools/list: eleven tools", list.body?.result?.tools?.length === 11);
+// Named, not counted: a new tool should fail this until the list here says it is meant (PW-117).
+const TOOLS = ["comment_add", "comment_list", "doc_ask", "doc_get", "doc_share", "doc_versions", "drive_list", "drive_search", "job_status", "pdf_run", "sign_request", "tool_call", "tool_search"];
+const listed = (list.body?.result?.tools ?? []).map((t) => t.name).sort();
+check(`tools/list: the ${TOOLS.length} tools`, JSON.stringify(listed) === JSON.stringify(TOOLS), listed.join(" "));
 const found = await tool(key.secret, "drive_search", { query: "acme" });
 check("drive_search finds the Acme invoice only", found?.structuredContent?.documents?.length === 1 && found.structuredContent.documents[0].id === invoice.id);
 check("doc_get", (await tool(key.secret, "doc_get", { documentId: invoice.id }))?.structuredContent?.document?.pageCount === 4);

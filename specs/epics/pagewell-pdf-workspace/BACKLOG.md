@@ -15,6 +15,7 @@ finished. Sources: G = a row in `GAPS.md`, W = `WAITING.md`, N = noticed while b
 - [ ] An email provider for stage/prod, so invitations, signing and review emails really send (G)
 - [ ] A product domain (console, editor, API, `sign.` subdomain, one cookie domain) (G, PW11)
 - [ ] The `orun/compliance` check on PRs (G, user side)
+- [ ] Move to the fruit.work setup: a new GitHub organization and a new Cloudflare account, then paper.fruit.work (owner deciding 2026-12-02: which products move, whether prod data is kept, the name) (N)
 
 ## Editor
 - [x] Split in the editor UI as a runner job — PW-71: the Split button beside Print (every N pages, beside it in the drive)

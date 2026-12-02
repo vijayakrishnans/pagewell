@@ -1,0 +1,16 @@
+# Task PW-117 (milestone PW11), minted in Orunbase with this contract inline.
+apiVersion: orun.io/v1
+kind: TaskContract
+metadata:
+  name: PW-117
+spec:
+  goal: "Every feature-matrix row reads verified or deferred with a reason, and the gaps register drops findings already fixed."
+  affects:
+    - specs/epics/pagewell-pdf-workspace/**
+    - tooling/e2e/**
+    - tasks/**
+    - ai/context/**
+  doneWhen:
+    - "redaction, remote MCP and printing rows read verified with their stage scripts; Office to PDF reads deferred with the reason in GAPS.md"
+    - "GAPS.md marks review findings 4, 5, 8 and 10 closed with their PWs"
+  gates: []
